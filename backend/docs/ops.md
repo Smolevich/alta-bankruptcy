@@ -284,6 +284,28 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   what, test sends, settings changes, cap hits).
 - **Resend key:** send-only key from Vault (`vars.VAULT_MAIL_RESEND_PATH`, field `api_key`) to
   `RESEND_API_KEY` in `.env`; empty — sending answers «отправка не настроена».
+- **Inbox** (`mail_inbound.py` pure parsing and signature, `mail_inbox_web.py` routes). Cloudflare
+  Email Routing sends `contact@alta.smolevich.com` to the Email Worker `alta-mail-inbound`
+  (`backend/mail-worker/`, deployed by `deploy-mail-worker.yml`). The Worker first forwards the
+  letter to the owner's Gmail (`FORWARD_TO`, an already verified destination), then POSTs the raw
+  letter to `/api/mail/inbound` with `X-Alta-Timestamp` and `X-Alta-Signature` (HMAC-SHA256 of
+  `"<timestamp>." + raw` with `MAIL_INBOUND_SECRET`, 5 minutes), up to 3 attempts. If the site is
+  down, the letter is still in Gmail. Duplicates (same Message-ID) are stored once.
+- **Reading:** every member, «читатель» included, sees the inbox on `/pochta/`. The letter's HTML is
+  shown only in a sandboxed frame under a CSP without remote images (no read receipts through
+  tracking pixels); attachments are always downloaded (`application/octet-stream`, `attachment`),
+  never rendered on our origin. Files live in `$DATA_DIR/mail-files/` — not in the nightly database
+  backup; Gmail keeps the original.
+- **Replying** («может отвечать» and up): «Ответить» goes only to the letter's sender (Reply-To if
+  set), with `In-Reply-To`/`References`, so it lands in the person's own thread; such replies are
+  exempt from the one-letter-a-day rule for that person. The letter becomes «отвечено».
+- **Switching it on** (one time): Vault `secret/alta-mail/inbound` (field `secret`) and the same value
+  as the `production` environment secret `MAIL_INBOUND_SECRET`; `MAIL_FORWARD_TO` (env secret, the
+  Gmail address); variables `VAULT_MAIL_INBOUND_PATH`, `CF_ACCOUNT_ID`; env secret
+  `CF_MAIL_WORKER_TOKEN` — a Cloudflare API token with *Account → Workers Scripts: Edit*. After the
+  Worker is deployed, in Email Routing → Routing rules the rule `contact@alta.smolevich.com` gets
+  the action «Send to a Worker» → `alta-mail-inbound` (instead of «Send to an email»). Rolling back
+  is the reverse: set the action back to the Gmail address.
 - **Bot requirements.** The bot must be a member of the working group (no admin rights needed) and
   its domain must be `alta.smolevich.com` in @BotFather (`/setdomain`), otherwise the widget says
   "Bot domain invalid".

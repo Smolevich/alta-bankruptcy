@@ -1,13 +1,18 @@
 {% extends "mail_base.html" %}
 {% block title %}Почта ALTA — новое письмо{% endblock %}
 {% block mail_content %}
-<h1>Новое письмо</h1>
+<h1>{% if incoming %}Ответ{% else %}Новое письмо{% endif %}</h1>
 <p class="muted">Письмо уйдёт от contact@alta.smolevich.com с подписью и ссылками из настроек. Каждый адресат получит отдельное письмо, остальных адресатов он не увидит. Сначала откроется предпросмотр: отправить можно только оттуда.</p>
 {% if errors %}<div class="problem" role="alert">{% for error in errors %}<p style="margin:4px 0">{{ error }}</p>{% endfor %}</div>{% endif %}
 <form method="post" action="/pochta/compose">
   <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+  {% if incoming %}
+  <input type="hidden" name="inbound_id" value="{{ incoming.id }}">
+  <p><strong>Кому:</strong> {{ incoming.from_name or "" }} &lt;{{ incoming.from_addr }}&gt; — ответ на письмо «{{ incoming.subject }}». Ответ уйдёт в ту же переписку у получателя.</p>
+  {% else %}
   <label for="to">Кому<span class="hint">По адресу на строку или через запятую. Можно с именем: Иван Петров &lt;ivan@example.com&gt; — тогда {{ "{{name}}" }} станет «Иван Петров».</span></label>
   <textarea id="to" name="to" rows="3">{{ values.to or "" }}</textarea>
+  {% endif %}
   <label for="subject">Тема</label>
   <input type="text" id="subject" name="subject" maxlength="200" value="{{ values.subject or '' }}">
   <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>

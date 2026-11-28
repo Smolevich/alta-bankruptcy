@@ -33,6 +33,8 @@ from alta_feedback.mail_auth import (
     still_trusted,
     verify_login,
 )
+from alta_feedback.mail_inbound import inbound_secret_from_env
+from alta_feedback.mail_inbox_web import inbox_routes
 from alta_feedback.mail_outbox import outbox_routes
 from alta_feedback.mail_send import Notifier, Sender, TelegramNotifier, resend_from_env
 from alta_feedback.mail_store import MailStore, parse_time
@@ -86,6 +88,7 @@ class MailState:
     used: UsedHashes
     sender: Sender
     notifier: Notifier
+    inbound_secret: str = ""
 
     @property
     def key(self) -> bytes:
@@ -143,7 +146,10 @@ def mail_routes(templates: Environment) -> list[Route]:
         viewer = await viewer_of(request)
         if viewer is None:
             return login_page(request, request.query_params.get("login", ""))
-        return render("mail_home.html", viewer=viewer, saved=request.query_params.get("saved") == "1")
+        return render(
+            "mail_home.html", viewer=viewer, saved=request.query_params.get("saved") == "1",
+            inbox=state_of(request).store.inbox(),
+        )
 
     async def login(request: Request) -> Response:
         """The widget sends the person here (data-auth-url) with its signed fields in the query."""
@@ -234,12 +240,13 @@ def mail_routes(templates: Environment) -> list[Route]:
         Route(f"{PREFIX}/users/{{tg_id:int}}/role", guarded(set_role, owner_only=True), methods=["POST"]),
         Route(f"{PREFIX}/journal", guarded(journal_page, owner_only=True), methods=["GET"]),
         *outbox_routes(render, guarded, state_of, templates),
+        *inbox_routes(render, guarded, state_of),
     ]
 
 
 def mail_state(
     config: MailConfig, store: MailStore, members: MemberCheck | None = None,
-    sender: Sender | None = None, notifier: Notifier | None = None,
+    sender: Sender | None = None, notifier: Notifier | None = None, inbound_secret: str | None = None,
 ) -> MailState:
     # `is None`, not `or`: an injected callable may be falsy (an empty list-like recorder in tests).
     return MailState(
@@ -248,4 +255,5 @@ def mail_state(
         UsedHashes(),
         resend_from_env() if sender is None else sender,
         TelegramNotifier(config.bot_token, config.owner_id) if notifier is None else notifier,
+        inbound_secret_from_env() if inbound_secret is None else inbound_secret,
     )

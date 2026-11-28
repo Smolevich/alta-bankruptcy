@@ -176,6 +176,7 @@ jobs:
           R2_MAP_PATH="${{ vars.VAULT_R2_MAP_PATH }}"
           MAIL_BOT_PATH="${{ vars.VAULT_MAIL_BOT_PATH }}"
           MAIL_RESEND_PATH="${{ vars.VAULT_MAIL_RESEND_PATH }}"
+          MAIL_INBOUND_PATH="${{ vars.VAULT_MAIL_INBOUND_PATH }}"
           if [ ! -r "$ROLE_ID_FILE" ] || [ ! -r "$SECRET_ID_FILE" ]; then
             echo "ERROR: нет файлов AppRole (переменные VAULT_ROLE_ID_FILE / VAULT_SECRET_ID_FILE)" >&2
             exit 1
@@ -188,6 +189,7 @@ jobs:
           R2_MAP_JSON=""
           MAIL_BOT_JSON=""
           RESEND_API_KEY=""
+          MAIL_INBOUND_SECRET=""
           if [ -n "$VAULT_TOKEN" ]; then
             ADMIN_TOKEN=$(VAULT_TOKEN=$VAULT_TOKEN vault kv get -field=token "$ADMIN_TOKEN_PATH" 2>/dev/null || true)
             IP_SALT=$(VAULT_TOKEN=$VAULT_TOKEN vault kv get -field=salt "$IP_SALT_PATH" 2>/dev/null || true)
@@ -199,6 +201,9 @@ jobs:
             fi
             if [ -n "$MAIL_RESEND_PATH" ]; then
               RESEND_API_KEY=$(VAULT_TOKEN=$VAULT_TOKEN vault kv get -field=api_key "$MAIL_RESEND_PATH" 2>/dev/null || true)
+            fi
+            if [ -n "$MAIL_INBOUND_PATH" ]; then
+              MAIL_INBOUND_SECRET=$(VAULT_TOKEN=$VAULT_TOKEN vault kv get -field=secret "$MAIL_INBOUND_PATH" 2>/dev/null || true)
             fi
             VAULT_TOKEN=$VAULT_TOKEN vault token revoke -self >/dev/null 2>&1 \
               || echo "::warning::vault token revoke -self не прошёл — токен истечёт сам через 15 минут"
@@ -252,6 +257,12 @@ jobs:
             [ -z "$MAIL_RESEND_PATH" ] || echo "::warning::ключ Resend из прежнего .env"
           fi
 
+          # Общий секрет с почтовым воркером: не прочитали — прежний, иначе входящие перестали бы приниматься.
+          if [ -z "$MAIL_INBOUND_SECRET" ]; then
+            MAIL_INBOUND_SECRET=$(prev MAIL_INBOUND_SECRET)
+            [ -z "$MAIL_INBOUND_PATH" ] || echo "::warning::секрет входящей почты из прежнего .env"
+          fi
+
           TMP_ENV=$(sudo mktemp "$APP_DIR/.env.XXXXXX")
           sudo chmod 600 "$TMP_ENV"
           cat << EOF | sudo tee "$TMP_ENV" > /dev/null
@@ -264,6 +275,7 @@ jobs:
           MAIL_WG_CHAT_ID=${{ vars.MAIL_WG_CHAT_ID }}
           MAIL_OWNER_TG_ID=${{ vars.MAIL_OWNER_TG_ID }}
           RESEND_API_KEY=$RESEND_API_KEY
+          MAIL_INBOUND_SECRET=$MAIL_INBOUND_SECRET
           EOF
           sudo mv -f "$TMP_ENV" "$APP_DIR/.env"
 
