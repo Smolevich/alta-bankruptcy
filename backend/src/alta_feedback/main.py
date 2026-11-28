@@ -49,6 +49,10 @@ from alta_feedback.branches import BRANCH_MAX, NOT_SURE, branch_options, city_ke
 from alta_feedback.cases import CASES, VNZH, case_banks, criteria, criteria_checked, parse_case_filter
 from alta_feedback.cf_access import HEADER as ACCESS_HEADER
 from alta_feedback.cf_access import AccessConfig, AccessKeys, admin_email, config_from_env
+from alta_feedback.mail_auth import MailConfig, MemberCheck
+from alta_feedback.mail_auth import config_from_env as mail_config_from_env
+from alta_feedback.mail_store import MailStore
+from alta_feedback.mail_web import mail_routes, mail_state
 from alta_feedback.map_tiles import R2Source, TilesSource, tiles_endpoint
 from alta_feedback.map_tiles import config_from_env as r2_config_from_env
 from alta_feedback.nbs import ASSETS, METRICS, SOURCE_URL, snapshot
@@ -941,6 +945,8 @@ def create_app(
     access_keys: AccessKeys | None = None,
     clock: Callable[[], datetime] | None = None,
     tiles: TilesSource | None = None,
+    mail: MailConfig | None = None,
+    mail_members: MemberCheck | None = None,
 ) -> Starlette:
     site = site_dir or Path(os.environ.get("SITE_DIR", DEFAULT_SITE_DIR))
     data = data_dir or Path(os.environ.get("DATA_DIR", "data"))
@@ -989,6 +995,7 @@ def create_app(
             *page_routes,
             *slash_twins(page_routes),
             *proposal_routes(),
+            *mail_routes(templates),
             Mount("/docs/aod", app=ArchiveFiles(aod_public, load_manifest()), name="aod"),
             # Last: anything not among the routes above is looked up in the built reference.
             Mount("/", app=SiteFiles(site), name="site"),
@@ -1007,5 +1014,8 @@ def create_app(
     app.state.site_dir = site
     app.state.data_dir = data
     app.state.access = access or config_from_env(os.environ)
+    app.state.mail = mail_state(
+        mail or mail_config_from_env(os.environ), MailStore(app.state.store), mail_members
+    )
     app.state.access_keys = access_keys or AccessKeys(app.state.access.certs_url if app.state.access else "")
     return app

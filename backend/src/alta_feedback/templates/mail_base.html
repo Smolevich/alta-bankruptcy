@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block beacon %}{% endblock %}
+{% block main_class %}adm-main{% endblock %}
+{% block head %}
+<style>
+  main.adm-main { max-width: 980px; padding: 16px 16px 40px; }
+  .mail-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 18px; font-size: 15px; }
+  .mail-nav a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .mail-nav .who { margin-left: auto; color: var(--muted); }
+  .mail-nav form { margin: 0; }
+  button.small, .mail-nav button { width: auto; margin: 0; min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .muted { color: var(--muted); }
+  .note { background: var(--ok-bg); border-radius: 10px; padding: 8px 12px; }
+  .problem { background: var(--danger-bg); color: var(--danger); border-radius: 10px; padding: 8px 12px; }
+  table.list { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.list th, table.list td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.list form { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
+  table.list select { min-height: 36px; font-size: 14px; }
+  @media (max-width: 640px) {
+    table.list thead { display: none; }
+    table.list tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    table.list td { border: 0; padding: 0; }
+  }
+  {% block mail_style %}{% endblock %}
+</style>
+{% endblock %}
+{% block content %}
+{% if viewer %}
+<nav class="mail-nav">
+  <a href="/pochta/">Почта</a>
+  {% if viewer.is_owner %}<a href="/pochta/users">Участники</a><a href="/pochta/journal">Журнал</a>{% endif %}
+  <span class="who">{{ viewer.user.name or viewer.user.username }} · {{ role_labels[viewer.user.role] }}</span>
+  <form method="post" action="/pochta/logout"><input type="hidden" name="csrf" value="{{ viewer.csrf }}"><button type="submit">Выйти</button></form>
+</nav>
+{% endif %}
+{% block mail_content %}{% endblock %}
+{% endblock %}
