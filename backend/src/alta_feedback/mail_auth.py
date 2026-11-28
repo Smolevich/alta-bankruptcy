@@ -1,7 +1,8 @@
 """Sign-in to the «Почта» section: Telegram Login Widget, signed session cookie, CSRF and roles.
 
-Only members of the working group get in; the owner is set by configuration, everyone else starts as
-a reader and the owner raises them. Everything here is pure except `TelegramMembers`, the Bot API edge.
+Only administrators of the working group get in (plain members do not: the section can write on
+behalf of ALTA); the owner is set by configuration, every admin starts as a reader and the owner
+raises them. Everything here is pure except `TelegramMembers`, the Bot API edge.
 """
 
 import base64
@@ -20,8 +21,8 @@ from datetime import datetime, timedelta
 # The widget redirects right after the person confirms; an older signature is a replayed link.
 AUTH_MAX_AGE = timedelta(minutes=5)
 SESSION_TTL = timedelta(hours=12)
-# Membership is re-checked this often while the person keeps working, so a removed member loses
-# access within minutes, not at the end of the session.
+# Admin status is re-checked this often while the person keeps working, so a removed or demoted admin
+# loses access within minutes, not at the end of the session.
 MEMBER_RECHECK = timedelta(minutes=10)
 # When Telegram does not answer, a recent positive check is still trusted for this long.
 MEMBER_GRACE = timedelta(hours=2)
@@ -37,7 +38,7 @@ ROLE_LABELS = {
     READER: "читатель",
 }
 EDITABLE_ROLES = (SENDER, REPLIER, READER)
-MEMBER_STATUSES = frozenset({"creator", "administrator", "member"})
+ADMIN_STATUSES = frozenset({"creator", "administrator"})
 
 
 @dataclass(frozen=True)
@@ -195,17 +196,16 @@ def still_trusted(ok_at: datetime | None, now: datetime) -> bool:
     return ok_at is not None and now - ok_at < MEMBER_GRACE
 
 
-def is_member(answer: Mapping) -> bool:
-    """getChatMember result: restricted members count while they are still in the group."""
-    status = answer.get("status")
-    return status in MEMBER_STATUSES or (status == "restricted" and bool(answer.get("is_member")))
+def is_admin(answer: Mapping) -> bool:
+    """getChatMember result: only the group's creator and administrators may sign in."""
+    return answer.get("status") in ADMIN_STATUSES
 
 
 type MemberCheck = Callable[[int], bool | None]
 
 
 class TelegramMembers:
-    """Bot API getChatMember; None when Telegram did not give a definite answer."""
+    """Bot API getChatMember: is the user an admin of the group; None when Telegram did not answer."""
 
     def __init__(self, config: MailConfig, timeout: float = 5.0) -> None:
         self.config = config
@@ -222,4 +222,4 @@ class TelegramMembers:
             return False if error.code == 400 else None
         except (urllib.error.URLError, TimeoutError, ValueError):
             return None
-        return is_member(data.get("result") or {}) if data.get("ok") else None
+        return is_admin(data.get("result") or {}) if data.get("ok") else None

@@ -13,7 +13,7 @@ from alta_feedback.mail_auth import (
     config_from_env,
     csrf_ok,
     csrf_token,
-    is_member,
+    is_admin,
     make_session,
     membership_state,
     read_session,
@@ -124,18 +124,18 @@ def test_telegram_down_keeps_only_a_recently_confirmed_member() -> None:
 
 
 @pytest.mark.parametrize(
-    ("answer", "member"),
+    ("answer", "admin"),
     [
-        ({"status": "member"}, True),
+        ({"status": "creator"}, True),
         ({"status": "administrator"}, True),
-        ({"status": "restricted", "is_member": True}, True),
-        ({"status": "restricted", "is_member": False}, False),
+        ({"status": "member"}, False),
+        ({"status": "restricted", "is_member": True}, False),
         ({"status": "left"}, False),
         ({"status": "kicked"}, False),
     ],
 )
-def test_chat_member_status(answer: dict, member: bool) -> None:
-    assert is_member(answer) is member
+def test_only_group_admins_may_sign_in(answer: dict, admin: bool) -> None:
+    assert is_admin(answer) is admin
 
 
 def test_section_is_off_until_everything_is_configured() -> None:

@@ -74,9 +74,9 @@ the button.
 
 ## «Почта» section (`/pochta/`)
 
-An internal section for members of the depositors' working group, not for site visitors. Sign-in is
+An internal section for administrators of the depositors' working group, not for site visitors. Sign-in is
 the Telegram Login Widget; the section sets one session cookie, `alta_mail` (HttpOnly, Secure,
-SameSite=Lax, path `/pochta`, 12 hours). Membership in the working group is checked with the bot's
+SameSite=Lax, path `/pochta`, 12 hours). Admin status in the working group is checked with the bot's
 `getChatMember` at sign-in and again every 10 minutes.
 
 Stored in `feedback.db` (`mail_store.py`): for each person who signed in — Telegram id, display name,

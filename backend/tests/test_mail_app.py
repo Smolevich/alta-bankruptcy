@@ -4,13 +4,14 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from starlette.testclient import TestClient
 
-from alta_feedback.mail_auth import COOKIE, MailConfig, widget_hash
+from alta_feedback.mail_auth import COOKIE, MailConfig, is_admin, widget_hash
 from alta_feedback.main import create_app
 
 BOT_TOKEN = "123456:test-token"
 OWNER_ID = 9000001
 MEMBER_ID = 9000002
 STRANGER_ID = 9000003
+PLAIN_MEMBER_ID = 9000004
 CONFIG = MailConfig(BOT_TOKEN, "alta_test_bot", "-1009000000000", OWNER_ID)
 ORIGIN = {"Origin": "https://testserver"}
 
@@ -24,16 +25,16 @@ class Clock:
 
 
 class Members:
-    """The Telegram side: who is in the group; None means Telegram does not answer."""
+    """The Telegram side: getChatMember status per user; None means Telegram does not answer."""
 
     def __init__(self) -> None:
-        self.inside: set[int] = {MEMBER_ID}
+        self.status: dict[int, str] = {MEMBER_ID: "administrator", PLAIN_MEMBER_ID: "member"}
         self.down = False
         self.calls = 0
 
     def __call__(self, user_id: int) -> bool | None:
         self.calls += 1
-        return None if self.down else user_id in self.inside
+        return None if self.down else is_admin({"status": self.status.get(user_id, "left")})
 
 
 @pytest.fixture
@@ -76,9 +77,15 @@ def test_login_page_allows_only_the_telegram_widget_script(client) -> None:
     assert "script-src https://telegram.org;" in csp
 
 
-def test_group_member_signs_in(client, clock) -> None:
+def test_group_admin_signs_in_as_a_reader(client, clock) -> None:
     sign_in(client, clock)
     assert "читатель" in client.get("/pochta/").text
+
+
+def test_plain_group_member_is_refused_politely(client, clock) -> None:
+    response = sign_in(client, clock, PLAIN_MEMBER_ID)
+    assert response.status_code == 403 and "только администраторам" in response.text
+    assert COOKIE not in response.headers.get("set-cookie", "")
 
 
 def test_session_cookie_is_http_only_and_secure(client, clock) -> None:
@@ -115,17 +122,26 @@ def test_owner_signs_in_even_when_telegram_is_down(client, clock, members) -> No
 
 def test_member_removed_from_group_loses_access_after_recheck(client, clock, members) -> None:
     sign_in(client, clock)
-    members.inside.clear()
+    members.status.pop(MEMBER_ID)
     clock.now += timedelta(minutes=11)
+    assert 'data-telegram-login' in client.get("/pochta/").text
+
+
+def test_demoted_admin_loses_the_session_at_the_next_recheck(client, clock, members) -> None:
+    sign_in(client, clock)
+    members.status[MEMBER_ID] = "member"
+    clock.now += timedelta(minutes=11)
+    client.get("/pochta/")
+    members.status[MEMBER_ID] = "administrator"
     assert 'data-telegram-login' in client.get("/pochta/").text
 
 
 def test_member_removed_then_readded_has_to_sign_in_again(client, clock, members) -> None:
     sign_in(client, clock)
-    members.inside.clear()
+    members.status.pop(MEMBER_ID)
     clock.now += timedelta(minutes=11)
     client.get("/pochta/")
-    members.inside.add(MEMBER_ID)
+    members.status[MEMBER_ID] = "administrator"
     assert 'data-telegram-login' in client.get("/pochta/").text
 
 
