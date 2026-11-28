@@ -1,0 +1,32 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — письмо{% endblock %}
+{% block mail_style %}
+  .frame { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 16px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+{% endblock %}
+{% block mail_content %}
+<h1>{{ letter.subject or "(без темы)" }}</h1>
+<dl>
+  <dt>От кого</dt><dd>{{ letter.from_name }} &lt;{{ letter.from_addr }}&gt;</dd>
+  <dt>Кому</dt><dd>{{ letter.to_addr }}</dd>
+  <dt>Дата</dt><dd>{{ letter.sent_at or letter.received_at }}</dd>
+  <dt>Статус</dt><dd>{% if letter.status == "answered" %}отвечено{% else %}новое{% endif %}</dd>
+</dl>
+{% if viewer.can("replier") %}<p><a class="back" href="/pochta/inbox/{{ letter.id }}/reply">Ответить</a></p>{% endif %}
+{% if letter.files %}
+<h2>Вложения</h2>
+<ul>{% for file in letter.files %}<li><a href="/pochta/inbox/{{ letter.id }}/files/{{ file.id }}">{{ file.name }}</a> <span class="muted">{{ (file.bytes / 1024) | round(1) }} КБ</span></li>{% endfor %}</ul>
+<p class="muted">Файлы скачиваются, а не открываются в браузере. Не открывайте вложения от незнакомых отправителей.</p>
+{% endif %}
+<h2>Текст</h2>
+{% if letter.text %}<div class="text">{{ letter.text }}</div>{% else %}<p class="muted">Текстовой версии нет.</p>{% endif %}
+{% if letter.html %}
+<details{% if not letter.text %} open{% endif %}>
+  <summary>Как оформлено письмо (картинки из интернета не загружаются)</summary>
+  <iframe class="frame" sandbox srcdoc="{{ letter.html }}" title="Письмо в оформлении отправителя"></iframe>
+</details>
+{% endif %}
+{% endblock %}

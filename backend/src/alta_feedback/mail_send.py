@@ -6,7 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 RESEND_URL = "https://api.resend.com/emails"
 DEFAULT_FROM = "contact@alta.smolevich.com"
@@ -20,6 +20,7 @@ class Outgoing:
     html: str
     text: str
     idempotency_key: str
+    headers: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class ResendSender:
                 "subject": mail.subject,
                 "html": mail.html,
                 "text": mail.text,
+                **({"headers": mail.headers} if mail.headers else {}),
             }
         ).encode()
         request = urllib.request.Request(
