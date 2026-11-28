@@ -22,6 +22,7 @@ from alta_feedback.mail_auth import (
     MemberCheck,
     Session,
     UsedHashes,
+    can,
     csrf_ok,
     csrf_token,
     make_session,
@@ -32,6 +33,8 @@ from alta_feedback.mail_auth import (
     still_trusted,
     verify_login,
 )
+from alta_feedback.mail_outbox import outbox_routes
+from alta_feedback.mail_send import Notifier, Sender, TelegramNotifier, resend_from_env
 from alta_feedback.mail_store import MailStore, parse_time
 
 PREFIX = "/pochta"
@@ -54,7 +57,11 @@ LOGIN_REASONS = {
     "unavailable": "Telegram сейчас не отвечает, проверить участие в группе не вышло. Попробуйте позже.",
     "off": "Вход пока не включён.",
 }
-ACTION_LABELS = {"login": "вход", "logout": "выход", "role": "смена роли", "member_lost": "вышел из группы"}
+ACTION_LABELS = {
+    "login": "вход", "logout": "выход", "role": "смена роли", "member_lost": "вышел из группы",
+    "send": "отправил письмо", "test": "тест себе", "limit_hit": "упёрся в общий лимит",
+    "settings": "изменил настройки",
+}
 
 
 @dataclass(frozen=True)
@@ -67,6 +74,9 @@ class Viewer:
     def is_owner(self) -> bool:
         return self.user["role"] == OWNER
 
+    def can(self, role: str) -> bool:
+        return can(self.user["role"], role)
+
 
 @dataclass
 class MailState:
@@ -74,6 +84,8 @@ class MailState:
     store: MailStore
     members: MemberCheck
     used: UsedHashes
+    sender: Sender
+    notifier: Notifier
 
     @property
     def key(self) -> bytes:
@@ -131,7 +143,7 @@ def mail_routes(templates: Environment) -> list[Route]:
         viewer = await viewer_of(request)
         if viewer is None:
             return login_page(request, request.query_params.get("login", ""))
-        return render("mail_home.html", viewer=viewer)
+        return render("mail_home.html", viewer=viewer, saved=request.query_params.get("saved") == "1")
 
     async def login(request: Request) -> Response:
         """The widget sends the person here (data-auth-url) with its signed fields in the query."""
@@ -164,13 +176,14 @@ def mail_routes(templates: Environment) -> list[Route]:
 
     def guarded(
         handler: Callable[[Request, Viewer], Awaitable[Response]], owner_only: bool = False,
+        needs: str = "",
     ) -> Callable[[Request], Awaitable[Response]]:
         """Signed-in member, and for POST also our own origin and the session's CSRF token."""
         async def endpoint(request: Request) -> Response:
             viewer = await viewer_of(request)
             if viewer is None:
                 return RedirectResponse(f"{PREFIX}/", status_code=303)
-            if owner_only and not viewer.is_owner:
+            if (owner_only and not viewer.is_owner) or (needs and not viewer.can(needs)):
                 return render("mail_denied.html", status_code=403, viewer=viewer)
             if request.method == "POST":
                 form = await request.form()
@@ -220,8 +233,19 @@ def mail_routes(templates: Environment) -> list[Route]:
         Route(f"{PREFIX}/users", guarded(users_page, owner_only=True), methods=["GET"]),
         Route(f"{PREFIX}/users/{{tg_id:int}}/role", guarded(set_role, owner_only=True), methods=["POST"]),
         Route(f"{PREFIX}/journal", guarded(journal_page, owner_only=True), methods=["GET"]),
+        *outbox_routes(render, guarded, state_of, templates),
     ]
 
 
-def mail_state(config: MailConfig, store: MailStore, members: MemberCheck | None) -> MailState:
-    return MailState(config, store, members or mail_auth.TelegramMembers(config), UsedHashes())
+def mail_state(
+    config: MailConfig, store: MailStore, members: MemberCheck | None = None,
+    sender: Sender | None = None, notifier: Notifier | None = None,
+) -> MailState:
+    # `is None`, not `or`: an injected callable may be falsy (an empty list-like recorder in tests).
+    return MailState(
+        config, store,
+        mail_auth.TelegramMembers(config) if members is None else members,
+        UsedHashes(),
+        resend_from_env() if sender is None else sender,
+        TelegramNotifier(config.bot_token, config.owner_id) if notifier is None else notifier,
+    )

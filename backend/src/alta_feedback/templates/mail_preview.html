@@ -1,0 +1,56 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — предпросмотр{% endblock %}
+{% block mail_style %}
+  .views { display: flex; gap: 14px; margin: 10px 0; font-size: 15px; }
+  .views label { display: inline; margin: 0; font-weight: 600; }
+  .frame { width: 100%; height: 760px; border: 1px solid var(--line); border-radius: 10px; background: #f6f2e8; display: block; margin: 0 auto; }
+  #view-phone:checked ~ .previews .frame { width: 390px; max-width: 100%; }
+  .previews details { margin: 10px 0; }
+  .previews summary { cursor: pointer; font-weight: 600; }
+  ul.plain { margin: 6px 0; padding-left: 18px; }
+{% endblock %}
+{% block mail_content %}
+<h1>{% if draft.test %}Тест себе{% else %}Предпросмотр{% endif %}</h1>
+<p><strong>Тема:</strong> {{ previews[0].letter.subject if previews else draft.subject }}<br>
+<strong>Адресатов:</strong> {{ draft.recipients | length }}</p>
+{% if problem == "confirm" %}<p class="problem" role="alert">Подтвердите отправку большому числу адресатов — галочка над кнопкой.</p>{% endif %}
+{% if problem == "taken" %}<p class="problem" role="alert">Это письмо уже отправляется или отправлено.</p>{% endif %}
+{% if draft.status == "ready" %}
+  {% if verdict.blocked %}
+  <div class="problem" role="alert">{% for reason in verdict.blocked %}<p style="margin:4px 0">{{ reason }}</p>{% endfor %}</div>
+  {% endif %}
+  {% if verdict.skipped %}
+  <p><strong>Не получат</strong> ({{ verdict.skipped | length }}):</p>
+  <ul class="plain">{% for email, why in verdict.skipped.items() %}<li>{{ email }} — {{ why }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if not verdict.blocked %}
+  <form method="post" action="/pochta/drafts/{{ draft.id }}/send" class="card">
+    <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+    {% if verdict.needs_confirm %}
+    <label style="font-weight:600"><input type="checkbox" name="confirm" value="yes" required> Да, отправить {{ verdict.allowed | length }} адресатам</label>
+    {% endif %}
+    <button type="submit" class="small">Отправить{% if not draft.test %} ({{ verdict.allowed | length }}){% else %} себе{% endif %}</button>
+  </form>
+  {% endif %}
+  <p><a class="back" href="/pochta/compose">Вернуться и написать заново</a></p>
+{% else %}
+  <p class="note" role="status">{% if draft.status == "sent" %}Отправлено.{% elif draft.status == "failed" %}Не отправилось.{% else %}Отправляется…{% endif %}</p>
+  {% if sent %}
+  <table class="list"><thead><tr><th>Кому</th><th>Итог</th></tr></thead><tbody>
+  {% for item in sent %}<tr><td>{{ item.recipient }}</td><td>{% if item.ok %}ушло{% else %}<span class="problem">{{ item.error }}</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+{% endif %}
+<h2>Как увидит получатель</h2>
+<input type="radio" name="view" id="view-desktop" checked><label for="view-desktop">Компьютер</label>
+<input type="radio" name="view" id="view-phone"><label for="view-phone">Телефон</label>
+<div class="previews">
+{% for item in previews %}
+<details{% if loop.first %} open{% endif %}>
+  <summary>{{ item.letter.recipient.email }}{% if item.letter.recipient.name %} ({{ item.letter.recipient.name }}){% endif %}</summary>
+  <iframe class="frame" sandbox srcdoc="{{ item.html }}" title="Письмо для {{ item.letter.recipient.email }}"></iframe>
+</details>
+{% endfor %}
+{% if more %}<p class="muted">И ещё {{ more }} — у них письмо такое же, меняются только {{ "{{name}}" }} и {{ "{{email}}" }}.</p>{% endif %}
+</div>
+{% endblock %}

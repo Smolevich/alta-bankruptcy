@@ -5,9 +5,10 @@ They live in the same database as the forms so the nightly backup covers them to
 
 import json
 import sqlite3
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from alta_feedback.mail_auth import OWNER, READER, ROLES
+from alta_feedback.mail_compose import DEFAULT_SETTINGS, Recipient, Usage
 from alta_feedback.store import Store, iso
 
 SCHEMA = """
@@ -40,7 +41,41 @@ CREATE TABLE IF NOT EXISTS mail_audit (
     detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS mail_audit_time ON mail_audit (at);
+
+CREATE TABLE IF NOT EXISTS mail_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mail_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tg_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    recipients TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    test INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'ready'
+);
+
+CREATE TABLE IF NOT EXISTS mail_sent (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    draft_id INTEGER NOT NULL,
+    tg_id INTEGER NOT NULL,
+    recipient TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    at TEXT NOT NULL,
+    test INTEGER NOT NULL DEFAULT 0,
+    ok INTEGER NOT NULL,
+    provider_id TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS mail_sent_time ON mail_sent (at);
+CREATE INDEX IF NOT EXISTS mail_sent_author ON mail_sent (tg_id, at);
+CREATE INDEX IF NOT EXISTS mail_sent_recipient ON mail_sent (recipient, at);
 """
+ADDED_COLUMNS = (("mail_users", "test_email", "TEXT"),)
 
 
 def parse_time(raw: str | None) -> datetime | None:
@@ -52,6 +87,9 @@ class MailStore:
         self.store = store
         with store.connect() as db:
             db.executescript(SCHEMA)
+            for table, column, kind in ADDED_COLUMNS:
+                if column not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
     def login(self, tg_id: int, name: str, username: str, owner_id: int, now: datetime) -> dict:
         """Creates the user on first sign-in (reader, or owner for the configured id) and returns them."""
@@ -140,3 +178,146 @@ class MailStore:
                 (limit,),
             ).fetchall()
             return [{**dict(row), "detail": json.loads(row["detail"])} for row in rows]
+
+    def set_test_email(self, tg_id: int, email: str) -> None:
+        with self.store.connect() as db:
+            db.execute("UPDATE mail_users SET test_email = ? WHERE tg_id = ?", (email, tg_id))
+
+    def settings(self) -> dict:
+        with self.store.connect() as db:
+            rows = db.execute("SELECT key, value FROM mail_settings").fetchall()
+        saved = {row["key"]: json.loads(row["value"]) for row in rows if row["key"] in DEFAULT_SETTINGS}
+        return {**DEFAULT_SETTINGS, **saved}
+
+    def save_settings(self, values: dict) -> None:
+        with self.store.connect() as db:
+            db.executemany(
+                "INSERT INTO mail_settings (key, value) VALUES (?, ?)"
+                " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                [(key, json.dumps(values[key], ensure_ascii=False)) for key in DEFAULT_SETTINGS],
+            )
+
+    def add_draft(
+        self,
+        tg_id: int,
+        recipients: list[Recipient],
+        subject: str,
+        body: str,
+        test: bool,
+        now: datetime,
+    ) -> int:
+        packed = json.dumps([[item.email, item.name] for item in recipients], ensure_ascii=False)
+        with self.store.connect() as db:
+            cur = db.execute(
+                "INSERT INTO mail_drafts (tg_id, created_at, recipients, subject, body, test)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (tg_id, iso(now), packed, subject, body, int(test)),
+            )
+            return int(cur.lastrowid or 0)
+
+    def draft(self, draft_id: int) -> dict | None:
+        with self.store.connect() as db:
+            row = db.execute("SELECT * FROM mail_drafts WHERE id = ?", (draft_id,)).fetchone()
+        if row is None:
+            return None
+        recipients = [Recipient(email, name) for email, name in json.loads(row["recipients"])]
+        return {**dict(row), "recipients": recipients}
+
+    def claim_draft(self, draft_id: int, tg_id: int) -> bool:
+        """ready → sending once: a second click on «Отправить» finds it taken."""
+        with self.store.connect() as db:
+            cur = db.execute(
+                "UPDATE mail_drafts SET status = 'sending' WHERE id = ? AND tg_id = ? AND status = 'ready'",
+                (draft_id, tg_id),
+            )
+            return cur.rowcount > 0
+
+    def finish_draft(self, draft_id: int, status: str) -> None:
+        with self.store.connect() as db:
+            db.execute("UPDATE mail_drafts SET status = ? WHERE id = ?", (status, draft_id))
+
+    def usage(self, tg_id: int, recipients: list[Recipient], digest: str, now: datetime) -> Usage:
+        """Successful sends only: a failed attempt does not eat the limits."""
+        hour, day = iso(now - timedelta(hours=1)), iso(now - timedelta(days=1))
+        emails = [item.email for item in recipients]
+        marks = ",".join("?" * len(emails)) or "''"
+        with self.store.connect() as db:
+
+            def count(sql: str, *args: object) -> int:
+                return int(db.execute(sql, args).fetchone()[0])
+
+            author_hour = count(
+                "SELECT COUNT(*) FROM mail_sent WHERE ok = 1 AND tg_id = ? AND at > ?", tg_id, hour
+            )
+            author_day = count(
+                "SELECT COUNT(*) FROM mail_sent WHERE ok = 1 AND tg_id = ? AND at > ?", tg_id, day
+            )
+            global_day = count("SELECT COUNT(*) FROM mail_sent WHERE ok = 1 AND at > ?", day)
+            per_recipient = db.execute(
+                f"SELECT recipient, COUNT(*) FROM mail_sent WHERE ok = 1 AND test = 0 AND at > ?"
+                f" AND recipient IN ({marks}) GROUP BY recipient",
+                (day, *emails),
+            ).fetchall()
+            duplicates = db.execute(
+                f"SELECT DISTINCT recipient FROM mail_sent WHERE ok = 1 AND test = 0 AND content_hash = ?"
+                f" AND recipient IN ({marks})",
+                (digest, *emails),
+            ).fetchall()
+        return Usage(
+            author_hour,
+            author_day,
+            global_day,
+            {row[0]: row[1] for row in per_recipient},
+            frozenset(row[0] for row in duplicates),
+        )
+
+    def record_sent(
+        self,
+        draft: dict,
+        recipient: str,
+        digest: str,
+        ok: bool,
+        provider_id: str,
+        error: str,
+        now: datetime,
+    ) -> None:
+        with self.store.connect() as db:
+            db.execute(
+                "INSERT INTO mail_sent (draft_id, tg_id, recipient, subject, content_hash, at, test, ok,"
+                " provider_id, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    draft["id"],
+                    draft["tg_id"],
+                    recipient,
+                    draft["subject"],
+                    digest,
+                    iso(now),
+                    draft["test"],
+                    int(ok),
+                    provider_id,
+                    error,
+                ),
+            )
+
+    def sent_of(self, draft_id: int) -> list[dict]:
+        with self.store.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM mail_sent WHERE draft_id = ? ORDER BY id", (draft_id,)
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def sent_log(self, limit: int = 200) -> list[dict]:
+        with self.store.connect() as db:
+            rows = db.execute(
+                "SELECT s.*, u.name FROM mail_sent s LEFT JOIN mail_users u USING (tg_id)"
+                " ORDER BY s.id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def notified_today(self, action: str, now: datetime) -> bool:
+        with self.store.connect() as db:
+            row = db.execute(
+                "SELECT 1 FROM mail_audit WHERE action = ? AND at > ?", (action, iso(now - timedelta(days=1)))
+            ).fetchone()
+            return row is not None
