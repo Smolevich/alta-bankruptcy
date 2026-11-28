@@ -1,0 +1,69 @@
+name: Deploy mail worker
+
+# Cloudflare Email Worker for contact@alta.smolevich.com (backend/mail-worker): forwards every letter
+# to the owner's Gmail and posts the signed raw letter to /api/mail/inbound. See backend/docs/ops.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/mail-worker/**'
+      - '.github/workflows/deploy-mail-worker.yml'
+  pull_request:
+    paths:
+      - 'backend/mail-worker/**'
+      - '.github/workflows/deploy-mail-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-alta-mail-worker
+  cancel-in-progress: false
+
+env:
+  WRANGLER_VERSION: "4.20.0"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/mail-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --test test/*.test.mjs
+
+  # Secrets live in the production environment, which only main can use.
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment: production
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/mail-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_MAIL_WORKER_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+          INBOUND_SECRET: ${{ secrets.MAIL_INBOUND_SECRET }}
+          FORWARD_TO: ${{ secrets.MAIL_FORWARD_TO }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::нет токена Cloudflare для воркера (CF_MAIL_WORKER_TOKEN / CF_ACCOUNT_ID) — деплой пропущен"
+            exit 0
+          fi
+          if [ -z "$INBOUND_SECRET" ] || [ -z "$FORWARD_TO" ]; then
+            echo "ERROR: нет MAIL_INBOUND_SECRET или MAIL_FORWARD_TO — без них воркер потерял бы письма" >&2
+            exit 1
+          fi
+          npx --yes "wrangler@$WRANGLER_VERSION" deploy
+          printf '%s' "$INBOUND_SECRET" | npx --yes "wrangler@$WRANGLER_VERSION" secret put INBOUND_SECRET
+          printf '%s' "$FORWARD_TO" | npx --yes "wrangler@$WRANGLER_VERSION" secret put FORWARD_TO

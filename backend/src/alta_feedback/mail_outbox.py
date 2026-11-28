@@ -5,6 +5,7 @@
 
 import hashlib
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 
 from jinja2 import Environment
 from starlette.concurrency import run_in_threadpool
@@ -28,6 +29,7 @@ from alta_feedback.mail_compose import (
     parse_recipients,
     parse_settings,
 )
+from alta_feedback.mail_inbound import quoted, reply_headers, reply_subject
 from alta_feedback.mail_send import DEFAULT_FROM, Outgoing
 
 PREFIX = "/pochta"
@@ -63,13 +65,20 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         mail, now = state_of(request), request.app.state.clock()
         digest = content_hash(draft["subject"], draft["body"])
         usage = mail.store.usage(draft["tg_id"], draft["recipients"], digest, now)
+        incoming = mail.store.incoming(draft["inbound_id"]) if draft.get("inbound_id") else None
+        if incoming is not None:
+            # A reply in a thread the person started is not limited per day for that person.
+            usage = replace(usage, thread_recipients=frozenset({incoming["from_addr"]}))
         return check_limits(
             draft["recipients"], usage, mail.store.settings(), viewer.is_owner, test=bool(draft["test"])
         )
 
-    def compose_form(viewer, values: dict, errors: list[str], status_code: int = 200) -> HTMLResponse:
+    def compose_form(
+        viewer, values: dict, errors: list[str], status_code: int = 200, incoming: dict | None = None,
+    ) -> HTMLResponse:
         return render(
             "mail_compose.html",
+            incoming=incoming,
             status_code=status_code,
             viewer=viewer,
             values=values,
@@ -78,7 +87,20 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         )
 
     async def compose(request: Request, viewer) -> Response:
+        if not viewer.can(SENDER):
+            return render("mail_denied.html", status_code=403, viewer=viewer)
         return compose_form(viewer, {}, [])
+
+    async def reply_form(request: Request, viewer) -> Response:
+        incoming = state_of(request).store.incoming(int(request.path_params["inbox_id"]))
+        if incoming is None:
+            return render("mail_denied.html", status_code=404, viewer=viewer)
+        who = incoming["from_name"] or incoming["from_addr"]
+        values = {
+            "subject": reply_subject(incoming["subject"]),
+            "body": quoted(incoming["text"], who, incoming["sent_at"] or incoming["received_at"]),
+        }
+        return compose_form(viewer, values, [], incoming=incoming)
 
     async def preview_create(request: Request, viewer) -> Response:
         """Saves the draft and opens its preview; a test goes only to the author's own address."""
@@ -87,19 +109,27 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         test = form.get("mode") == "test"
         subject, body = form.get("subject", ""), form.get("body", "")
         errors = draft_errors(subject, body)
+        inbound_id = int(form["inbound_id"]) if form.get("inbound_id", "").isdigit() else None
+        incoming = mail.store.incoming(inbound_id) if inbound_id else None
+        if inbound_id and incoming is None:
+            return render("mail_denied.html", status_code=404, viewer=viewer)
         if test:
             own = viewer.user.get("test_email") or ""
             recipients = [Recipient(own, viewer.user["name"])] if own else []
             if not own:
                 errors.append("Сначала укажите свой адрес для тестов на главной странице раздела.")
+        elif incoming is not None:
+            # A reply goes only to whoever wrote to us; the address is not taken from the form.
+            recipients = [Recipient(incoming["from_addr"], incoming["from_name"])]
         elif not viewer.can(SENDER):
             return render("mail_denied.html", status_code=403, viewer=viewer)
         else:
             recipients, recipient_errors = parse_recipients(form.get("to", ""))
             errors += recipient_errors
         if errors:
-            return compose_form(viewer, form, errors, status_code=400)
-        draft_id = mail.store.add_draft(viewer.user["tg_id"], recipients, subject, body, test, now)
+            return compose_form(viewer, form, errors, status_code=400, incoming=incoming)
+        author = viewer.user["tg_id"]
+        draft_id = mail.store.add_draft(author, recipients, subject, body, test, now, inbound_id)
         return RedirectResponse(f"{PREFIX}/drafts/{draft_id}", status_code=303)
 
     def own_draft(request: Request, viewer) -> dict | None:
@@ -134,6 +164,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         """Sends one letter per recipient and records each attempt; returns how many went out."""
         mail, settings = state_of(request), state_of(request).store.settings()
         digest = content_hash(draft["subject"], draft["body"])
+        incoming = mail.store.incoming(draft["inbound_id"]) if draft.get("inbound_id") else None
+        headers = reply_headers(incoming) if incoming and not draft["test"] else {}
         delivered = 0
         for recipient in allowed:
             letter = letter_for(draft["subject"], draft["body"], recipient, settings)
@@ -145,6 +177,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
                 html,
                 text,
                 idempotency_key(draft["id"], recipient.email),
+                headers,
             )
             result = mail.sender(outgoing)
             mail.store.record_sent(
@@ -187,6 +220,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return RedirectResponse(f"{back}?problem=taken", status_code=303)
         delivered = await run_in_threadpool(deliver, request, draft, verdict.allowed)
         mail.store.finish_draft(draft["id"], "sent" if delivered else "failed")
+        if delivered and draft.get("inbound_id") and not draft["test"]:
+            mail.store.mark_answered(draft["inbound_id"])
         mail.store.audit(
             viewer.user["tg_id"],
             "test" if draft["test"] else "send",
@@ -240,6 +275,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
 
     return [
         Route(f"{PREFIX}/compose", guarded(compose, needs=REPLIER), methods=["GET"]),
+        Route(f"{PREFIX}/inbox/{{inbox_id:int}}/reply", guarded(reply_form, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/compose", guarded(preview_create, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}", guarded(draft_page, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/send", guarded(send, needs=REPLIER), methods=["POST"]),
