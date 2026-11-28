@@ -59,7 +59,8 @@ Code rules and tests: `docs/coding-standards.md`. Deploy: `docs/deploy.md`. Data
   advisories and on any known Python advisory. A security alert is fixed first: merge the Dependabot
   PR once CI is green, or bump the package by hand; a major bump goes through a normal reviewed PR.
 - Light theme only. No third-party scripts or fonts; the only external script is Cloudflare Web
-  Analytics, allowed by the CSP in `backend/src/alta_feedback/site.py`.
+  Analytics, allowed by the CSP in `backend/src/alta_feedback/site.py`. The internal `/pochta/` sign-in
+  page alone also loads the Telegram Login Widget (`mail_web.LOGIN_CSP`).
 - Everything outside site content and UI strings is in English: docs, code comments, commits, PRs.
 - PR description needs `## What`, `## Why`, `## Checks` (`pr-description.yml`). Required checks:
   `build`, `backend`, `pr-description`. Paths in `.github/CODEOWNERS` (`.github/`, `scripts/`,

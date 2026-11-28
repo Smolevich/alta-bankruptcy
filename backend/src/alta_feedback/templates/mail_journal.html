@@ -1,0 +1,18 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — журнал{% endblock %}
+{% block mail_content %}
+<h1>Журнал</h1>
+<p class="muted">Кто что делал в разделе: входы, смена ролей, отправленные письма. Последние 200 записей, время UTC.</p>
+<table class="list">
+<thead><tr><th>Когда</th><th>Кто</th><th>Что</th></tr></thead>
+<tbody>
+{% for entry in entries %}
+<tr>
+  <td class="muted">{{ entry.at[:16] | replace("T", " ") }}</td>
+  <td>{{ entry.name or entry.tg_id }}</td>
+  <td>{{ action_labels.get(entry.action, entry.action) }}{% for key, value in entry.detail.items() %} · {{ key }}: {{ value }}{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}
