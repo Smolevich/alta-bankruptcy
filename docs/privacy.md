@@ -72,6 +72,19 @@ The payout calculator, the document editor and the checklists keep their data in
 the browser vendor's recogniser (Google for Chrome, Apple for Safari), which the form states under
 the button.
 
+## «Почта» section (`/pochta/`)
+
+An internal section for members of the depositors' working group, not for site visitors. Sign-in is
+the Telegram Login Widget; the section sets one session cookie, `alta_mail` (HttpOnly, Secure,
+SameSite=Lax, path `/pochta`, 12 hours). Membership in the working group is checked with the bot's
+`getChatMember` at sign-in and again every 10 minutes.
+
+Stored in `feedback.db` (`mail_store.py`): for each person who signed in — Telegram id, display name,
+username, role, time of the last sign-in and of the last membership check; open sessions (random id,
+expiry); the audit log (who signed in, changed a role or, later, sent an email, and when). This is
+the one place where the site keeps a person's identity, because sending email in the group's name
+needs to know who did it. Nothing from it is public; only the owner sees the member list and the log.
+
 ## Who has access
 
 - Moderators: the admin API with `ADMIN_TOKEN` (corrections, account reports, queue marks) and the

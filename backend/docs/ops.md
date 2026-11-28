@@ -244,6 +244,31 @@ framework) from our own copy, so they stay readable if AOD takes them down. The 
 - The site keeps showing the copy from the manifest. To switch to a newer version, replace the file
   in the manifest (new `sha256`/`bytes`/`fetched`).
 
+## «Почта» (`/pochta/`)
+
+Internal section for the working group: sign-in through Telegram, roles, later the contact@ mailbox.
+Not behind Cloudflare Access — the service checks everything itself (`mail_auth.py`, `mail_web.py`).
+
+- **Sign-in.** The Telegram Login Widget of the bot in `MAIL_BOT_USERNAME` sends the person to
+  `/pochta/login`; the service checks the widget hash (HMAC-SHA256 with `sha256(bot token)`), its age
+  (5 minutes) and that the same hash was not used before, then asks the bot `getChatMember` in
+  `MAIL_WG_CHAT_ID`. Only `creator`, `administrator`, `member` (and `restricted` still in the group)
+  get in. The owner (`MAIL_OWNER_TG_ID`) is let in without the group check.
+- **Session.** Signed cookie `alta_mail` with a random session id that is also in `mail_sessions`;
+  «Выйти» revokes it on the server. 12 hours. Membership is re-checked every 10 minutes; a definite
+  "not a member" switches the person off and ends all their sessions; if Telegram does not answer, a
+  member confirmed within the last 2 hours stays in.
+- **CSRF.** Every POST needs our Origin (or Referer) and the session's token in the form.
+- **Roles.** New people come in as «читатель»; the owner changes roles on `/pochta/users`
+  («может отвечать», «может рассылать»). Nobody becomes owner from the page. `/pochta/journal` is
+  the audit log.
+- **Settings** (`.env`, written by the deploy): `MAIL_BOT_TOKEN` and `MAIL_BOT_USERNAME` from Vault
+  (`vars.VAULT_MAIL_BOT_PATH`, fields `token`, `username`), `MAIL_WG_CHAT_ID` and `MAIL_OWNER_TG_ID`
+  from repository variables. Any of them empty — the section shows «Вход пока не включён».
+- **Bot requirements.** The bot must be a member of the working group (no admin rights needed) and
+  its domain must be `alta.smolevich.com` in @BotFather (`/setdomain`), otherwise the widget says
+  "Bot domain invalid".
+
 ## Deploy
 
 `.github/workflows/deploy-backend.yml` at the repository root, on push to `main` that touches
