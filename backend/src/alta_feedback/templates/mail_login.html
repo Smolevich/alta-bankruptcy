@@ -1,0 +1,13 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — вход{% endblock %}
+{% block mail_content %}
+<h1>Почта инициативной группы</h1>
+<p>Раздел открыт только участникам рабочей группы вкладчиков ALTA. Войдите через Telegram: мы узнаем ваш номер в Telegram и проверим, что вы состоите в группе. Пароль не нужен.</p>
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+{% if bot %}
+<div class="card">
+<script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{{ bot }}" data-size="large" data-auth-url="/pochta/login" data-request-access=""></script>
+</div>
+<p class="muted">Сессия длится 12 часов. Если вас убрали из рабочей группы, доступ закроется в течение 10 минут.</p>
+{% endif %}
+{% endblock %}

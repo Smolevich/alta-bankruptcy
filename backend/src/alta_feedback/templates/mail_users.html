@@ -1,0 +1,29 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — участники{% endblock %}
+{% block mail_content %}
+<h1>Участники</h1>
+<p class="muted">Сюда попадает каждый, кто вошёл хотя бы раз. Новые входят как «читатель». «Может отвечать» — отвечает на входящие письма, «может рассылать» — ещё и пишет новые письма.</p>
+{% if saved %}<p class="note" role="status">Роль сохранена.</p>{% endif %}
+<table class="list">
+<thead><tr><th>Кто</th><th>Последний вход</th><th>Роль</th></tr></thead>
+<tbody>
+{% for user in users %}
+<tr>
+  <td>{{ user.name or "—" }}{% if user.username %} <span class="muted">@{{ user.username }}</span>{% endif %}{% if not user.active %} <span class="muted">· вышел из группы</span>{% endif %}</td>
+  <td class="muted">{{ (user.last_login_at or "")[:16] | replace("T", " ") }}</td>
+  <td>
+  {% if user.role == "owner" %}{{ role_labels["owner"] }}{% else %}
+  <form method="post" action="/pochta/users/{{ user.tg_id }}/role">
+    <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+    <select name="role" aria-label="Роль">
+      {% for role in editable %}<option value="{{ role }}"{% if role == user.role %} selected{% endif %}>{{ role_labels[role] }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="small">Сохранить</button>
+  </form>
+  {% endif %}
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

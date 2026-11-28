@@ -1,0 +1,227 @@
+"""The «Почта» section at /pochta/: Telegram sign-in for working-group members and the role list."""
+
+import secrets
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from jinja2 import Environment
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, RedirectResponse, Response
+from starlette.routing import Route
+
+from alta_feedback import mail_auth
+from alta_feedback.mail_auth import (
+    COOKIE,
+    EDITABLE_ROLES,
+    OWNER,
+    ROLE_LABELS,
+    SESSION_TTL,
+    LoginError,
+    MailConfig,
+    MemberCheck,
+    Session,
+    UsedHashes,
+    csrf_ok,
+    csrf_token,
+    make_session,
+    membership_state,
+    read_session,
+    same_origin,
+    session_key,
+    still_trusted,
+    verify_login,
+)
+from alta_feedback.mail_store import MailStore, parse_time
+
+PREFIX = "/pochta"
+NOINDEX = {"X-Robots-Tag": "noindex, nofollow"}
+# Pages of the section run no scripts; only the sign-in page loads the Telegram widget, which draws
+# its button in a frame from oauth.telegram.org.
+PAGE_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'"
+)
+LOGIN_CSP = PAGE_CSP.replace(
+    "img-src 'self' data:;",
+    "img-src 'self' data:; script-src https://telegram.org; frame-src https://oauth.telegram.org;",
+)
+LOGIN_REASONS = {
+    "bad_signature": "Не получилось проверить вход через Telegram. Попробуйте ещё раз.",
+    "expired": "Вход устарел. Нажмите кнопку ещё раз.",
+    "replayed": "Эта ссылка входа уже использована. Нажмите кнопку ещё раз.",
+    "not_member": "Раздел открыт только участникам рабочей группы ALTA.",
+    "unavailable": "Telegram сейчас не отвечает, проверить участие в группе не вышло. Попробуйте позже.",
+    "off": "Вход пока не включён.",
+}
+ACTION_LABELS = {"login": "вход", "logout": "выход", "role": "смена роли", "member_lost": "вышел из группы"}
+
+
+@dataclass(frozen=True)
+class Viewer:
+    session: Session
+    user: dict
+    csrf: str
+
+    @property
+    def is_owner(self) -> bool:
+        return self.user["role"] == OWNER
+
+
+@dataclass
+class MailState:
+    config: MailConfig
+    store: MailStore
+    members: MemberCheck
+    used: UsedHashes
+
+    @property
+    def key(self) -> bytes:
+        return session_key(self.config.bot_token)
+
+
+def mail_routes(templates: Environment) -> list[Route]:
+    def render(name: str, csp: str = PAGE_CSP, status_code: int = 200, **context: object) -> HTMLResponse:
+        context.setdefault("role_labels", ROLE_LABELS)
+        context.setdefault("action_labels", ACTION_LABELS)
+        html = templates.get_template(name).render(**context)
+        headers = {**NOINDEX, "Content-Security-Policy": csp, "Cache-Control": "no-store"}
+        return HTMLResponse(html, status_code=status_code, headers=headers)
+
+    def state_of(request: Request) -> MailState:
+        return request.app.state.mail
+
+    async def member_now(request: Request, user: dict) -> bool:
+        """Re-asks Telegram when the last check is old; a definite "no" switches the user off."""
+        mail, now = state_of(request), request.app.state.clock()
+        owner = user["tg_id"] == mail.config.owner_id
+        checked, ok_at = parse_time(user["checked_at"]), parse_time(user["member_ok_at"])
+        if membership_state(owner, checked, ok_at, now) == "ok":
+            return True
+        answer = await run_in_threadpool(mail.members, user["tg_id"])
+        if answer is None:
+            return still_trusted(ok_at, now)
+        mail.store.record_check(user["tg_id"], answer, now)
+        if not answer:
+            mail.store.audit(user["tg_id"], "member_lost", now)
+        return answer
+
+    async def viewer_of(request: Request) -> Viewer | None:
+        mail = state_of(request)
+        if not mail.config.enabled:
+            return None
+        now = request.app.state.clock()
+        session = read_session(request.cookies.get(COOKIE), mail.key, now)
+        if session is None or not mail.store.session_alive(session.sid, session.user_id, now):
+            return None
+        user = mail.store.user(session.user_id)
+        if user is None or not await member_now(request, user):
+            return None
+        return Viewer(session, mail.store.user(session.user_id) or user, csrf_token(mail.key, session))
+
+    def login_page(request: Request, reason: str = "", status_code: int = 200) -> HTMLResponse:
+        mail = state_of(request)
+        return render(
+            "mail_login.html", csp=LOGIN_CSP, status_code=status_code,
+            bot=mail.config.bot_username if mail.config.enabled else "",
+            problem=LOGIN_REASONS.get(reason, ""),
+        )
+
+    async def home(request: Request) -> Response:
+        viewer = await viewer_of(request)
+        if viewer is None:
+            return login_page(request, request.query_params.get("login", ""))
+        return render("mail_home.html", viewer=viewer)
+
+    async def login(request: Request) -> Response:
+        """The widget sends the person here (data-auth-url) with its signed fields in the query."""
+        mail, now = state_of(request), request.app.state.clock()
+        if not mail.config.enabled:
+            return login_page(request, "off", status_code=503)
+        try:
+            tg_user = verify_login(dict(request.query_params), mail.config.bot_token, now)
+            if not mail.used.claim(request.query_params["hash"], now):
+                raise LoginError("replayed")
+        except LoginError as error:
+            return login_page(request, str(error), status_code=403)
+        owner = tg_user.id == mail.config.owner_id
+        answer = True if owner else await run_in_threadpool(mail.members, tg_user.id)
+        if answer is None:
+            return login_page(request, "unavailable", status_code=503)
+        if not answer:
+            return login_page(request, "not_member", status_code=403)
+        mail.store.login(tg_user.id, tg_user.name, tg_user.username, mail.config.owner_id, now)
+        mail.store.record_check(tg_user.id, True, now)
+        sid = secrets.token_urlsafe(24)
+        mail.store.open_session(sid, tg_user.id, now, now + SESSION_TTL)
+        mail.store.audit(tg_user.id, "login", now)
+        response = RedirectResponse(f"{PREFIX}/", status_code=303)
+        response.set_cookie(
+            COOKIE, make_session(tg_user.id, sid, mail.key, now), max_age=int(SESSION_TTL.total_seconds()),
+            path=PREFIX, secure=True, httponly=True, samesite="lax",
+        )
+        return response
+
+    def guarded(
+        handler: Callable[[Request, Viewer], Awaitable[Response]], owner_only: bool = False,
+    ) -> Callable[[Request], Awaitable[Response]]:
+        """Signed-in member, and for POST also our own origin and the session's CSRF token."""
+        async def endpoint(request: Request) -> Response:
+            viewer = await viewer_of(request)
+            if viewer is None:
+                return RedirectResponse(f"{PREFIX}/", status_code=303)
+            if owner_only and not viewer.is_owner:
+                return render("mail_denied.html", status_code=403, viewer=viewer)
+            if request.method == "POST":
+                form = await request.form()
+                key = state_of(request).key
+                if not same_origin(request.headers, request.url.netloc) or not csrf_ok(
+                    key, viewer.session, str(form.get("csrf") or "")
+                ):
+                    return render("mail_denied.html", status_code=403, viewer=viewer)
+            return await handler(request, viewer)
+
+        return endpoint
+
+    async def logout(request: Request, viewer: Viewer) -> Response:
+        mail = state_of(request)
+        mail.store.close_session(viewer.session.sid)
+        mail.store.audit(viewer.user["tg_id"], "logout", request.app.state.clock())
+        response = RedirectResponse(f"{PREFIX}/", status_code=303)
+        response.delete_cookie(COOKIE, path=PREFIX, secure=True, httponly=True, samesite="lax")
+        return response
+
+    async def users_page(request: Request, viewer: Viewer) -> Response:
+        users = state_of(request).store.users()
+        return render(
+            "mail_users.html", viewer=viewer, users=users, editable=EDITABLE_ROLES,
+            saved=request.query_params.get("saved") == "1",
+        )
+
+    async def set_role(request: Request, viewer: Viewer) -> Response:
+        mail, target = state_of(request), int(request.path_params["tg_id"])
+        role = str((await request.form()).get("role") or "")
+        if role not in EDITABLE_ROLES or not mail.store.set_role(target, role):
+            return render("mail_denied.html", status_code=400, viewer=viewer)
+        mail.store.audit(viewer.user["tg_id"], "role", request.app.state.clock(), user=target, role=role)
+        return RedirectResponse(f"{PREFIX}/users?saved=1", status_code=303)
+
+    async def journal_page(request: Request, viewer: Viewer) -> Response:
+        return render("mail_journal.html", viewer=viewer, entries=state_of(request).store.audit_log())
+
+    async def to_home(request: Request) -> Response:
+        return RedirectResponse(f"{PREFIX}/", status_code=308)
+
+    return [
+        Route(f"{PREFIX}/", home, methods=["GET"]),
+        Route(PREFIX, to_home, methods=["GET"]),
+        Route(f"{PREFIX}/login", login, methods=["GET"]),
+        Route(f"{PREFIX}/logout", guarded(logout), methods=["POST"]),
+        Route(f"{PREFIX}/users", guarded(users_page, owner_only=True), methods=["GET"]),
+        Route(f"{PREFIX}/users/{{tg_id:int}}/role", guarded(set_role, owner_only=True), methods=["POST"]),
+        Route(f"{PREFIX}/journal", guarded(journal_page, owner_only=True), methods=["GET"]),
+    ]
+
+
+def mail_state(config: MailConfig, store: MailStore, members: MemberCheck | None) -> MailState:
+    return MailState(config, store, members or mail_auth.TelegramMembers(config), UsedHashes())

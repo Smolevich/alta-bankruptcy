@@ -1,0 +1,211 @@
+import re
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from starlette.testclient import TestClient
+
+from alta_feedback.mail_auth import COOKIE, MailConfig, widget_hash
+from alta_feedback.main import create_app
+
+BOT_TOKEN = "123456:test-token"
+OWNER_ID = 9000001
+MEMBER_ID = 9000002
+STRANGER_ID = 9000003
+CONFIG = MailConfig(BOT_TOKEN, "alta_test_bot", "-1009000000000", OWNER_ID)
+ORIGIN = {"Origin": "https://testserver"}
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+class Members:
+    """The Telegram side: who is in the group; None means Telegram does not answer."""
+
+    def __init__(self) -> None:
+        self.inside: set[int] = {MEMBER_ID}
+        self.down = False
+        self.calls = 0
+
+    def __call__(self, user_id: int) -> bool | None:
+        self.calls += 1
+        return None if self.down else user_id in self.inside
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def members() -> Members:
+    return Members()
+
+
+@pytest.fixture
+def client(tmp_path, clock, members) -> TestClient:
+    app = create_app(
+        data_dir=tmp_path, admin_token="t", ip_salt="salt", clock=clock, mail=CONFIG, mail_members=members,
+    )
+    return TestClient(app, base_url="https://testserver")
+
+
+def widget_fields(user_id: int, clock: Clock, token: str = BOT_TOKEN) -> dict[str, str]:
+    data = {"id": str(user_id), "first_name": f"User{user_id}", "auth_date": str(int(clock.now.timestamp()))}
+    return {**data, "hash": widget_hash(data, token)}
+
+
+def sign_in(client: TestClient, clock: Clock, user_id: int = MEMBER_ID):
+    return client.get("/pochta/login", params=widget_fields(user_id, clock), follow_redirects=False)
+
+
+def csrf_of(client: TestClient, path: str = "/pochta/") -> str:
+    return re.search(r'name="csrf" value="([^"]+)"', client.get(path).text).group(1)
+
+
+def test_section_shows_telegram_login_to_a_stranger(client) -> None:
+    assert 'data-telegram-login="alta_test_bot"' in client.get("/pochta/").text
+
+
+def test_login_page_allows_only_the_telegram_widget_script(client) -> None:
+    csp = client.get("/pochta/").headers["content-security-policy"]
+    assert "script-src https://telegram.org;" in csp
+
+
+def test_group_member_signs_in(client, clock) -> None:
+    sign_in(client, clock)
+    assert "читатель" in client.get("/pochta/").text
+
+
+def test_session_cookie_is_http_only_and_secure(client, clock) -> None:
+    cookie = sign_in(client, clock).headers["set-cookie"]
+    assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=lax", "Path=/pochta"))
+
+
+def test_non_member_is_refused(client, clock) -> None:
+    response = sign_in(client, clock, STRANGER_ID)
+    assert response.status_code == 403 and COOKIE not in response.headers.get("set-cookie", "")
+
+
+def test_forged_widget_data_is_refused(client, clock) -> None:
+    fields = widget_fields(MEMBER_ID, clock, token="999:another-bot")
+    assert client.get("/pochta/login", params=fields, follow_redirects=False).status_code == 403
+
+
+def test_login_link_cannot_be_replayed(client, clock) -> None:
+    fields = widget_fields(MEMBER_ID, clock)
+    client.get("/pochta/login", params=fields, follow_redirects=False)
+    assert client.get("/pochta/login", params=fields, follow_redirects=False).status_code == 403
+
+
+def test_telegram_down_at_login_does_not_let_in(client, clock, members) -> None:
+    members.down = True
+    assert sign_in(client, clock).status_code == 503
+
+
+def test_owner_signs_in_even_when_telegram_is_down(client, clock, members) -> None:
+    members.down = True
+    sign_in(client, clock, OWNER_ID)
+    assert "владелец" in client.get("/pochta/").text
+
+
+def test_member_removed_from_group_loses_access_after_recheck(client, clock, members) -> None:
+    sign_in(client, clock)
+    members.inside.clear()
+    clock.now += timedelta(minutes=11)
+    assert 'data-telegram-login' in client.get("/pochta/").text
+
+
+def test_member_removed_then_readded_has_to_sign_in_again(client, clock, members) -> None:
+    sign_in(client, clock)
+    members.inside.clear()
+    clock.now += timedelta(minutes=11)
+    client.get("/pochta/")
+    members.inside.add(MEMBER_ID)
+    assert 'data-telegram-login' in client.get("/pochta/").text
+
+
+def test_membership_is_not_asked_on_every_request(client, clock, members) -> None:
+    sign_in(client, clock)
+    calls = members.calls
+    client.get("/pochta/")
+    client.get("/pochta/")
+    assert members.calls == calls
+
+
+def test_short_telegram_outage_keeps_a_confirmed_member_in(client, clock, members) -> None:
+    sign_in(client, clock)
+    members.down = True
+    clock.now += timedelta(minutes=30)
+    assert "читатель" in client.get("/pochta/").text
+
+
+def replay(client: TestClient, cookie: str) -> str:
+    client.cookies.clear()
+    client.cookies.set(COOKIE, cookie)
+    return client.get("/pochta/").text
+
+
+def test_old_cookie_works_while_the_session_is_open(client, clock) -> None:
+    sign_in(client, clock)
+    assert "читатель" in replay(client, client.cookies.get(COOKIE))
+
+
+def test_cookie_saved_before_logout_does_not_work_after_it(client, clock) -> None:
+    sign_in(client, clock)
+    cookie = client.cookies.get(COOKIE)
+    client.post("/pochta/logout", data={"csrf": csrf_of(client)}, headers=ORIGIN)
+    assert "data-telegram-login" in replay(client, cookie)
+
+
+def test_reader_cannot_open_the_member_list(client, clock) -> None:
+    sign_in(client, clock)
+    assert client.get("/pochta/users").status_code == 403
+
+
+def owner_sets_role(client: TestClient, clock: Clock, role: str, headers: dict | None = None, csrf: str = ""):
+    sign_in(client, clock)
+    client.cookies.clear()
+    sign_in(client, clock, OWNER_ID)
+    token = csrf or csrf_of(client, "/pochta/users")
+    return client.post(
+        f"/pochta/users/{MEMBER_ID}/role", data={"role": role, "csrf": token},
+        headers=ORIGIN if headers is None else headers, follow_redirects=False,
+    )
+
+
+def test_owner_gives_a_member_the_reply_role(client, clock) -> None:
+    owner_sets_role(client, clock, "replier")
+    client.cookies.clear()
+    clock.now += timedelta(seconds=1)
+    sign_in(client, clock)
+    assert "может отвечать" in client.get("/pochta/").text
+
+
+def test_role_change_without_csrf_token_is_refused(client, clock) -> None:
+    assert owner_sets_role(client, clock, "sender", csrf="forged").status_code == 403
+
+
+def test_role_change_from_another_site_is_refused(client, clock) -> None:
+    response = owner_sets_role(client, clock, "sender", headers={"Origin": "https://evil.example"})
+    assert response.status_code == 403
+
+
+def test_nobody_can_be_made_owner_from_the_page(client, clock) -> None:
+    assert owner_sets_role(client, clock, "owner").status_code == 400
+
+
+def test_role_change_is_in_the_journal(client, clock) -> None:
+    owner_sets_role(client, clock, "sender")
+    assert "смена роли" in client.get("/pochta/journal").text
+
+
+def test_section_is_off_without_configuration(tmp_path, clock) -> None:
+    app = create_app(data_dir=tmp_path, admin_token="t", ip_salt="salt", clock=clock,
+                     mail=MailConfig("", "", "", 0))
+    client = TestClient(app, base_url="https://testserver")
+    assert client.get("/pochta/login", params={"id": "1", "hash": "x"}).status_code == 503

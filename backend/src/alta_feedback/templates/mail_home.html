@@ -1,0 +1,7 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA{% endblock %}
+{% block mail_content %}
+<h1>Почта инициативной группы</h1>
+<p>Вы вошли как {{ viewer.user.name or viewer.user.username }}, роль — {{ role_labels[viewer.user.role] }}.</p>
+<p class="muted">Входящие письма на contact@alta.smolevich.com и отправка появятся здесь следующими шагами.</p>
+{% endblock %}
