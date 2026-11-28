@@ -1,0 +1,11 @@
+Здравствуйте, {{ letter.greeting }}!
+
+{{ letter.body_text }}
+
+С уважением,
+{{ settings.signature_name }}
+{{ reply_to }}
+
+Канал: {{ settings.link_channel }}
+Группа: {{ settings.link_group }}
+Сайт: {{ settings.link_site }}

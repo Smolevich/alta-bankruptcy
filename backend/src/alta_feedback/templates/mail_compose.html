@@ -1,0 +1,21 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — новое письмо{% endblock %}
+{% block mail_content %}
+<h1>Новое письмо</h1>
+<p class="muted">Письмо уйдёт от contact@alta.smolevich.com с подписью и ссылками из настроек. Каждый адресат получит отдельное письмо, остальных адресатов он не увидит. Сначала откроется предпросмотр: отправить можно только оттуда.</p>
+{% if errors %}<div class="problem" role="alert">{% for error in errors %}<p style="margin:4px 0">{{ error }}</p>{% endfor %}</div>{% endif %}
+<form method="post" action="/pochta/compose">
+  <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+  <label for="to">Кому<span class="hint">По адресу на строку или через запятую. Можно с именем: Иван Петров &lt;ivan@example.com&gt; — тогда {{ "{{name}}" }} станет «Иван Петров».</span></label>
+  <textarea id="to" name="to" rows="3">{{ values.to or "" }}</textarea>
+  <label for="subject">Тема</label>
+  <input type="text" id="subject" name="subject" maxlength="200" value="{{ values.subject or '' }}">
+  <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>
+  <textarea id="body" name="body" rows="12">{{ values.body or "" }}</textarea>
+  <p class="hint">Переменные: {% for name, about in variables.items() %}<code>{{ "{{" ~ name ~ "}}" }}</code> — {{ about }}{% if not loop.last %}; {% endif %}{% endfor %}.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button type="submit" name="mode" value="send" class="small">Предпросмотр</button>
+    <button type="submit" name="mode" value="test" class="small">Предпросмотр теста себе</button>
+  </div>
+</form>
+{% endblock %}

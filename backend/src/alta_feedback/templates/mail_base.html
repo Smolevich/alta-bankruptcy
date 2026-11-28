@@ -29,7 +29,8 @@
 {% if viewer %}
 <nav class="mail-nav">
   <a href="/pochta/">Почта</a>
-  {% if viewer.is_owner %}<a href="/pochta/users">Участники</a><a href="/pochta/journal">Журнал</a>{% endif %}
+  {% if viewer.can("sender") %}<a href="/pochta/compose">Написать</a>{% endif %}
+  {% if viewer.is_owner %}<a href="/pochta/sent">Отправленные</a><a href="/pochta/users">Участники</a><a href="/pochta/settings">Настройки</a><a href="/pochta/journal">Журнал</a>{% endif %}
   <span class="who">{{ viewer.user.name or viewer.user.username }} · {{ role_labels[viewer.user.role] }}</span>
   <form method="post" action="/pochta/logout"><input type="hidden" name="csrf" value="{{ viewer.csrf }}"><button type="submit">Выйти</button></form>
 </nav>
