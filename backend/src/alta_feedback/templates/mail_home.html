@@ -16,5 +16,23 @@
 {% else %}
 <p class="muted">Читатель видит раздел, но писать не может. Права выдаёт владелец.</p>
 {% endif %}
-<p class="muted">Входящие письма на contact@alta.smolevich.com появятся здесь следующим шагом.</p>
+<h2>Входящие</h2>
+<p class="muted">Письма на contact@alta.smolevich.com. Копия каждого письма по-прежнему уходит в Gmail владельца.</p>
+{% if inbox %}
+<table class="list">
+<thead><tr><th>Когда</th><th>От кого</th><th>Тема</th><th></th></tr></thead>
+<tbody>
+{% for item in inbox %}
+<tr>
+  <td class="muted">{{ item.received_at[:16] | replace("T", " ") }}</td>
+  <td>{{ item.from_name or item.from_addr }}{% if item.from_name %} <span class="muted">{{ item.from_addr }}</span>{% endif %}</td>
+  <td><a href="/pochta/inbox/{{ item.id }}">{{ item.subject or "(без темы)" }}</a>{% if item.files %} <span class="muted">· вложений: {{ item.files }}</span>{% endif %}</td>
+  <td>{% if item.status == "answered" %}<span class="muted">отвечено</span>{% else %}<strong>новое</strong>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>Пока писем нет.</p>
+{% endif %}
 {% endblock %}

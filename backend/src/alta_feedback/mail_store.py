@@ -6,9 +6,11 @@ They live in the same database as the forms so the nightly backup covers them to
 import json
 import sqlite3
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from alta_feedback.mail_auth import OWNER, READER, ROLES
 from alta_feedback.mail_compose import DEFAULT_SETTINGS, Recipient, Usage
+from alta_feedback.mail_inbound import Incoming
 from alta_feedback.store import Store, iso
 
 SCHEMA = """
@@ -74,8 +76,35 @@ CREATE TABLE IF NOT EXISTS mail_sent (
 CREATE INDEX IF NOT EXISTS mail_sent_time ON mail_sent (at);
 CREATE INDEX IF NOT EXISTS mail_sent_author ON mail_sent (tg_id, at);
 CREATE INDEX IF NOT EXISTS mail_sent_recipient ON mail_sent (recipient, at);
+
+CREATE TABLE IF NOT EXISTS mail_inbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    received_at TEXT NOT NULL,
+    message_id TEXT NOT NULL UNIQUE,
+    from_addr TEXT NOT NULL,
+    from_name TEXT NOT NULL,
+    to_addr TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    in_reply_to TEXT NOT NULL,
+    refs TEXT NOT NULL,
+    text TEXT NOT NULL,
+    html TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new'
+);
+CREATE INDEX IF NOT EXISTS mail_inbox_time ON mail_inbox (received_at);
+
+CREATE TABLE IF NOT EXISTS mail_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    inbox_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    path TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mail_files_inbox ON mail_files (inbox_id);
 """
-ADDED_COLUMNS = (("mail_users", "test_email", "TEXT"),)
+ADDED_COLUMNS = (("mail_users", "test_email", "TEXT"), ("mail_drafts", "inbound_id", "INTEGER"))
 
 
 def parse_time(raw: str | None) -> datetime | None:
@@ -205,13 +234,14 @@ class MailStore:
         body: str,
         test: bool,
         now: datetime,
+        inbound_id: int | None = None,
     ) -> int:
         packed = json.dumps([[item.email, item.name] for item in recipients], ensure_ascii=False)
         with self.store.connect() as db:
             cur = db.execute(
-                "INSERT INTO mail_drafts (tg_id, created_at, recipients, subject, body, test)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (tg_id, iso(now), packed, subject, body, int(test)),
+                "INSERT INTO mail_drafts (tg_id, created_at, recipients, subject, body, test, inbound_id)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (tg_id, iso(now), packed, subject, body, int(test), inbound_id),
             )
             return int(cur.lastrowid or 0)
 
@@ -321,3 +351,72 @@ class MailStore:
                 "SELECT 1 FROM mail_audit WHERE action = ? AND at > ?", (action, iso(now - timedelta(days=1)))
             ).fetchone()
             return row is not None
+
+    @property
+    def files_dir(self) -> Path:
+        return self.store.path.parent / "mail-files"
+
+    def add_incoming(self, item: Incoming, now: datetime) -> int | None:
+        """Stores the letter and its files; None when the same Message-ID is already in the inbox."""
+        with self.store.connect() as db:
+            cur = db.execute(
+                "INSERT OR IGNORE INTO mail_inbox (received_at, message_id, from_addr, from_name, to_addr,"
+                " subject, sent_at, in_reply_to, refs, text, html) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    iso(now),
+                    item.message_id,
+                    item.from_addr,
+                    item.from_name,
+                    item.to_addr,
+                    item.subject,
+                    item.sent_at,
+                    item.in_reply_to,
+                    item.references,
+                    item.text,
+                    item.html,
+                ),
+            )
+            if not cur.rowcount:
+                return None
+            inbox_id = int(cur.lastrowid or 0)
+            self.files_dir.mkdir(parents=True, exist_ok=True)
+            for index, attachment in enumerate(item.attachments, start=1):
+                path = self.files_dir / f"{inbox_id}-{index}"
+                path.write_bytes(attachment.data)
+                db.execute(
+                    "INSERT INTO mail_files (inbox_id, name, content_type, bytes, path)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (inbox_id, attachment.name, attachment.content_type, len(attachment.data), path.name),
+                )
+            return inbox_id
+
+    def inbox(self, limit: int = 200) -> list[dict]:
+        with self.store.connect() as db:
+            rows = db.execute(
+                "SELECT i.id, i.received_at, i.from_addr, i.from_name, i.subject, i.status,"
+                " (SELECT COUNT(*) FROM mail_files f WHERE f.inbox_id = i.id) AS files"
+                " FROM mail_inbox i ORDER BY i.id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def incoming(self, inbox_id: int) -> dict | None:
+        with self.store.connect() as db:
+            row = db.execute("SELECT * FROM mail_inbox WHERE id = ?", (inbox_id,)).fetchone()
+            if row is None:
+                return None
+            files = db.execute(
+                "SELECT * FROM mail_files WHERE inbox_id = ? ORDER BY id", (inbox_id,)
+            ).fetchall()
+            return {**dict(row), "references": row["refs"], "files": [dict(item) for item in files]}
+
+    def file_of(self, inbox_id: int, file_id: int) -> tuple[dict, Path] | None:
+        with self.store.connect() as db:
+            row = db.execute(
+                "SELECT * FROM mail_files WHERE id = ? AND inbox_id = ?", (file_id, inbox_id)
+            ).fetchone()
+        return (dict(row), self.files_dir / row["path"]) if row else None
+
+    def mark_answered(self, inbox_id: int) -> None:
+        with self.store.connect() as db:
+            db.execute("UPDATE mail_inbox SET status = 'answered' WHERE id = ?", (inbox_id,))
