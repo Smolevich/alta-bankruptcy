@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>{{ letter.subject }}</title></head>
+<body style="margin:0;padding:0;background:#f6f2e8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f6f2e8;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e3dccb;">
+<tr><td style="background:#9b2c22;padding:18px 28px;font-family:Georgia,'Times New Roman',serif;font-size:20px;line-height:26px;color:#ffffff;">ALTA &mdash; вкладчики</td></tr>
+<tr><td style="padding:28px 28px 8px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#1b2430;">
+<p style="margin:0 0 16px 0;">Здравствуйте, {{ letter.greeting }}!</p>
+{{ letter.body_html }}
+</td></tr>
+<tr><td style="padding:8px 28px 24px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:22px;color:#1b2430;">
+<p style="margin:0;">С уважением,<br><strong>{{ settings.signature_name }}</strong><br><a href="mailto:{{ reply_to }}" style="color:#9b2c22;text-decoration:none;">{{ reply_to }}</a></p>
+</td></tr>
+<tr><td style="background:#f3dcd7;padding:16px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#1b2430;text-align:center;">
+<a href="{{ settings.link_channel }}" style="color:#9b2c22;text-decoration:underline;">Канал</a>
+&nbsp;&middot;&nbsp;
+<a href="{{ settings.link_group }}" style="color:#9b2c22;text-decoration:underline;">Группа</a>
+&nbsp;&middot;&nbsp;
+<a href="{{ settings.link_site }}" style="color:#9b2c22;text-decoration:underline;">Сайт</a>
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>

@@ -16,7 +16,8 @@ IP_SALT=dev ADMIN_TOKEN=dev uv run uvicorn --factory alta_feedback.main:create_a
   `ADDED_COLUMNS`). Database: `$DATA_DIR/feedback.db` (default `data/`); package data such as
   `branches.json` and `aod_archive.json` lives in `src/alta_feedback/data/`, because the deploy
   copies only `src/`.
-- «Почта» `/pochta/`: Telegram sign-in for working-group members, roles, audit log (`mail_auth.py`
+- «Почта» `/pochta/`: Telegram sign-in for working-group members, roles, audit log, outgoing mail
+  with preview and limits via Resend (`mail_compose.py`, `mail_outbox.py`, `mail_send.py`; `mail_auth.py`
   pure checks, `mail_store.py` tables, `mail_web.py` routes; `docs/ops.md`). It is the one part that
   stores who a person is (Telegram id and name) — see `docs/privacy.md`.
 - Forms: corrections `POST /`, account reports `/account` (stats `/account/stats`, JSON

@@ -1,0 +1,23 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — настройки{% endblock %}
+{% block mail_content %}
+{% set captions = {
+  "signature_name": "Подпись", "greeting_default": "Обращение, если имени нет",
+  "link_channel": "Ссылка «Канал»", "link_group": "Ссылка «Группа»", "link_site": "Ссылка «Сайт»",
+  "per_user_hour": "Писем в час на человека", "per_user_day": "Писем в сутки на человека",
+  "per_recipient_day": "Писем одному адресату в сутки (ответы в его же переписке не считаются)",
+  "confirm_over": "Сколько адресатов без подтверждения (больше — только владелец, с галочкой)",
+  "global_day": "Общий лимит в сутки (бесплатный тариф Resend — 100)",
+} %}
+<h1>Настройки</h1>
+{% if saved %}<p class="note" role="status">Сохранено.</p>{% endif %}
+{% if errors %}<div class="problem" role="alert">{% for error in errors %}<p style="margin:4px 0">{{ error }}</p>{% endfor %}</div>{% endif %}
+<form method="post" action="/pochta/settings">
+  <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+  <h2>Письмо</h2>
+  {% for key in texts %}<label for="{{ key }}">{{ captions[key] }}</label><input type="text" id="{{ key }}" name="{{ key }}" maxlength="200" value="{{ values[key] }}">{% endfor %}
+  <h2>Лимиты</h2>
+  {% for key in numbers %}<label for="{{ key }}">{{ captions[key] }}</label><input type="number" id="{{ key }}" name="{{ key }}" min="0" max="1000" value="{{ values[key] }}">{% endfor %}
+  <button type="submit" class="small">Сохранить</button>
+</form>
+{% endblock %}

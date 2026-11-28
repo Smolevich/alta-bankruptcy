@@ -265,6 +265,25 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
 - **Settings** (`.env`, written by the deploy): `MAIL_BOT_TOKEN` and `MAIL_BOT_USERNAME` from Vault
   (`vars.VAULT_MAIL_BOT_PATH`, fields `token`, `username`), `MAIL_WG_CHAT_ID` and `MAIL_OWNER_TG_ID`
   from repository variables. Any of them empty — the section shows «Вход пока не включён».
+- **Writing** (`mail_compose.py` pure rules, `mail_outbox.py` routes, `mail_send.py` Resend and the
+  owner notice). «Написать» (role «может рассылать» and up) → «Предпросмотр» saves a draft and
+  shows every letter as its recipient will get it (sandboxed frame, «Компьютер» / «Телефон»);
+  «Отправить» exists only there. One letter per recipient, from `contact@alta.smolevich.com`
+  (`MAIL_FROM`), Reply-To the same address, signature and footer links from the settings.
+  Variables: `{{name}}` (the name from «Имя <адрес>», otherwise the default greeting), `{{email}}`;
+  an unknown variable is an error. «Предпросмотр теста себе» goes only to the address the person
+  saved on the section's main page and is open to «может отвечать» too.
+- **Limits** (`/pochta/settings`, owner): per person 20 an hour and 50 a day; one letter a day to
+  the same address (replies in a thread the person started are exempt — used by the inbox); the same
+  subject and text never twice to the same address; more than 5 recipients — owner only, with a
+  confirmation tick; the whole service 90 a day (Resend free plan: 100). Over the global cap the
+  send stops and the owner gets one Telegram message a day from the login bot (the owner must have
+  pressed Start in it once). Only successful sends count. A second click on «Отправить» does
+  nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient.
+- **Audit:** `/pochta/sent` (every letter, recipient, result) and `/pochta/journal` (who sent
+  what, test sends, settings changes, cap hits).
+- **Resend key:** send-only key from Vault (`vars.VAULT_MAIL_RESEND_PATH`, field `api_key`) to
+  `RESEND_API_KEY` in `.env`; empty — sending answers «отправка не настроена».
 - **Bot requirements.** The bot must be a member of the working group (no admin rights needed) and
   its domain must be `alta.smolevich.com` in @BotFather (`/setdomain`), otherwise the widget says
   "Bot domain invalid".
