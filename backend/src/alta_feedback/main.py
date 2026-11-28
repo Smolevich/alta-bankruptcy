@@ -51,6 +51,7 @@ from alta_feedback.cf_access import HEADER as ACCESS_HEADER
 from alta_feedback.cf_access import AccessConfig, AccessKeys, admin_email, config_from_env
 from alta_feedback.mail_auth import MailConfig, MemberCheck
 from alta_feedback.mail_auth import config_from_env as mail_config_from_env
+from alta_feedback.mail_send import Notifier, Sender
 from alta_feedback.mail_store import MailStore
 from alta_feedback.mail_web import mail_routes, mail_state
 from alta_feedback.map_tiles import R2Source, TilesSource, tiles_endpoint
@@ -947,6 +948,8 @@ def create_app(
     tiles: TilesSource | None = None,
     mail: MailConfig | None = None,
     mail_members: MemberCheck | None = None,
+    mail_sender: Sender | None = None,
+    mail_notifier: Notifier | None = None,
 ) -> Starlette:
     site = site_dir or Path(os.environ.get("SITE_DIR", DEFAULT_SITE_DIR))
     data = data_dir or Path(os.environ.get("DATA_DIR", "data"))
@@ -1015,7 +1018,8 @@ def create_app(
     app.state.data_dir = data
     app.state.access = access or config_from_env(os.environ)
     app.state.mail = mail_state(
-        mail or mail_config_from_env(os.environ), MailStore(app.state.store), mail_members
+        mail or mail_config_from_env(os.environ), MailStore(app.state.store),
+        mail_members, mail_sender, mail_notifier,
     )
     app.state.access_keys = access_keys or AccessKeys(app.state.access.certs_url if app.state.access else "")
     return app

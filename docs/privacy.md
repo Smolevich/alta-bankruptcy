@@ -80,8 +80,9 @@ SameSite=Lax, path `/pochta`, 12 hours). Membership in the working group is chec
 `getChatMember` at sign-in and again every 10 minutes.
 
 Stored in `feedback.db` (`mail_store.py`): for each person who signed in — Telegram id, display name,
-username, role, time of the last sign-in and of the last membership check; open sessions (random id,
-expiry); the audit log (who signed in, changed a role or, later, sent an email, and when). This is
+username, role, time of the last sign-in and of the last membership check, the optional address for
+test letters; open sessions (random id, expiry); drafts and sent letters (recipients' addresses and
+names as typed, subject, text, result) for the audit and the per-recipient limits; the audit log (who signed in, changed a role or, later, sent an email, and when). This is
 the one place where the site keeps a person's identity, because sending email in the group's name
 needs to know who did it. Nothing from it is public; only the owner sees the member list and the log.
 

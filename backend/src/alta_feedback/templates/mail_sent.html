@@ -1,0 +1,20 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — отправленные{% endblock %}
+{% block mail_content %}
+<h1>Отправленные</h1>
+<p class="muted">Каждое письмо каждому адресату, последние 200, время UTC.</p>
+<table class="list">
+<thead><tr><th>Когда</th><th>Кто</th><th>Кому</th><th>Тема</th><th>Итог</th></tr></thead>
+<tbody>
+{% for item in items %}
+<tr>
+  <td class="muted">{{ item.at[:16] | replace("T", " ") }}</td>
+  <td>{{ item.name or item.tg_id }}</td>
+  <td>{{ item.recipient }}{% if item.test %} <span class="muted">· тест</span>{% endif %}</td>
+  <td><a href="/pochta/drafts/{{ item.draft_id }}">{{ item.subject }}</a></td>
+  <td>{% if item.ok %}ушло{% else %}<span class="problem">{{ item.error }}</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}
