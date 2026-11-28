@@ -1,4 +1,4 @@
-"""The «Почта» section at /pochta/: Telegram sign-in for working-group members and the role list."""
+"""The «Почта» section at /pochta/: Telegram sign-in for working-group admins and the role list."""
 
 import secrets
 from collections.abc import Awaitable, Callable
@@ -55,12 +55,15 @@ LOGIN_REASONS = {
     "bad_signature": "Не получилось проверить вход через Telegram. Попробуйте ещё раз.",
     "expired": "Вход устарел. Нажмите кнопку ещё раз.",
     "replayed": "Эта ссылка входа уже использована. Нажмите кнопку ещё раз.",
-    "not_member": "Раздел открыт только участникам рабочей группы ALTA.",
-    "unavailable": "Telegram сейчас не отвечает, проверить участие в группе не вышло. Попробуйте позже.",
+    "not_member": (
+        "Вход открыт только администраторам рабочей группы ALTA. "
+        "Если вам нужен доступ, напишите администратору группы."
+    ),
+    "unavailable": "Telegram сейчас не отвечает, проверить права в группе не вышло. Попробуйте позже.",
     "off": "Вход пока не включён.",
 }
 ACTION_LABELS = {
-    "login": "вход", "logout": "выход", "role": "смена роли", "member_lost": "вышел из группы",
+    "login": "вход", "logout": "выход", "role": "смена роли", "member_lost": "больше не администратор группы",
     "send": "отправил письмо", "test": "тест себе", "limit_hit": "упёрся в общий лимит",
     "settings": "изменил настройки",
 }

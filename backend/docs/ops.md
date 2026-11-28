@@ -252,12 +252,12 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
 - **Sign-in.** The Telegram Login Widget of the bot in `MAIL_BOT_USERNAME` sends the person to
   `/pochta/login`; the service checks the widget hash (HMAC-SHA256 with `sha256(bot token)`), its age
   (5 minutes) and that the same hash was not used before, then asks the bot `getChatMember` in
-  `MAIL_WG_CHAT_ID`. Only `creator`, `administrator`, `member` (and `restricted` still in the group)
-  get in. The owner (`MAIL_OWNER_TG_ID`) is let in without the group check.
+  `MAIL_WG_CHAT_ID`. Only admins of the group (`creator`, `administrator`) get in; plain members are refused with
+  «Вход открыт только администраторам…». A newly admitted admin starts as «читатель». The owner (`MAIL_OWNER_TG_ID`) is let in without the group check.
 - **Session.** Signed cookie `alta_mail` with a random session id that is also in `mail_sessions`;
-  «Выйти» revokes it on the server. 12 hours. Membership is re-checked every 10 minutes; a definite
-  "not a member" switches the person off and ends all their sessions; if Telegram does not answer, a
-  member confirmed within the last 2 hours stays in.
+  «Выйти» revokes it on the server. 12 hours. Admin status is re-checked every 10 minutes; a definite
+  "not an admin" (left, removed or demoted) switches the person off and ends all their sessions; if
+  Telegram does not answer, an admin confirmed within the last 2 hours stays in.
 - **CSRF.** Every POST needs our Origin (or Referer) and the session's token in the form.
 - **Roles.** New people come in as «читатель»; the owner changes roles on `/pochta/users`
   («может отвечать», «может рассылать»). Nobody becomes owner from the page. `/pochta/journal` is
@@ -291,7 +291,7 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   letter to `/api/mail/inbound` with `X-Alta-Timestamp` and `X-Alta-Signature` (HMAC-SHA256 of
   `"<timestamp>." + raw` with `MAIL_INBOUND_SECRET`, 5 minutes), up to 3 attempts. If the site is
   down, the letter is still in Gmail. Duplicates (same Message-ID) are stored once.
-- **Reading:** every member, «читатель» included, sees the inbox on `/pochta/`. The letter's HTML is
+- **Reading:** every signed-in admin, «читатель» included, sees the inbox on `/pochta/`. The letter's HTML is
   shown only in a sandboxed frame under a CSP without remote images (no read receipts through
   tracking pixels); attachments are always downloaded (`application/octet-stream`, `attachment`),
   never rendered on our origin. Files live in `$DATA_DIR/mail-files/` — not in the nightly database
