@@ -142,6 +142,22 @@ def test_attachment_is_always_downloaded_never_rendered(client, clock) -> None:
     )
 
 
+# Regression (PP-1455): attachments were written to disk with no quota.
+def test_attachments_over_quota_are_not_stored_but_letter_is(client, clock) -> None:
+    client.app.state.mail.store.files_quota = 100
+    deliver(client, clock, raw_letter(attachment=b"x" * 200))
+    sign_in(client, clock, MEMBER_ID)
+    page = client.get("/pochta/").text
+    assert ("Вопрос про выплату" in page, "вложений" in page) == (True, False)
+
+
+def test_attachments_within_quota_are_stored(client, clock) -> None:
+    client.app.state.mail.store.files_quota = 1000
+    deliver(client, clock, raw_letter(attachment=b"x" * 200))
+    sign_in(client, clock, MEMBER_ID)
+    assert client.get("/pochta/inbox/1/files/1").status_code == 200
+
+
 def test_reader_cannot_reply(client, clock) -> None:
     deliver(client, clock, raw_letter())
     sign_in(client, clock, MEMBER_ID)
