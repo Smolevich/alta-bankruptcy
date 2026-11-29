@@ -167,7 +167,14 @@ def csrf_ok(key: bytes, session: Session, given: str) -> bool:
 
 
 def same_origin(headers: Mapping[str, str], host: str) -> bool:
-    """POST only from our own pages: the Origin (or Referer) host must be ours."""
+    """POST only from our own pages: the browser's Sec-Fetch-Site, else the Origin (or Referer) host.
+
+    Under a no-referrer policy a browser sends `Origin: null` even on a same-origin form, so
+    Sec-Fetch-Site, which it sends regardless of the policy, is read first.
+    """
+    fetch_site = headers.get("sec-fetch-site", "")
+    if fetch_site:
+        return fetch_site == "same-origin"
     source = headers.get("origin") or headers.get("referer") or ""
     return bool(source) and urllib.parse.urlsplit(source).netloc == host
 

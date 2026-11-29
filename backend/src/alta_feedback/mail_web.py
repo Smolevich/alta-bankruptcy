@@ -41,7 +41,9 @@ from alta_feedback.mail_send import Notifier, Sender, TelegramNotifier, resend_f
 from alta_feedback.mail_store import MailStore, parse_time
 
 PREFIX = "/pochta"
-NOINDEX = {"X-Robots-Tag": "noindex, nofollow"}
+# The site-wide no-referrer makes the browser send `Origin: null` on our own forms; same-origin keeps
+# the referrer off other sites and lets the POST check see where the form came from.
+NOINDEX = {"X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "same-origin"}
 # Pages of the section run no scripts; only the sign-in page loads the Telegram widget, which draws
 # its button in a frame from oauth.telegram.org.
 PAGE_CSP = (
