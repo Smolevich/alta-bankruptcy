@@ -340,8 +340,9 @@ writes them to `.env` next to the app; if the read fails, the previous values ar
 settings have defaults in the code (`cf_access.DEFAULTS`).
 The service runs as the system user `alta` (created by the deploy) with `ProtectHome=yes`,
 `ProtectSystem=strict` and no capabilities; it writes only the data dir (owned by `alta`), the code and
-the uv interpreter (`/opt/alta-bankruptcy/python`) are root-owned and group-readable. The deploy fails if
-the process is not `alta` or cannot write the database. `alta-aod-check.service` stays root, because it
+the uv interpreter (`/opt/alta-bankruptcy/python`) are root-owned and group-readable. Before the restart the deploy
+checks that `alta` can import the app and write the database; if the new unit does not answer
+`/healthz` as `alta`, the previous unit files are put back and the service restarted on them, and the job fails. `alta-aod-check.service` stays root, because it
 writes the backup dirs under `/var/backups/bots`.
 Rollback and the old `alta-feedback.service` fallback are in `docs/deploy.md` at the repository root.
 What the forms store and for how long: `docs/privacy.md`.
