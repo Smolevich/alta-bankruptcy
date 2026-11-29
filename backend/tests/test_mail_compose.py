@@ -230,3 +230,7 @@ def test_greeting_in_the_middle_of_the_text_stays() -> None:
 
 def test_text_after_a_greeting_on_the_same_line_stays() -> None:
     assert without_greeting("Добрый день, {{name}}! Новости по выплате.") == "Новости по выплате."
+
+
+def test_removed_greeting_leaves_no_blank_lines_from_a_browser_form() -> None:
+    assert without_greeting("Здравствуйте!\r\n\r\nНовости.") == "Новости."
