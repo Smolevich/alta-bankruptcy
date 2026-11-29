@@ -11,6 +11,7 @@
 {% endblock %}
 {% block mail_content %}
 <h1>{% if draft.test %}Тест себе{% else %}Предпросмотр{% endif %}</h1>
+{% if own_greeting %}<p class="note" role="status">Текст начинался с приветствия — его убрали: «Здравствуйте, …!» письмо добавляет само, иначе оно было бы дважды.</p>{% endif %}
 <p><strong>Тема:</strong> {{ previews[0].letter.subject if previews else draft.subject }}<br>
 <strong>Адресатов:</strong> {{ draft.recipients | length }}</p>
 {% if problem == "taken" %}<p class="problem" role="alert">Это письмо уже отправляется или отправлено.</p>{% endif %}

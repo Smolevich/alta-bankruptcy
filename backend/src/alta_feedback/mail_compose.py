@@ -40,6 +40,11 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z
 NAMED = re.compile(r"\s*(?P<name>[^<>]*?)\s*<(?P<email>[^<>]+)>\s*")
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_]+)\s*\}\}")
 URL = re.compile(r"https://[^\s<>\"']+[^\s<>\"'.,;:!?)]")
+# The letter template greets the recipient itself; a greeting typed atop the body would be a second one.
+OWN_GREETING = re.compile(
+    r"\A\s*(здравствуйте|добрый\s+(день|вечер)|доброе\s+утро|привет(ствуем)?)\b[^.!\n]*[.!]*[ \t]*\n*",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -103,9 +108,17 @@ class Letter:
     recipient: Recipient
 
 
+def without_greeting(body: str) -> str:
+    return OWN_GREETING.sub("", body, count=1)
+
+
+def starts_with_greeting(body: str) -> bool:
+    return OWN_GREETING.match(body) is not None
+
+
 def letter_for(subject: str, body: str, recipient: Recipient, settings: dict) -> Letter:
     values = values_for(recipient, settings)
-    text = fill(body, values)
+    text = fill(without_greeting(body), values)
     return Letter(fill(subject, values), values["name"], text, body_html(text), recipient)
 
 

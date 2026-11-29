@@ -404,3 +404,13 @@ def test_someone_elses_draft_cannot_be_sent(client, clock, resend) -> None:
     as_member(client, clock, "sender")
     send(client, path)
     assert resend.sent == []
+
+
+def test_sent_letter_greets_once_when_the_body_starts_with_a_greeting(sender, resend) -> None:
+    send(sender, draft_path(sender, body="Здравствуйте, {{name}}.\n\nНовости по выплате."))
+    assert resend.sent[0].text.count("Здравствуйте") == 1
+
+
+def test_preview_says_the_typed_greeting_was_removed(sender) -> None:
+    page = sender.get(draft_path(sender, body="Здравствуйте, {{name}}.\n\nНовости.")).text
+    assert "Текст начинался с приветствия" in page
