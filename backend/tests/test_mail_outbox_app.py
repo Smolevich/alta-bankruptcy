@@ -112,8 +112,15 @@ OWN = "me@example.com"
 MANY = ", ".join(f"u{n}@example.com" for n in range(6))
 
 
-def set_own_address(client: TestClient) -> None:
-    client.post("/pochta/me/test-email", data={"test_email": OWN, "csrf": csrf(client)}, headers=ORIGIN)
+def confirm_link(resend: Resend) -> str:
+    """Takes the confirmation letter out of the sent list, so tests count only real letters."""
+    letter = resend.sent.pop()
+    return re.search(r"https://alta\.smolevich\.com(\S+)", letter.text).group(1)
+
+
+def set_own_address(client: TestClient, email: str = OWN) -> None:
+    client.post("/pochta/me/test-email", data={"test_email": email, "csrf": csrf(client)}, headers=ORIGIN)
+    client.get(confirm_link(client.app.state.mail.sender))
 
 
 def send_test_to_self(client: TestClient, path: str):
@@ -374,10 +381,50 @@ def test_test_needs_own_address_first(sender) -> None:
 
 
 def test_test_goes_only_to_own_address(sender, resend) -> None:
-    own = {"test_email": "me@example.com", "csrf": csrf(sender)}
-    sender.post("/pochta/me/test-email", data=own, headers=ORIGIN)
+    set_own_address(sender, "me@example.com")
     send(sender, draft_path(sender, to="someone@example.com", mode="test"))
     assert [mail.to for mail in resend.sent] == ["me@example.com"]
+
+
+def propose_address(client: TestClient, email: str) -> None:
+    client.post("/pochta/me/test-email", data={"test_email": email, "csrf": csrf(client)}, headers=ORIGIN)
+
+
+# Regression (PP-1455): any address could be saved as «own», so «тест себе» sent any text anywhere.
+def test_unconfirmed_address_gets_no_test(sender, resend) -> None:
+    propose_address(sender, "victim@example.com")
+    resend.sent.clear()
+    send_test_to_self(sender, draft_path(sender))
+    assert resend.sent == []
+
+
+def test_new_address_gets_only_the_fixed_confirmation_letter(sender, resend) -> None:
+    propose_address(sender, "victim@example.com")
+    letter = resend.sent[-1]
+    assert (letter.to, letter.subject) == ("victim@example.com", "Подтвердите адрес для тестов")
+
+
+def test_unconfirmed_change_keeps_tests_on_the_confirmed_address(sender, resend) -> None:
+    set_own_address(sender)
+    propose_address(sender, "victim@example.com")
+    resend.sent.clear()
+    send_test_to_self(sender, draft_path(sender))
+    assert [mail.to for mail in resend.sent] == [OWN]
+
+
+def test_confirmation_link_works_only_for_the_admin_who_asked(client, clock, resend) -> None:
+    as_member(client, clock, "replier")
+    propose_address(client, "victim@example.com")
+    link = confirm_link(resend)
+    sign_in(client, clock, OWNER_ID)
+    client.get(link)
+    assert client.app.state.mail.store.user(OWNER_ID).get("test_email") in (None, "")
+
+
+def test_wrong_confirmation_token_is_refused(sender, resend) -> None:
+    propose_address(sender, "victim@example.com")
+    response = sender.get("/pochta/me/test-email/confirm/wrong", follow_redirects=False)
+    assert response.headers["location"].endswith("problem=confirm")
 
 
 def test_settings_change_the_signature(owner, resend) -> None:

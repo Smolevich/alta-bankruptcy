@@ -15,6 +15,7 @@ from markupsafe import Markup
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
@@ -27,6 +28,7 @@ from starlette.responses import (
     Response,
 )
 from starlette.routing import Mount, Route
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from alta_feedback import casebook, proposals, queues, uploads
 from alta_feedback.accounts import (
@@ -49,7 +51,7 @@ from alta_feedback.branches import BRANCH_MAX, NOT_SURE, branch_options, city_ke
 from alta_feedback.cases import CASES, VNZH, case_banks, criteria, criteria_checked, parse_case_filter
 from alta_feedback.cf_access import HEADER as ACCESS_HEADER
 from alta_feedback.cf_access import AccessConfig, AccessKeys, admin_email, config_from_env
-from alta_feedback.mail_auth import MailConfig, MemberCheck
+from alta_feedback.mail_auth import MailConfig, MemberCheck, same_origin
 from alta_feedback.mail_auth import config_from_env as mail_config_from_env
 from alta_feedback.mail_inbound import RAW_MAX
 from alta_feedback.mail_inbox_web import INBOUND_PATH
@@ -185,6 +187,7 @@ CASE_FILE_HEADERS = {
 }
 CASE_BODY_MAX = uploads.TOTAL_MAX + 2 * 1024 * 1024
 CASES_SHOWN = 500
+TOO_LARGE = "Слишком большой запрос"
 
 templates = Environment(
     loader=PackageLoader("alta_feedback", "templates"),
@@ -194,14 +197,38 @@ templates = Environment(
 
 class SecurityHeaders(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        declared = request.headers.get("content-length", "0")
-        if declared.isdigit() and int(declared) > body_limit(request.url.path):
-            response: Response = PlainTextResponse("Слишком большой запрос", status_code=413)
-        else:
-            response = await call_next(request)
+        response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
+
+
+class BodyLimit:
+    """Counts the bytes actually received: a chunked request has no Content-Length to check up front."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = body_limit(scope["path"])
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > limit:
+            await PlainTextResponse(TOO_LARGE, status_code=413)(scope, receive, send)
+            return
+        received = 0
+
+        async def limited() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(413, TOO_LARGE)
+            return message
+
+        await self.app(scope, limited, send)
 
 
 def body_limit(path: str) -> int:
@@ -363,7 +390,21 @@ async def access_ok(request: Request) -> bool:
 
 async def authorized(request: Request, via_access: bool = False) -> bool:
     """Bearer token is for monitors and the terminal; Access only where it stands in front of the service."""
-    return bearer_ok(request) or (via_access and await access_ok(request))
+    if bearer_ok(request):
+        return True
+    return via_access and access_write_ok(request) and await access_ok(request)
+
+
+def access_write_ok(request: Request) -> bool:
+    """The Access cookie rides along on any cross-site request, so a change must come from our own page
+    and be JSON, which a cross-site form cannot send. A Bearer header is never sent by the browser itself."""
+    if request.method in ("GET", "HEAD"):
+        return True
+    if not same_origin(request.headers, request.url.netloc):
+        return False
+    has_body = request.method != "DELETE"
+    media_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    return not has_body or media_type == "application/json"
 
 
 def parse_since(raw: str | None) -> str | None:
@@ -1008,7 +1049,7 @@ def create_app(
             # Last: anything not among the routes above is looked up in the built reference.
             Mount("/", app=SiteFiles(site), name="site"),
         ],
-        middleware=[Middleware(SecurityHeaders)],
+        middleware=[Middleware(SecurityHeaders), Middleware(BodyLimit)],
     )
     app.state.store = Store(data / "feedback.db")
     app.state.admin_token = admin_token if admin_token is not None else os.environ.get("ADMIN_TOKEN", "")
