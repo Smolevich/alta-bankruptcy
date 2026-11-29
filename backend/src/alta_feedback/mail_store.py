@@ -8,10 +8,14 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from alta_feedback import uploads
 from alta_feedback.mail_auth import OWNER, READER, ROLES
 from alta_feedback.mail_compose import DEFAULT_SETTINGS, Recipient, Usage
 from alta_feedback.mail_inbound import Incoming
 from alta_feedback.store import Store, iso
+
+# Inbound attachments share the disk with the database and case files; Gmail keeps every original.
+FILES_QUOTA = 2 * 1024**3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mail_users (
@@ -109,6 +113,8 @@ ADDED_COLUMNS = (
     ("mail_drafts", "inbound_id", "INTEGER"),
     ("mail_sent", "version", "TEXT"),
     ("mail_users", "bot_blocked_at", "TEXT"),
+    ("mail_users", "test_email_pending", "TEXT"),
+    ("mail_users", "test_email_token", "TEXT"),
 )
 
 
@@ -117,8 +123,9 @@ def parse_time(raw: str | None) -> datetime | None:
 
 
 class MailStore:
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, files_quota: int = FILES_QUOTA) -> None:
         self.store = store
+        self.files_quota = files_quota
         with store.connect() as db:
             db.executescript(SCHEMA)
             for table, column, kind in ADDED_COLUMNS:
@@ -243,7 +250,29 @@ class MailStore:
 
     def set_test_email(self, tg_id: int, email: str) -> None:
         with self.store.connect() as db:
-            db.execute("UPDATE mail_users SET test_email = ? WHERE tg_id = ?", (email, tg_id))
+            db.execute(
+                "UPDATE mail_users SET test_email = ?, test_email_pending = NULL, test_email_token = NULL"
+                " WHERE tg_id = ?",
+                (email, tg_id),
+            )
+
+    def propose_test_email(self, tg_id: int, email: str, token: str) -> None:
+        """The new address waits for its link; until then tests still go to the confirmed one."""
+        with self.store.connect() as db:
+            db.execute(
+                "UPDATE mail_users SET test_email_pending = ?, test_email_token = ? WHERE tg_id = ?",
+                (email, token, tg_id),
+            )
+
+    def confirm_test_email(self, tg_id: int, token: str) -> str | None:
+        with self.store.connect() as db:
+            row = db.execute(
+                "UPDATE mail_users SET test_email = test_email_pending, test_email_pending = NULL,"
+                " test_email_token = NULL WHERE tg_id = ? AND test_email_token = ?"
+                " AND test_email_pending IS NOT NULL RETURNING test_email",
+                (tg_id, token),
+            ).fetchone()
+            return row["test_email"] if row else None
 
     def settings(self) -> dict:
         with self.store.connect() as db:
@@ -401,7 +430,10 @@ class MailStore:
         return self.store.path.parent / "mail-files"
 
     def add_incoming(self, item: Incoming, now: datetime) -> int | None:
-        """Stores the letter and its files; None when the same Message-ID is already in the inbox."""
+        """Stores the letter and its files; None when the same Message-ID is already in the inbox.
+
+        Over the quota or short of disk the letter is kept without its files: they stay in Gmail.
+        """
         with self.store.connect() as db:
             cur = db.execute(
                 "INSERT OR IGNORE INTO mail_inbox (received_at, message_id, from_addr, from_name, to_addr,"
@@ -423,7 +455,9 @@ class MailStore:
             if not cur.rowcount:
                 return None
             inbox_id = int(cur.lastrowid or 0)
-            self.files_dir.mkdir(parents=True, exist_ok=True)
+            incoming_bytes = sum(len(attachment.data) for attachment in item.attachments)
+            if not uploads.has_room(self.files_dir, incoming_bytes, quota=self.files_quota):
+                return inbox_id
             for index, attachment in enumerate(item.attachments, start=1):
                 path = self.files_dir / f"{inbox_id}-{index}"
                 path.write_bytes(attachment.data)

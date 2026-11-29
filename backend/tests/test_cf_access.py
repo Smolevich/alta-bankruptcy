@@ -223,8 +223,46 @@ def test_access_session_opens_proposals_list(client) -> None:
     assert client.get("/admin/proposals", headers=access(make_token())).status_code == 200
 
 
+SAME_ORIGIN = {"Origin": "http://testserver"}
+
+
 def test_access_session_can_edit_proposal(client) -> None:
-    response = client.post("/admin/proposals/1", json={"status": "rejected"}, headers=access(make_token()))
+    headers = {**access(make_token()), **SAME_ORIGIN}
+    response = client.post("/admin/proposals/1", json={"status": "rejected"}, headers=headers)
+    assert response.status_code == 404
+
+
+# Regression (PP-1455): the Access cookie rides along cross-site, so a forged page could change a case.
+def test_access_edit_from_another_site_is_refused(client) -> None:
+    headers = {**access(make_token()), "Origin": "https://evil.example"}
+    response = client.post("/admin/proposals/cases/1", json={"files_published": True}, headers=headers)
+    assert response.status_code == 401
+
+
+def test_access_edit_cross_site_by_fetch_metadata_is_refused(client) -> None:
+    headers = {**access(make_token()), **SAME_ORIGIN, "Sec-Fetch-Site": "cross-site"}
+    response = client.post("/admin/proposals/1", json={"status": "rejected"}, headers=headers)
+    assert response.status_code == 401
+
+
+def test_access_edit_as_form_post_is_refused(client) -> None:
+    headers = {**access(make_token()), **SAME_ORIGIN}
+    response = client.post("/admin/proposals/1", data={"status": "rejected"}, headers=headers)
+    assert response.status_code == 401
+
+
+def test_access_delete_from_another_site_is_refused(client) -> None:
+    headers = {**access(make_token()), "Origin": "https://evil.example"}
+    assert client.delete("/admin/proposals/1", headers=headers).status_code == 401
+
+
+def test_access_delete_from_own_page_passes(client) -> None:
+    headers = {**access(make_token()), **SAME_ORIGIN}
+    assert client.delete("/admin/proposals/1", headers=headers).status_code == 404
+
+
+def test_bearer_edit_needs_no_origin(client) -> None:
+    response = client.post("/admin/proposals/1", json={"status": "rejected"}, headers=AUTH)
     assert response.status_code == 404
 
 
