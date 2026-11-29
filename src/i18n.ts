@@ -58,9 +58,14 @@ export const UI = {
 		prijava: {
 			title: 'Заполнить требование онлайн',
 			privacy: 'Данные не уходят на сервер: PDF собирается в вашем браузере, на этом устройстве. Как и на любой странице сайта, здесь загружается счётчик посещений Cloudflare: он видит, что страницу открыли, но не получает то, что вы вводите.',
-			about: 'Текст — на сербском (кириллица), вариант для физлица. Строку «телефон / мејл» требует инструкция AOD от 10.11.2026. Пустое поле печатается чертой, его можно дописать от руки. Проверьте PDF перед подписью. Образец построен по структуре требования, которое вкладчик реально подал в суд (с отметкой суда); имя не приводим. Любой абзац можно изменить.',
+			about: 'Текст — на сербском (кириллица), вариант для физлица или предузетника. Строку «телефон / мејл» требует инструкция AOD от 10.11.2026. Пустое поле печатается чертой, его можно дописать от руки. Проверьте PDF перед подписью. Образец построен по структуре требования, которое вкладчик реально подал в суд (с отметкой суда); имя не приводим. Любой абзац можно изменить.',
 			groups: { creditor: 'Вы — кредитор', claim: 'Требование', sign: 'Место и дата подписи', case: 'Дело и должник — уже вписано по решению суда, проверьте' },
+			options: { kind: { person: 'Физическое лицо', entrepreneur: 'Предузетник (физическое лицо, которое ведёт деятельность)' } },
 			fields: {
+				kind: ['Кто вы как кредитор', 'Предузетник (ИП) по закону — физическое лицо, которое ведёт дело и отвечает всем своим имуществом (ст. 83, 85–86 закона о хозяйственных обществах). Отдельной категории в ст. 111 закона о банкротстве нет. Подавать личный вклад и вклад предузетника одним требованием или двумя, суд и AOD письменно не подтвердили: это наше прочтение закона. Для предузетника приложите выписку из АПР и посчитайте остаток после страховки отдельно: по личным счетам и по счетам предузетника (страховка считается по ПИБ).'],
+				businessName: ['Деловое название (только предузетник)', 'Как в выписке из АПР: обычно имя и фамилия плюс вид деятельности. Для физлица оставьте пустым.'],
+				mb: ['Матичный номер (только предузетник)', 'Из выписки из АПР.'],
+				pib: ['ПИБ (только предузетник)', 'Из выписки из АПР.'],
 				name: ['Имя и фамилия', ''],
 				address: ['Адрес', 'Город, улица и номер дома.'],
 				jmbg: ['JMBG', 'Обязательный пункт (ст. 111 ч. 1 п. 2 закона о банкротстве).', 'Нет JMBG? Как заполнять это поле без него, AOD и суд пока не объяснили. Не придумывайте номер — спросите AOD письменно (Masarikova 5, Белград).'],
@@ -176,9 +181,14 @@ export const UI = {
 		prijava: {
 			title: 'Fill in the claim online',
 			privacy: 'Your data does not go to a server: the PDF is put together in your browser, on this device. As on every page of the site, the Cloudflare visit counter loads here: it sees that the page was opened but does not receive what you type.',
-			about: 'The text is in Serbian (Cyrillic), the version for an individual. The “телефон / мејл” line is asked for by AOD\'s instructions of 10.11.2026. An empty field prints as a line you can fill in by hand. Check the PDF before you sign. The sample follows the structure of a claim a depositor actually filed with the court (court-stamped); no name given. Any paragraph can be edited.',
+			about: 'The text is in Serbian (Cyrillic), the version for an individual or a sole trader. The “телефон / мејл” line is asked for by AOD\'s instructions of 10.11.2026. An empty field prints as a line you can fill in by hand. Check the PDF before you sign. The sample follows the structure of a claim a depositor actually filed with the court (court-stamped); no name given. Any paragraph can be edited.',
 			groups: { creditor: 'You, the creditor', claim: 'The claim', sign: 'Place and date of signing', case: 'Case and debtor, already filled in from the court decision; check them' },
+			options: { kind: { person: 'Individual', entrepreneur: 'Sole trader (a natural person carrying on a business)' } },
 			fields: {
+				kind: ['Who you are as a creditor', 'A preduzetnik (sole trader) is, by law, a natural person who runs a business and is liable with all their property (Law on Companies, arts. 83, 85–86). Art. 111 of the Bankruptcy Law has no separate category for them. Whether the personal deposit and the sole trader\'s deposit go in one claim or two has not been confirmed in writing by the court or AOD: this is our reading of the law. For a sole trader attach the APR extract and calculate the remainder after the insurance separately: for personal accounts and for the sole trader\'s accounts (insurance is counted per PIB).'],
+				businessName: ['Business name (sole trader only)', 'As in the APR extract: usually first and last name plus the line of business. Leave empty for an individual.'],
+				mb: ['Registration number, MB (sole trader only)', 'From the APR extract.'],
+				pib: ['PIB (sole trader only)', 'From the APR extract.'],
 				name: ['Full name', ''],
 				address: ['Address', 'Town, street and house number.'],
 				jmbg: ['JMBG', 'Required in the claim (art. 111 para. 1 item 2 of the Bankruptcy Law).', 'No JMBG? AOD and the court have not yet explained how to fill in this field without one. Do not make up a number: ask AOD in writing (Masarikova 5, Belgrade).'],
@@ -295,9 +305,14 @@ export const UI = {
 		prijava: {
 			title: 'Popunite prijavu onlajn',
 			privacy: 'Podaci ne idu na server: PDF se sastavlja u vašem pregledaču, na ovom uređaju. Kao i na svakoj stranici sajta, ovde se učitava Cloudflare brojač poseta: on vidi da je stranica otvorena, ali ne dobija ono što unosite.',
-			about: 'Tekst je na ćirilici, varijanta za fizičko lice. Red „телефон / мејл“ traži uputstvo AOD od 10.11.2026. Prazno polje se štampa kao crta koju možete popuniti rukom. Proverite PDF pre potpisivanja. Obrazac prati strukturu prijave koju je jedan štediša stvarno podneo sudu (sa pečatom suda); ime ne navodimo. Svaki pasus možete izmeniti.',
+			about: 'Tekst je na ćirilici, varijanta za fizičko lice ili preduzetnika. Red „телефон / мејл“ traži uputstvo AOD od 10.11.2026. Prazno polje se štampa kao crta koju možete popuniti rukom. Proverite PDF pre potpisivanja. Obrazac prati strukturu prijave koju je jedan štediša stvarno podneo sudu (sa pečatom suda); ime ne navodimo. Svaki pasus možete izmeniti.',
 			groups: { creditor: 'Vi, stečajni poverilac', claim: 'Potraživanje', sign: 'Mesto i datum potpisa', case: 'Predmet i dužnik, već upisano po rešenju suda; proverite' },
+			options: { kind: { person: 'Fizičko lice', entrepreneur: 'Preduzetnik (fizičko lice koje obavlja delatnost)' } },
 			fields: {
+				kind: ['Ko ste kao poverilac', 'Preduzetnik je po zakonu fizičko lice koje obavlja delatnost i odgovara celokupnom imovinom (Zakon o privrednim društvima, čl. 83, 85–86). Član 111 Zakona o stečaju nema posebnu kategoriju za njega. Da li lični depozit i depozit preduzetnika ići u jednoj prijavi ili u dve, sud i AOD nisu pisano potvrdili: to je naše tumačenje zakona. Za preduzetnika priložite izvod iz APR i ostatak posle osiguranja računajte odvojeno: za lične račune i za račune preduzetnika (osiguranje se računa po PIB-u).'],
+				businessName: ['Poslovno ime (samo preduzetnik)', 'Kao u izvodu iz APR: obično ime i prezime i vrsta delatnosti. Za fizičko lice ostavite prazno.'],
+				mb: ['Matični broj (samo preduzetnik)', 'Iz izvoda iz APR.'],
+				pib: ['PIB (samo preduzetnik)', 'Iz izvoda iz APR.'],
 				name: ['Ime i prezime', ''],
 				address: ['Adresa', 'Mesto, ulica i broj.'],
 				jmbg: ['JMBG', 'Obavezan podatak u prijavi (član 111 stav 1 tačka 2 Zakona o stečaju).', 'Nemate JMBG? Kako se ovo polje popunjava bez njega, AOD i sud još nisu objasnili. Ne izmišljajte broj — pitajte AOD pisanim putem (Masarikova 5, Beograd).'],
