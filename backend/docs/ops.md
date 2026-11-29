@@ -338,11 +338,6 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
 `ADMIN_TOKEN` and `IP_SALT` from Vault (AppRole; paths in the `production` environment secrets `VAULT_*`) and
 writes them to `.env` next to the app; if the read fails, the previous values are kept. The Access
 settings have defaults in the code (`cf_access.DEFAULTS`).
-The service runs as the system user `alta` (created by the deploy) with `ProtectHome=yes`,
-`ProtectSystem=strict` and no capabilities; it writes only the data dir (owned by `alta`), the code and
-the uv interpreter (`/opt/alta-bankruptcy/python`) are root-owned and group-readable. The deploy fails if
-the process is not `alta` or cannot write the database. `alta-aod-check.service` stays root, because it
-writes the backup dirs under `/var/backups/bots`.
 Rollback and the old `alta-feedback.service` fallback are in `docs/deploy.md` at the repository root.
 What the forms store and for how long: `docs/privacy.md`.
 

@@ -19,10 +19,7 @@ ExecStart=/opt/alta-bankruptcy/.venv/bin/python -m alta_feedback.uploads
 TimeoutStartSec=45min
 Nice=10
 IOSchedulingClass=idle
-# Stays root: it writes into /var/backups/bots, which only root can enter. New files are readable by the
-# service user (umask 022) and SQLite gives a root-created WAL file the database owner.
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
 ReadWritePaths=/opt/alta-feedback/data /var/backups/bots
 PrivateTmp=yes
