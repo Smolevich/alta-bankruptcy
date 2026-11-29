@@ -1,32 +1,56 @@
 {% extends "mail_base.html" %}
-{% block title %}Почта ALTA — письмо{% endblock %}
-{% block mail_style %}
-  .frame { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-  .text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 16px; }
-  dt { color: var(--muted); }
-  dd { margin: 0; overflow-wrap: anywhere; }
+{% set active = "inbox" %}
+{% set flush = True %}
+{% block title %}Почта ALTA — {{ letter.subject or "письмо" }}{% endblock %}
+{% block mail_style %}{% include "mail_inbox_style.html" %}
+  .letter-head h1 { margin: 0 0 14px; font-size: 28px; overflow-wrap: anywhere; }
+  .meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0 0 18px; font-size: 15px; }
+  .meta dt { color: var(--muted); }
+  .meta dd { margin: 0; overflow-wrap: anywhere; }
+  .files { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .files a {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; overflow-wrap: anywhere;
+  }
+  .files a:hover { border-color: var(--accent); }
+  .files svg { flex: none; width: 16px; height: 16px; color: var(--accent); }
+  .sheet {
+    margin-top: 18px; padding: 24px 26px; background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.6; box-shadow: 4px 4px 0 var(--paper-2);
+  }
+  details.html-view { margin-top: 18px; }
+  details.html-view summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  details.html-view .frame { height: 640px; margin-top: 10px; background: #fff; }
+  @media (max-width: 900px) { .sheet { padding: 16px; } .letter-head h1 { font-size: 23px; } }
 {% endblock %}
 {% block mail_content %}
-<h1>{{ letter.subject or "(без темы)" }}</h1>
-<dl>
-  <dt>От кого</dt><dd>{{ letter.from_name }} &lt;{{ letter.from_addr }}&gt;</dd>
-  <dt>Кому</dt><dd>{{ letter.to_addr }}</dd>
-  <dt>Дата</dt><dd>{{ letter.sent_at or letter.received_at }}</dd>
-  <dt>Статус</dt><dd>{% if letter.status == "answered" %}отвечено{% else %}новое{% endif %}</dd>
-</dl>
-{% if viewer.can("replier") %}<p><a class="back" href="/pochta/inbox/{{ letter.id }}/reply">Ответить</a></p>{% endif %}
-{% if letter.files %}
-<h2>Вложения</h2>
-<ul>{% for file in letter.files %}<li><a href="/pochta/inbox/{{ letter.id }}/files/{{ file.id }}">{{ file.name }}</a> <span class="muted">{{ (file.bytes / 1024) | round(1) }} КБ</span></li>{% endfor %}</ul>
-<p class="muted">Файлы скачиваются, а не открываются в браузере. Не открывайте вложения от незнакомых отправителей.</p>
-{% endif %}
-<h2>Текст</h2>
-{% if letter.text %}<div class="text">{{ letter.text }}</div>{% else %}<p class="muted">Текстовой версии нет.</p>{% endif %}
-{% if letter.html %}
-<details{% if not letter.text %} open{% endif %}>
-  <summary>Как оформлено письмо (картинки из интернета не загружаются)</summary>
-  <iframe class="frame" sandbox srcdoc="{{ letter.html }}" title="Письмо в оформлении отправителя"></iframe>
-</details>
-{% endif %}
+<div class="reader has-letter">
+  {% include "mail_inbox_list.html" %}
+  <article class="pane-read">
+    <div class="actions" style="margin:0 0 16px">
+      <a class="back-link only-phone" href="/pochta/">← Входящие</a>
+      {% if viewer.can("replier") %}<a class="btn" href="/pochta/inbox/{{ letter.id }}/reply">Ответить</a>{% endif %}
+      {% if letter.status == "answered" %}<span class="pill ok">отвечено</span>{% else %}<span class="pill new">новое</span>{% endif %}
+    </div>
+    <header class="letter-head">
+      <h1>{{ letter.subject or "(без темы)" }}</h1>
+      <dl class="meta">
+        <dt>От кого</dt><dd><strong>{{ letter.from_name }}</strong> &lt;{{ letter.from_addr }}&gt;</dd>
+        <dt>Кому</dt><dd>{{ letter.to_addr }}</dd>
+        <dt>Когда</dt><dd>{{ letter.received_at | when }}</dd>
+      </dl>
+    </header>
+    {% if letter.files %}
+    <ul class="files">{% for file in letter.files %}<li><a href="/pochta/inbox/{{ letter.id }}/files/{{ file.id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>{{ file.name }} <span class="muted">{{ (file.bytes / 1024) | round(1) }} КБ</span></a></li>{% endfor %}</ul>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">Файлы скачиваются, а не открываются в браузере. Не открывайте вложения от незнакомых отправителей.</p>
+    {% endif %}
+    {% if letter.text %}<div class="sheet">{{ letter.text }}</div>{% else %}<p class="muted">Текстовой версии нет.</p>{% endif %}
+    {% if letter.html %}
+    <details class="html-view"{% if not letter.text %} open{% endif %}>
+      <summary>Как оформлено письмо (картинки из интернета не загружаются)</summary>
+      <iframe class="frame" sandbox srcdoc="{{ letter.html }}" title="Письмо в оформлении отправителя"></iframe>
+    </details>
+    {% endif %}
+  </article>
+</div>
 {% endblock %}

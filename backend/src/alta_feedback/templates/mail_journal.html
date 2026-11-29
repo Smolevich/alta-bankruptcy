@@ -1,18 +1,56 @@
 {% extends "mail_base.html" %}
+{% set active = "journal" %}
 {% block title %}Почта ALTA — журнал{% endblock %}
+{% block mail_style %}
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+  .tabs a { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
+  .tabs a:hover { border-color: var(--field); }
+  .tabs a[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+  .log { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .log-row { display: grid; grid-template-columns: 112px 150px minmax(0, 1fr) 210px 170px; gap: 14px; align-items: start; padding: 12px 16px; font-size: 15px; }
+  .log-row + .log-row { border-top: 1px solid var(--line); }
+  .log-row.head { font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 10px; padding-bottom: 10px; }
+  .log-row time { color: var(--muted); white-space: nowrap; }
+  .log-row .who { font-weight: 600; overflow-wrap: anywhere; }
+  .log-row .what { overflow-wrap: anywhere; }
+  .log-row .to { overflow-wrap: anywhere; color: var(--muted); }
+  .log-row .result { justify-self: end; text-align: right; }
+  .log-row .open { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; font-size: 14px; }
+  .log-row .open:hover { text-decoration: underline; }
+  .k { display: inline-block; margin-right: 6px; }
+  @media (max-width: 1100px) {
+    .log-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+    .log-row.head { display: none; }
+    .log-row time { grid-column: 2; grid-row: 1; }
+    .log-row .who { grid-column: 1; grid-row: 1; }
+    .log-row .what, .log-row .to, .log-row .result { grid-column: 1 / -1; justify-self: start; text-align: left; }
+    .log-row .to:empty, .log-row .result:empty { display: none; }
+    .log-row .to::before { content: "Кому: "; }
+    .log-row .result { justify-self: end; text-align: right; }
+  .log-row .open { grid-column: 1 / -1; }
+  }
+{% endblock %}
 {% block mail_content %}
-<h1>Журнал</h1>
-<p class="muted">Кто что делал в разделе: входы, смена ролей, отправленные письма. Последние 200 записей, время UTC.</p>
-<table class="list">
-<thead><tr><th>Когда</th><th>Кто</th><th>Что</th></tr></thead>
-<tbody>
-{% for entry in entries %}
-<tr>
-  <td class="muted">{{ entry.at[:16] | replace("T", " ") }}</td>
-  <td>{{ entry.name or entry.tg_id }}</td>
-  <td>{{ action_labels.get(entry.action, entry.action) }}{% for key, value in entry.detail.items() %} · {{ key }}: {{ value }}{% endfor %}</td>
-</tr>
-{% endfor %}
-</tbody>
-</table>
+<div class="mx-head">
+  <div><h1>Журнал</h1><p>Кто что делал в разделе и какие письма пришли: входы, роли, письма, рассылки, тесты себе. Время — по Белграду.</p></div>
+</div>
+<nav class="tabs" aria-label="Что показать">
+  {% for key, (caption, _) in kinds.items() %}<a href="/pochta/journal{% if key %}?kind={{ key }}{% endif %}"{% if key == kind %} aria-current="page"{% endif %}>{{ caption }}</a>{% endfor %}
+</nav>
+{% if lines %}
+<div class="log" role="table" aria-label="Журнал">
+  <div class="log-row head" role="row"><span role="columnheader">Когда</span><span role="columnheader">Кто</span><span role="columnheader">Что</span><span role="columnheader">Кому</span><span role="columnheader">Итог</span></div>
+  {% for line in lines %}
+  <div class="log-row" role="row">
+    <time role="cell">{{ line.at | when }}</time>
+    <span class="who" role="cell">{{ line.who }}</span>
+    <span class="what" role="cell">{% if line.kind == "test" %}<span class="pill test k">тест</span>{% elif line.kind == "inbox" %}<span class="pill k">входящее</span>{% elif line.kind == "mass" %}<span class="pill k">рассылка</span>{% endif %}{{ line.what }}{% if line.link %} <a class="open" href="{{ line.link }}">открыть</a>{% endif %}</span>
+    <span class="to" role="cell">{{ line.to }}</span>
+    <span class="result" role="cell">{% if line.result %}<span class="pill{% if line.ok == True %} ok{% elif line.ok == False %} bad{% endif %}">{{ line.result }}</span>{% endif %}</span>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty"><b>Здесь пока пусто</b>Записей этого вида ещё нет.</div>
+{% endif %}
 {% endblock %}

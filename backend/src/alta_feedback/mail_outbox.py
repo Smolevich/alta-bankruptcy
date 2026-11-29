@@ -49,6 +49,7 @@ from alta_feedback.mail_notice import (
     started_text,
 )
 from alta_feedback.mail_send import BLOCKED, DEFAULT_FROM, DELIVERED, Outgoing
+from alta_feedback.mail_view import mailings
 
 PREFIX = "/pochta"
 PREVIEWS_SHOWN = 10
@@ -59,6 +60,10 @@ SITE = "https://alta.smolevich.com"
 PREVIEW_CSP = (
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
+)
+# The compose page alone runs our own script: it re-renders the preview as the text is typed.
+COMPOSE_CSP = PREVIEW_CSP.replace(
+    "default-src 'none';", "default-src 'none'; script-src 'self'; connect-src 'self';"
 )
 
 type Render = Callable[..., HTMLResponse]
@@ -117,23 +122,47 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             draft["recipients"], usage, mail.store.settings(), viewer.is_owner, test=bool(draft["test"])
         )
 
+    def sample_html(request: Request, values: dict, incoming: dict | None) -> str:
+        """The letter as its first recipient would get it; with nobody named yet, the default greeting."""
+        settings = state_of(request).store.settings()
+        if incoming is not None:
+            recipient = Recipient(incoming["from_addr"], incoming["from_name"])
+        else:
+            found = parse_recipients(values.get("to", ""))[0]
+            recipient = found[0] if found else Recipient("", "")
+        letter = letter_for(values.get("subject", ""), values.get("body", ""), recipient, settings)
+        return letter_parts(templates, letter, settings, reply_to(request))[0]
+
     def compose_form(
-        viewer, values: dict, errors: list[str], status_code: int = 200, incoming: dict | None = None,
+        request: Request, viewer, values: dict, errors: list[str], status_code: int = 200,
+        incoming: dict | None = None,
     ) -> HTMLResponse:
         return render(
             "mail_compose.html",
+            csp=COMPOSE_CSP,
             incoming=incoming,
             status_code=status_code,
             viewer=viewer,
             values=values,
             errors=errors,
             variables=VARIABLES,
+            sample=sample_html(request, values, incoming),
         )
 
     async def compose(request: Request, viewer) -> Response:
         if not viewer.can(SENDER):
             return render("mail_denied.html", status_code=403, viewer=viewer)
-        return compose_form(viewer, {}, [])
+        return compose_form(request, viewer, {}, [])
+
+    async def live_preview(request: Request, viewer) -> Response:
+        """The compose page's preview frame, re-rendered as the text changes; nothing is saved."""
+        form = {key: str(value) for key, value in (await request.form()).items()}
+        inbound_id = int(form["inbound_id"]) if form.get("inbound_id", "").isdigit() else None
+        incoming = state_of(request).store.incoming(inbound_id) if inbound_id else None
+        if incoming is None and not viewer.can(SENDER):
+            return render("mail_denied.html", status_code=403, viewer=viewer)
+        headers = {"Content-Security-Policy": PREVIEW_CSP, "Cache-Control": "no-store"}
+        return HTMLResponse(sample_html(request, form, incoming), headers=headers)
 
     async def reply_form(request: Request, viewer) -> Response:
         incoming = state_of(request).store.incoming(int(request.path_params["inbox_id"]))
@@ -144,7 +173,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             "subject": reply_subject(incoming["subject"]),
             "body": quoted(incoming["text"], who, incoming["sent_at"] or incoming["received_at"]),
         }
-        return compose_form(viewer, values, [], incoming=incoming)
+        return compose_form(request, viewer, values, [], incoming=incoming)
 
     async def preview_create(request: Request, viewer) -> Response:
         """Saves the draft and opens its preview; a test goes only to the author's own address."""
@@ -161,7 +190,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             own = viewer.user.get("test_email") or ""
             recipients = [Recipient(own, viewer.user["name"])] if own else []
             if not own:
-                errors.append("Сначала укажите свой адрес для тестов на главной странице раздела.")
+                errors.append("Сначала укажите свой адрес для тестов в настройках раздела.")
         elif incoming is not None:
             # A reply goes only to whoever wrote to us; the address is not taken from the form.
             recipients = [Recipient(incoming["from_addr"], incoming["from_name"])]
@@ -171,7 +200,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             recipients, recipient_errors = parse_recipients(form.get("to", ""))
             errors += recipient_errors
         if errors:
-            return compose_form(viewer, form, errors, status_code=400, incoming=incoming)
+            return compose_form(request, viewer, form, errors, status_code=400, incoming=incoming)
         author = viewer.user["tg_id"]
         draft_id = mail.store.add_draft(author, recipients, subject, body, test, now, inbound_id)
         return RedirectResponse(f"{PREFIX}/drafts/{draft_id}", status_code=303)
@@ -397,55 +426,58 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         mail, tg_id = state_of(request), viewer.user["tg_id"]
         email = str((await request.form()).get("test_email") or "").strip().lower()
         if email and not EMAIL.fullmatch(email):
-            return render("mail_home.html", status_code=400, viewer=viewer, test_problem=True)
+            return settings_view(request, viewer, status_code=400, test_problem=True)
         if not email or email == viewer.user.get("test_email"):
             mail.store.set_test_email(tg_id, email)
-            return RedirectResponse(f"{PREFIX}/?saved=1", status_code=303)
+            return RedirectResponse(f"{PREFIX}/settings?saved=1", status_code=303)
         token = secrets.token_urlsafe(24)
         mail.store.propose_test_email(tg_id, email, token)
         letter = test_email_letter(str(mail.store.settings()["signature_name"]), email, token)
         result = await run_in_threadpool(mail.sender, letter)
         mail.store.audit(tg_id, "test_email", request.app.state.clock(), to=email, sent=result.ok)
         outcome = "pending=1" if result.ok else "problem=confirm"
-        return RedirectResponse(f"{PREFIX}/?{outcome}", status_code=303)
+        return RedirectResponse(f"{PREFIX}/settings?{outcome}", status_code=303)
 
     async def confirm_test_email(request: Request, viewer) -> Response:
         mail = state_of(request)
         email = mail.store.confirm_test_email(viewer.user["tg_id"], request.path_params["token"])
         if email is None:
-            return RedirectResponse(f"{PREFIX}/?problem=confirm", status_code=303)
+            return RedirectResponse(f"{PREFIX}/settings?problem=confirm", status_code=303)
         mail.store.audit(viewer.user["tg_id"], "test_email_confirmed", request.app.state.clock(), to=email)
-        return RedirectResponse(f"{PREFIX}/?saved=1", status_code=303)
+        return RedirectResponse(f"{PREFIX}/settings?saved=1", status_code=303)
 
     async def sent_page(request: Request, viewer) -> Response:
-        return render("mail_sent.html", viewer=viewer, items=state_of(request).store.sent_log())
+        return render("mail_sent.html", viewer=viewer, items=mailings(state_of(request).store.sent_log()))
 
-    async def settings_page(request: Request, viewer) -> Response:
+    def settings_view(
+        request: Request, viewer, status_code: int = 200, values: dict | None = None,
+        errors: list[str] | None = None, test_problem: bool = False,
+    ) -> HTMLResponse:
+        """Everyone who may reply sets their own test address here; the section settings are the owner's."""
+        query = request.query_params
         return render(
             "mail_settings.html",
+            status_code=status_code,
             viewer=viewer,
-            values=state_of(request).store.settings(),
-            errors=[],
+            values=values or state_of(request).store.settings(),
+            errors=errors or [],
             texts=TEXT_SETTINGS,
             numbers=NUMBER_SETTINGS,
-            saved=request.query_params.get("saved") == "1",
+            saved=query.get("saved") == "1" and not errors,
+            pending=query.get("pending") == "1",
+            confirm_problem=query.get("problem") == "confirm",
+            test_problem=test_problem,
         )
+
+    async def settings_page(request: Request, viewer) -> Response:
+        return settings_view(request, viewer)
 
     async def settings_save(request: Request, viewer) -> Response:
         mail = state_of(request)
         form = {key: str(value) for key, value in (await request.form()).items()}
         values, errors = parse_settings(form, mail.store.settings())
         if errors:
-            return render(
-                "mail_settings.html",
-                status_code=400,
-                viewer=viewer,
-                values={**values, **form},
-                errors=errors,
-                texts=TEXT_SETTINGS,
-                numbers=NUMBER_SETTINGS,
-                saved=False,
-            )
+            return settings_view(request, viewer, status_code=400, values={**values, **form}, errors=errors)
         mail.store.save_settings(values)
         mail.store.audit(viewer.user["tg_id"], "settings", request.app.state.clock())
         return RedirectResponse(f"{PREFIX}/settings?saved=1", status_code=303)
@@ -454,6 +486,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         Route(f"{PREFIX}/compose", guarded(compose, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/inbox/{{inbox_id:int}}/reply", guarded(reply_form, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/compose", guarded(preview_create, needs=REPLIER), methods=["POST"]),
+        Route(f"{PREFIX}/compose/preview", guarded(live_preview, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}", guarded(draft_page, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/send", guarded(send, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/confirm", guarded(confirm_view, needs=SENDER)),
@@ -464,7 +497,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             methods=["GET"],
         ),
         Route(f"{PREFIX}/sent", guarded(sent_page, needs=OWNER), methods=["GET"]),
-        Route(f"{PREFIX}/settings", guarded(settings_page, needs=OWNER), methods=["GET"]),
+        Route(f"{PREFIX}/settings", guarded(settings_page, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_save, needs=OWNER), methods=["POST"]),
     ]
 

@@ -1,29 +1,42 @@
 {% extends "mail_base.html" %}
+{% set active = "users" %}
 {% block title %}Почта ALTA — участники{% endblock %}
+{% block mail_style %}
+  .people { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .people > li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 14px 18px; }
+  .people > li + li { border-top: 1px solid var(--line); }
+  .people .face { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--paper-2); font: 600 17px/1 var(--serif); }
+  .people .name { font-weight: 700; overflow-wrap: anywhere; }
+  .people .sub { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
+  .people form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+  .people button { min-height: 38px; padding: 0 14px; font-size: 14px; }
+  @media (max-width: 900px) {
+    .people > li { grid-template-columns: 40px minmax(0, 1fr); padding: 14px; }
+    .people form, .people .owner-mark { grid-column: 1 / -1; }
+    .seg { flex-wrap: wrap; }
+  }
+{% endblock %}
 {% block mail_content %}
-<h1>Участники</h1>
-<p class="muted">Сюда попадает каждый, кто вошёл хотя бы раз. Новые входят как «читатель». «Может отвечать» — отвечает на входящие письма, «может рассылать» — ещё и пишет новые письма.</p>
+<div class="mx-head">
+  <div><h1>Участники</h1><p>Сюда попадает каждый, кто вошёл хотя бы раз. Новые входят как «читатель». «Может отвечать» — отвечает на входящие, «может рассылать» — ещё и пишет новые письма.</p></div>
+</div>
 {% if saved %}<p class="note" role="status">Роль сохранена.</p>{% endif %}
-<table class="list">
-<thead><tr><th>Кто</th><th>Последний вход</th><th>Роль</th></tr></thead>
-<tbody>
+<ul class="people">
 {% for user in users %}
-<tr>
-  <td>{{ user.name or "—" }}{% if user.username %} <span class="muted">@{{ user.username }}</span>{% endif %}{% if not user.active %} <span class="muted">· вышел из группы</span>{% endif %}</td>
-  <td class="muted">{{ (user.last_login_at or "")[:16] | replace("T", " ") }}</td>
-  <td>
-  {% if user.role == "owner" %}{{ role_labels["owner"] }}{% else %}
+<li>
+  <span class="face" aria-hidden="true">{{ (user.name or user.username or "?")[:1] | upper }}</span>
+  <span class="name">{{ user.name or "—" }}{% if user.username %} <span class="muted" style="font-weight:400">@{{ user.username }}</span>{% endif %}
+    <span class="sub">{% if user.last_login_at %}последний вход {{ user.last_login_at | when }}{% else %}ещё не входил{% endif %}{% if not user.active %} · вышел из группы{% endif %}</span></span>
+  {% if user.role == "owner" %}<span class="owner-mark"><span class="pill new">{{ role_labels["owner"] }}</span></span>{% else %}
   <form method="post" action="/pochta/users/{{ user.tg_id }}/role">
     <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
-    <select name="role" aria-label="Роль">
-      {% for role in editable %}<option value="{{ role }}"{% if role == user.role %} selected{% endif %}>{{ role_labels[role] }}</option>{% endfor %}
-    </select>
-    <button type="submit" class="small">Сохранить</button>
+    <span class="seg" role="radiogroup" aria-label="Роль: {{ user.name or user.username }}">
+      {% for role in editable %}<input type="radio" name="role" value="{{ role }}" id="role-{{ user.tg_id }}-{{ role }}"{% if role == user.role %} checked{% endif %}><label for="role-{{ user.tg_id }}-{{ role }}">{{ role_labels[role] }}</label>{% endfor %}
+    </span>
+    <button type="submit" class="ghost">Сохранить</button>
   </form>
   {% endif %}
-  </td>
-</tr>
+</li>
 {% endfor %}
-</tbody>
-</table>
+</ul>
 {% endblock %}
