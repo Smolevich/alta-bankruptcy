@@ -118,9 +118,27 @@ jobs:
           rsync -aR --exclude __pycache__ src deploy pyproject.toml uv.lock .python-version \
             vds:/tmp/deploy-alta-backend/
 
+      # Server-side paths and Telegram ids are environment secrets, not repository variables: a public
+      # repo prints the rendered run: text in the job log, and only secrets are masked there. They reach
+      # the remote shell as exports on stdin, so the script text never holds a value.
       - name: Install and restart
+        env:
+          ROLE_ID_FILE: ${{ secrets.VAULT_ROLE_ID_FILE }}
+          SECRET_ID_FILE: ${{ secrets.VAULT_SECRET_ID_FILE }}
+          ADMIN_TOKEN_PATH: ${{ secrets.VAULT_ADMIN_TOKEN_PATH }}
+          IP_SALT_PATH: ${{ secrets.VAULT_IP_SALT_PATH }}
+          R2_MAP_PATH: ${{ secrets.VAULT_R2_MAP_PATH }}
+          MAIL_BOT_PATH: ${{ secrets.VAULT_MAIL_BOT_PATH }}
+          MAIL_RESEND_PATH: ${{ secrets.VAULT_MAIL_RESEND_PATH }}
+          MAIL_INBOUND_PATH: ${{ secrets.VAULT_MAIL_INBOUND_PATH }}
+          MAIL_WG_CHAT_ID: ${{ secrets.MAIL_WG_CHAT_ID }}
+          MAIL_OWNER_TG_ID: ${{ secrets.MAIL_OWNER_TG_ID }}
         run: |
-          ssh vds 'bash -s' <<'REMOTE'
+          {
+          for name in ROLE_ID_FILE SECRET_ID_FILE ADMIN_TOKEN_PATH IP_SALT_PATH R2_MAP_PATH MAIL_BOT_PATH MAIL_RESEND_PATH MAIL_INBOUND_PATH MAIL_WG_CHAT_ID MAIL_OWNER_TG_ID; do
+            printf 'export %s=%q\n' "$name" "${!name}"
+          done
+          cat <<'REMOTE'
           set -e
           APP_DIR=/opt/alta-bankruptcy
           STAGE=/tmp/deploy-alta-backend
@@ -166,17 +184,9 @@ jobs:
             | sudo tee "/etc/systemd/system/$UNIT.service.d/data.conf" > /dev/null
 
           # Vault login via AppRole: role_id and secret_id are files on the server, not a repo secret.
-          # Paths are in repository variables. The login body goes through stdin, the token is revoked
-          # right after reading.
+          # Paths come from environment secrets (exported above). The login body goes through stdin, the
+          # token is revoked right after reading.
           export VAULT_ADDR=http://127.0.0.1:8200
-          ROLE_ID_FILE="${{ vars.VAULT_ROLE_ID_FILE }}"
-          SECRET_ID_FILE="${{ vars.VAULT_SECRET_ID_FILE }}"
-          ADMIN_TOKEN_PATH="${{ vars.VAULT_ADMIN_TOKEN_PATH }}"
-          IP_SALT_PATH="${{ vars.VAULT_IP_SALT_PATH }}"
-          R2_MAP_PATH="${{ vars.VAULT_R2_MAP_PATH }}"
-          MAIL_BOT_PATH="${{ vars.VAULT_MAIL_BOT_PATH }}"
-          MAIL_RESEND_PATH="${{ vars.VAULT_MAIL_RESEND_PATH }}"
-          MAIL_INBOUND_PATH="${{ vars.VAULT_MAIL_INBOUND_PATH }}"
           if [ ! -r "$ROLE_ID_FILE" ] || [ ! -r "$SECRET_ID_FILE" ]; then
             echo "ERROR: нет файлов AppRole (переменные VAULT_ROLE_ID_FILE / VAULT_SECRET_ID_FILE)" >&2
             exit 1
@@ -241,7 +251,7 @@ jobs:
           fi
 
           # Бот входа в «Почту» (/pochta/): не прочитали — прежние строки, иначе раздел бы молча выключился.
-          # Номер рабочей группы и Telegram id владельца — переменные репозитория, не код: репо публичное.
+          # Номер рабочей группы и Telegram id владельца — секреты окружения, не код: репо публичное.
           MAIL_ENV=""
           if [ -n "$MAIL_BOT_JSON" ]; then
             MAIL_ENV=$(printf '%s' "$MAIL_BOT_JSON" | jq -r \
@@ -272,8 +282,8 @@ jobs:
           APP_VERSION=${{ needs.preflight.outputs.version }}
           $R2_MAP_ENV
           $MAIL_ENV
-          MAIL_WG_CHAT_ID=${{ vars.MAIL_WG_CHAT_ID }}
-          MAIL_OWNER_TG_ID=${{ vars.MAIL_OWNER_TG_ID }}
+          MAIL_WG_CHAT_ID=$MAIL_WG_CHAT_ID
+          MAIL_OWNER_TG_ID=$MAIL_OWNER_TG_ID
           RESEND_API_KEY=$RESEND_API_KEY
           MAIL_INBOUND_SECRET=$MAIL_INBOUND_SECRET
           EOF
@@ -306,6 +316,7 @@ jobs:
           systemctl show -p ExecStart alta-aod-check.service | grep -q /opt/alta-bankruptcy/
           echo "backend deployed: ${{ github.sha }} (data: $DATA_MODE)"
           REMOTE
+          } | ssh vds 'bash -s'
 
       - name: Stop ssh-agent
         if: always()
