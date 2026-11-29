@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from alta_feedback.mail_compose import (
@@ -6,8 +8,13 @@ from alta_feedback.mail_compose import (
     Usage,
     body_html,
     check_limits,
+    confirmation_ok,
     content_hash,
     draft_errors,
+    draft_version,
+    headroom,
+    is_mass,
+    is_test_fresh,
     letter_for,
     parse_recipients,
     parse_settings,
@@ -128,3 +135,66 @@ def test_settings_number_is_saved_as_a_number() -> None:
 @pytest.mark.parametrize("name", ['Группа "ALTA", вкладчики', "Группа, вкладчики"])
 def test_sender_name_is_quoted_so_commas_do_not_split_the_header(name: str) -> None:
     assert from_address(name, "contact@alta.smolevich.com").startswith('"Группа')
+
+
+NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
+
+
+def version(**changes: str) -> str:
+    fields = {"subject": "Тема", "body": "Текст", "template": "<html>"} | changes
+    return draft_version(fields["subject"], fields["body"], fields["template"], SETTINGS)
+
+
+def test_version_changes_with_the_body() -> None:
+    assert version() != version(body="Текст!")
+
+
+def test_version_changes_with_the_template() -> None:
+    assert version() != version(template="<html><b>")
+
+
+def test_version_changes_with_the_signature() -> None:
+    signed = draft_version("Тема", "Текст", "<html>", {**SETTINGS, "signature_name": "Группа"})
+    assert signed != version()
+
+
+def test_version_is_stable_for_the_same_letter() -> None:
+    assert version() == version()
+
+
+def test_two_addresses_are_a_mass_send() -> None:
+    assert is_mass(2, test=False, inbound_id=None)
+
+
+def test_reply_in_a_thread_is_not_a_mass_send() -> None:
+    assert not is_mass(1, test=False, inbound_id=7)
+
+
+def test_test_to_self_is_not_a_mass_send() -> None:
+    assert not is_mass(5, test=True, inbound_id=None)
+
+
+def test_test_is_fresh_within_a_day() -> None:
+    assert is_test_fresh(NOW - timedelta(hours=23), NOW)
+
+
+def test_test_expires_after_a_day() -> None:
+    assert not is_test_fresh(NOW - timedelta(hours=25), NOW)
+
+
+def test_no_test_is_not_fresh() -> None:
+    assert not is_test_fresh(None, NOW)
+
+
+@pytest.mark.parametrize("typed", ["", "5", "07x", "-7"])
+def test_confirmation_needs_the_exact_number(typed: str) -> None:
+    assert not confirmation_ok(typed, 7)
+
+
+def test_confirmation_accepts_the_number_with_spaces() -> None:
+    assert confirmation_ok(" 7 ", 7)
+
+
+def test_headroom_never_goes_below_zero() -> None:
+    room = headroom(Usage(author_hour=0, author_day=60, global_day=10), SETTINGS)
+    assert (room.author_day, room.global_day) == (0, 80)

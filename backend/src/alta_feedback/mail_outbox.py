@@ -6,6 +6,7 @@
 import hashlib
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from datetime import datetime
 
 from jinja2 import Environment
 from starlette.concurrency import run_in_threadpool
@@ -23,17 +24,33 @@ from alta_feedback.mail_compose import (
     Recipient,
     Verdict,
     check_limits,
+    confirmation_ok,
     content_hash,
     draft_errors,
+    draft_version,
+    headroom,
+    is_mass,
+    is_test_fresh,
     letter_for,
     parse_recipients,
     parse_settings,
 )
 from alta_feedback.mail_inbound import quoted, reply_headers, reply_subject
-from alta_feedback.mail_send import DEFAULT_FROM, Outgoing
+from alta_feedback.mail_notice import (
+    START_NOTICE_FROM,
+    Run,
+    dry_run_text,
+    finished_text,
+    notice_chats,
+    person,
+    started_text,
+)
+from alta_feedback.mail_send import BLOCKED, DEFAULT_FROM, DELIVERED, Outgoing
 
 PREFIX = "/pochta"
 PREVIEWS_SHOWN = 10
+SAMPLES_SHOWN = 3
+SITE = "https://alta.smolevich.com"
 # Inside the preview frame the letter's own inline styles must work; the frame is sandboxed, so its
 # links do not navigate this page.
 PREVIEW_CSP = (
@@ -57,9 +74,33 @@ def idempotency_key(draft_id: int, email: str) -> str:
     return f"alta-mail-{draft_id}-{hashlib.sha256(email.encode()).hexdigest()[:24]}"
 
 
+def samples[T](items: list[T], count: int = SAMPLES_SHOWN) -> list[T]:
+    """First, middle and last: a broken name in the middle of a list shows up too."""
+    if len(items) <= count:
+        return list(items)
+    picks = sorted({round(index * (len(items) - 1) / (count - 1)) for index in range(count)})
+    return [items[index] for index in picks]
+
+
 def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates: Environment) -> list[Route]:
     def reply_to(request: Request) -> str:
         return getattr(state_of(request).sender, "address", DEFAULT_FROM)
+
+    template_source = "".join(
+        templates.loader.get_source(templates, name)[0] for name in ("email/letter.html", "email/letter.txt")
+    ) if templates.loader else ""
+
+    def version_of(request: Request, draft: dict) -> str:
+        settings = state_of(request).store.settings()
+        return draft_version(draft["subject"], draft["body"], template_source, settings)
+
+    def mass(draft: dict) -> bool:
+        return is_mass(len(draft["recipients"]), bool(draft["test"]), draft.get("inbound_id"))
+
+    def tested(request: Request, draft: dict) -> datetime | None:
+        """When the author got a test of this very version within the last day, else None."""
+        at = state_of(request).store.last_test(draft["tg_id"], version_of(request, draft))
+        return at if is_test_fresh(at, request.app.state.clock()) else None
 
     def verdict_for(request: Request, draft: dict, viewer) -> Verdict:
         mail, now = state_of(request), request.app.state.clock()
@@ -158,12 +199,78 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             verdict=verdict_for(request, draft, viewer),
             sent=state_of(request).store.sent_of(draft["id"]),
             problem=request.query_params.get("problem", ""),
+            mass=mass(draft),
+            tested_at=tested(request, draft),
         )
+
+    async def confirm_view(request: Request, viewer) -> Response:
+        """The last screen before a mass send: how many, three letters as sent, what is left for today."""
+        mail, now = state_of(request), request.app.state.clock()
+        draft = own_draft(request, viewer)
+        if draft is None or draft["tg_id"] != viewer.user["tg_id"] or not mass(draft):
+            return render("mail_denied.html", status_code=404, viewer=viewer)
+        back = f"{PREFIX}/drafts/{draft['id']}"
+        if draft["status"] != "ready":
+            return RedirectResponse(back, status_code=303)
+        if tested(request, draft) is None:
+            return RedirectResponse(f"{back}?problem=untested", status_code=303)
+        verdict = verdict_for(request, draft, viewer)
+        if verdict.blocked:
+            return RedirectResponse(f"{back}?problem=blocked", status_code=303)
+        settings = mail.store.settings()
+        shown = []
+        for recipient in samples(verdict.allowed):
+            letter = letter_for(draft["subject"], draft["body"], recipient, settings)
+            html = letter_parts(templates, letter, settings, reply_to(request))[0]
+            shown.append({"letter": letter, "html": html})
+        digest = content_hash(draft["subject"], draft["body"])
+        usage = mail.store.usage(draft["tg_id"], draft["recipients"], digest, now)
+        return render(
+            "mail_confirm.html",
+            csp=PREVIEW_CSP,
+            viewer=viewer,
+            draft=draft,
+            verdict=verdict,
+            samples=shown,
+            room=headroom(usage, settings),
+            settings=settings,
+            problem=request.query_params.get("problem", ""),
+            dry_run=request.query_params.get("dry_run") == "1",
+        )
+
+    async def self_test(request: Request, viewer) -> Response:
+        """«Отправить тест себе» from a preview: the same subject and text, only to the author's address."""
+        mail, now = state_of(request), request.app.state.clock()
+        draft = own_draft(request, viewer)
+        if draft is None or draft["tg_id"] != viewer.user["tg_id"]:
+            return render("mail_denied.html", status_code=403, viewer=viewer)
+        back = f"{PREFIX}/drafts/{draft['id']}"
+        own = viewer.user.get("test_email") or ""
+        if not own:
+            return RedirectResponse(f"{back}?problem=no_test_email", status_code=303)
+        recipients = [Recipient(own, viewer.user["name"])]
+        test_id = mail.store.add_draft(
+            viewer.user["tg_id"], recipients, draft["subject"], draft["body"], True, now,
+            draft.get("inbound_id"),
+        )
+        test = mail.store.draft(test_id) or {}
+        verdict = verdict_for(request, test, viewer)
+        if verdict.blocked or not mail.store.claim_draft(test_id, viewer.user["tg_id"]):
+            return RedirectResponse(f"{back}?problem=blocked", status_code=303)
+        delivered = await run_in_threadpool(deliver, request, test, verdict.allowed)
+        mail.store.finish_draft(test_id, "sent" if delivered else "failed")
+        mail.store.audit(
+            viewer.user["tg_id"], "test", request.app.state.clock(),
+            draft=test_id, of_draft=draft["id"], subject=draft["subject"][:80], to=own, sent=delivered,
+        )
+        outcome = "tested=1" if delivered else "problem=test_failed"
+        return RedirectResponse(f"{back}?{outcome}", status_code=303)
 
     def deliver(request: Request, draft: dict, allowed: list[Recipient]) -> int:
         """Sends one letter per recipient and records each attempt; returns how many went out."""
         mail, settings = state_of(request), state_of(request).store.settings()
         digest = content_hash(draft["subject"], draft["body"])
+        version = version_of(request, draft)
         incoming = mail.store.incoming(draft["inbound_id"]) if draft.get("inbound_id") else None
         headers = reply_headers(incoming) if incoming and not draft["test"] else {}
         delivered = 0
@@ -188,6 +295,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
                 result.provider_id,
                 result.error,
                 request.app.state.clock(),
+                version,
             )
             delivered += int(result.ok)
         return delivered
@@ -197,11 +305,41 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         if mail.store.notified_today("limit_hit", now):
             return
         mail.store.audit(viewer.user["tg_id"], "limit_hit", now, wanted=len(verdict.allowed))
-        who = viewer.user["name"] or viewer.user["username"] or viewer.user["tg_id"]
-        mail.notifier(
+        notify(
+            request,
+            [mail.config.owner_id],
             "Почта ALTA: общий дневной лимит писем исчерпан, отправка остановлена. "
-            f"Пытался отправить: {who}, {len(verdict.allowed)} писем. Лимит меняется в настройках раздела."
+            f"Пытался отправить: {person(viewer.user)}, {len(verdict.allowed)} писем. "
+            "Лимит меняется в настройках раздела.",
         )
+
+    def notify(request: Request, chats: list[int], text: str) -> None:
+        """Bot messages; a 403 (Start never pressed) is remembered so the section can ask for it."""
+        mail, now = state_of(request), request.app.state.clock()
+        for chat in chats:
+            outcome = mail.notifier(chat, text)
+            if outcome in (DELIVERED, BLOCKED):
+                mail.store.set_bot_reach(chat, outcome == BLOCKED, now)
+
+    def mass_send(request: Request, viewer, draft: dict, allowed: list[Recipient], dry_run: bool) -> None:
+        """Audit entry first, so both notices link to it; then the letters, then the outcome."""
+        mail, now = state_of(request), request.app.state.clock()
+        entry = mail.store.audit(
+            viewer.user["tg_id"], "dry_run" if dry_run else "mass_send", now,
+            draft=draft["id"], subject=draft["subject"][:80], of=len(allowed),
+        )
+        link = f"{SITE}{PREFIX}/journal/{entry}"
+        run = Run(draft["subject"][:80], len(allowed), person(viewer.user), now, link)
+        if dry_run:
+            notify(request, [viewer.user["tg_id"]], dry_run_text(run))
+            return
+        chats = notice_chats(mail.config.owner_id, mail.store.users())
+        if len(allowed) >= START_NOTICE_FROM:
+            notify(request, chats, started_text(run))
+        delivered = deliver(request, draft, allowed)
+        mail.store.finish_draft(draft["id"], "sent" if delivered else "failed")
+        mail.store.update_audit(entry, sent=delivered, failed=len(allowed) - delivered)
+        notify(request, chats, finished_text(run, delivered, len(allowed) - delivered))
 
     async def send(request: Request, viewer) -> Response:
         mail = state_of(request)
@@ -214,8 +352,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             await run_in_threadpool(warn_owner, request, viewer, verdict)
         if verdict.blocked:
             return RedirectResponse(f"{back}?problem=blocked", status_code=303)
-        if verdict.needs_confirm and (await request.form()).get("confirm") != "yes":
-            return RedirectResponse(f"{back}?problem=confirm", status_code=303)
+        if mass(draft):
+            return await confirmed_mass_send(request, viewer, draft, verdict)
         if not mail.store.claim_draft(draft["id"], viewer.user["tg_id"]):
             return RedirectResponse(f"{back}?problem=taken", status_code=303)
         delivered = await run_in_threadpool(deliver, request, draft, verdict.allowed)
@@ -231,6 +369,22 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             sent=delivered,
             of=len(verdict.allowed),
         )
+        return RedirectResponse(back, status_code=303)
+
+    async def confirmed_mass_send(request: Request, viewer, draft: dict, verdict: Verdict) -> Response:
+        mail, form = state_of(request), await request.form()
+        back = f"{PREFIX}/drafts/{draft['id']}"
+        if tested(request, draft) is None:
+            return RedirectResponse(f"{back}?problem=untested", status_code=303)
+        if not confirmation_ok(str(form.get("count") or ""), len(verdict.allowed)):
+            return RedirectResponse(f"{back}/confirm?problem=count", status_code=303)
+        dry_run = form.get("dry_run") == "1" and viewer.is_owner
+        if dry_run:
+            await run_in_threadpool(mass_send, request, viewer, draft, verdict.allowed, True)
+            return RedirectResponse(f"{back}/confirm?dry_run=1", status_code=303)
+        if not mail.store.claim_draft(draft["id"], viewer.user["tg_id"]):
+            return RedirectResponse(f"{back}?problem=taken", status_code=303)
+        await run_in_threadpool(mass_send, request, viewer, draft, verdict.allowed, False)
         return RedirectResponse(back, status_code=303)
 
     async def set_test_email(request: Request, viewer) -> Response:
@@ -279,6 +433,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         Route(f"{PREFIX}/compose", guarded(preview_create, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}", guarded(draft_page, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/send", guarded(send, needs=REPLIER), methods=["POST"]),
+        Route(f"{PREFIX}/drafts/{{draft_id:int}}/confirm", guarded(confirm_view, needs=SENDER)),
+        Route(f"{PREFIX}/drafts/{{draft_id:int}}/test", guarded(self_test, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/me/test-email", guarded(set_test_email, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/sent", guarded(sent_page, needs=OWNER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_page, needs=OWNER), methods=["GET"]),

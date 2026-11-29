@@ -7,6 +7,7 @@ import hashlib
 import html
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from markupsafe import Markup
 
@@ -130,6 +131,43 @@ def content_hash(subject: str, body: str) -> str:
     return hashlib.sha256(normal.encode()).hexdigest()
 
 
+TEST_VALID = timedelta(hours=24)
+
+
+def draft_version(subject: str, body: str, template_source: str, settings: dict) -> str:
+    """Everything that shapes the letter apart from the recipient: a change to any of it needs a new test."""
+    parts = [
+        subject,
+        body,
+        template_source,
+        ",".join(sorted(VARIABLES)),
+        *(f"{key}={settings[key]}" for key in TEXT_SETTINGS),
+    ]
+    return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
+
+
+def is_mass(recipient_count: int, test: bool, inbound_id: int | None) -> bool:
+    """Anything to more than one address that is not a test to self or a reply in a thread."""
+    return not test and inbound_id is None and recipient_count > 1
+
+
+def is_test_fresh(tested_at: datetime | None, now: datetime) -> bool:
+    return tested_at is not None and now - tested_at <= TEST_VALID
+
+
+def confirmation_ok(typed: str, count: int) -> bool:
+    """The author types how many letters will go out; a wrong number means they did not read the screen."""
+    return typed.strip().isdigit() and int(typed.strip()) == count
+
+
+@dataclass(frozen=True)
+class Headroom:
+    """How many more letters may go out today: for the author and for the whole service."""
+
+    author_day: int
+    global_day: int
+
+
 @dataclass(frozen=True)
 class Usage:
     """What was already sent, from the store: per author, per recipient, the whole service today."""
@@ -175,8 +213,8 @@ def check_limits(
             allowed.append(recipient)
     count = len(allowed)
     blocked = []
-    mass = not test and len(recipients) > int(settings["confirm_over"])
-    if mass and not is_owner:
+    large = not test and len(recipients) > int(settings["confirm_over"])
+    if large and not is_owner:
         blocked.append(
             f"Больше {settings['confirm_over']} адресатов в одном письме может отправить только владелец."
         )
@@ -192,7 +230,14 @@ def check_limits(
         )
     if not allowed and not blocked:
         blocked.append("Некому отправлять: все адресаты отсеяны правилами ниже.")
-    return Verdict(allowed, skipped, blocked, mass, over_global)
+    return Verdict(allowed, skipped, blocked, not test and len(recipients) > 1, over_global)
+
+
+def headroom(usage: Usage, settings: dict) -> Headroom:
+    return Headroom(
+        max(0, int(settings["per_user_day"]) - usage.author_day),
+        max(0, int(settings["global_day"]) - usage.global_day),
+    )
 
 
 def parse_settings(form: dict[str, str], current: dict) -> tuple[dict, list[str]]:
