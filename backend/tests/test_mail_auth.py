@@ -140,3 +140,17 @@ def test_only_group_admins_may_sign_in(answer: dict, admin: bool) -> None:
 
 def test_section_is_off_until_everything_is_configured() -> None:
     assert not config_from_env({"MAIL_BOT_TOKEN": BOT_TOKEN, "MAIL_BOT_USERNAME": "x_bot"}).enabled
+
+
+def test_form_post_with_null_origin_is_same_origin_by_fetch_site() -> None:
+    headers = {"origin": "null", "sec-fetch-site": "same-origin"}
+    assert same_origin(headers, "alta.smolevich.com")
+
+
+def test_cross_site_fetch_is_refused_even_with_our_referer() -> None:
+    headers = {"sec-fetch-site": "cross-site", "referer": "https://alta.smolevich.com/pochta/"}
+    assert not same_origin(headers, "alta.smolevich.com")
+
+
+def test_null_origin_without_fetch_site_is_refused() -> None:
+    assert not same_origin({"origin": "null"}, "alta.smolevich.com")
