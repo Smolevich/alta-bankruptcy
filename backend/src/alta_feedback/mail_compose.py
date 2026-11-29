@@ -42,7 +42,7 @@ PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_]+)\s*\}\}")
 URL = re.compile(r"https://[^\s<>\"']+[^\s<>\"'.,;:!?)]")
 # The letter template greets the recipient itself; a greeting typed atop the body would be a second one.
 OWN_GREETING = re.compile(
-    r"\A\s*(здравствуйте|добрый\s+(день|вечер)|доброе\s+утро|привет(ствуем)?)\b[^.!\n]*[.!]*[ \t]*\n*",
+    r"\A\s*(здравствуйте|добрый\s+(день|вечер)|доброе\s+утро|привет(ствуем)?)\b[^.!\n]*[.!]*\s*",
     re.IGNORECASE,
 )
 
