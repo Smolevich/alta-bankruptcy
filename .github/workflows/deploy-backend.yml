@@ -133,9 +133,10 @@ jobs:
           MAIL_INBOUND_PATH: ${{ secrets.VAULT_MAIL_INBOUND_PATH }}
           MAIL_WG_CHAT_ID: ${{ secrets.MAIL_WG_CHAT_ID }}
           MAIL_OWNER_TG_ID: ${{ secrets.MAIL_OWNER_TG_ID }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         run: |
           {
-          for name in ROLE_ID_FILE SECRET_ID_FILE ADMIN_TOKEN_PATH IP_SALT_PATH R2_MAP_PATH MAIL_BOT_PATH MAIL_RESEND_PATH MAIL_INBOUND_PATH MAIL_WG_CHAT_ID MAIL_OWNER_TG_ID; do
+          for name in ROLE_ID_FILE SECRET_ID_FILE ADMIN_TOKEN_PATH IP_SALT_PATH R2_MAP_PATH MAIL_BOT_PATH MAIL_RESEND_PATH MAIL_INBOUND_PATH MAIL_WG_CHAT_ID MAIL_OWNER_TG_ID ADMIN_EMAILS; do
             printf 'export %s=%q\n' "$name" "${!name}"
           done
           cat <<'REMOTE'
@@ -319,6 +320,7 @@ jobs:
           $MAIL_ENV
           MAIL_WG_CHAT_ID=$MAIL_WG_CHAT_ID
           MAIL_OWNER_TG_ID=$MAIL_OWNER_TG_ID
+          ADMIN_EMAILS=$ADMIN_EMAILS
           RESEND_API_KEY=$RESEND_API_KEY
           MAIL_INBOUND_SECRET=$MAIL_INBOUND_SECRET
           EOF
