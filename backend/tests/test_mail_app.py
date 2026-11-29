@@ -225,3 +225,18 @@ def test_section_is_off_without_configuration(tmp_path, clock) -> None:
                      mail=MailConfig("", "", "", 0))
     client = TestClient(app, base_url="https://testserver")
     assert client.get("/pochta/login", params={"id": "1", "hash": "x"}).status_code == 503
+
+
+BROWSER_FORM = {"Origin": "null", "Sec-Fetch-Site": "same-origin"}
+
+
+def test_browser_form_post_under_no_referrer_is_accepted(client, clock) -> None:
+    sign_in(client, clock)
+    response = client.post(
+        "/pochta/logout", data={"csrf": csrf_of(client)}, headers=BROWSER_FORM, follow_redirects=False
+    )
+    assert response.status_code == 303
+
+
+def test_section_pages_do_not_send_no_referrer(client) -> None:
+    assert client.get("/pochta/").headers["referrer-policy"] == "same-origin"
