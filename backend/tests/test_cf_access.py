@@ -7,6 +7,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from alta_feedback.cf_access import (
+    DEFAULTS,
     SHA256_PREFIX,
     AccessConfig,
     AccessKeys,
@@ -191,9 +192,16 @@ def test_empty_env_value_turns_access_off(missing) -> None:
     assert config_from_env({**env, missing: ""}) is None
 
 
-def test_access_works_from_defaults_without_env() -> None:
-    """Deploy does not put Access settings into .env: without defaults the admin would have no login."""
-    assert config_from_env({}) is not None
+def test_access_needs_only_admin_emails_from_env() -> None:
+    """The deploy writes only ADMIN_EMAILS; team domain and aud come from the defaults."""
+    assert config_from_env({"ADMIN_EMAILS": ADMIN}) == AccessConfig(
+        DEFAULTS["CF_ACCESS_TEAM_DOMAIN"], DEFAULTS["CF_ACCESS_AUD"], frozenset({ADMIN})
+    )
+
+
+# Regression (PP-1455): the admin's personal email was a default in the public code.
+def test_no_admin_email_in_code_defaults() -> None:
+    assert config_from_env({}) is None
 
 
 def test_env_overrides_default() -> None:
@@ -300,7 +308,8 @@ def test_without_access_config_jwt_is_ignored(tmp_path, monkeypatch) -> None:
     assert client.get("/admin/proposals", headers=access(make_token())).status_code == 401
 
 
-def test_admin_page_has_no_token_field_by_default(tmp_path) -> None:
+def test_admin_page_has_no_token_field_by_default(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("ADMIN_EMAILS", ADMIN)
     client = TestClient(create_app(data_dir=tmp_path, admin_token=TOKEN, ip_salt="salt"))
     assert 'type="password"' not in client.get("/predlozheniya/admin/").text
 

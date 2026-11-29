@@ -24,12 +24,12 @@ LEEWAY = 60
 # parsing it,
 # so forgeries with garbage in the ASN.1 parse do not pass.
 SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
-# Defaults are not secrets: the Zero Trust team domain, the alta-admin app aud and the admin email.
-# An environment variable overrides the value; an empty one disables Access login.
+# Defaults are not secrets: the Zero Trust team domain and the alta-admin app aud (it is in every token).
+# Admin emails come only from the environment (the deploy writes ADMIN_EMAILS from a production secret):
+# a personal address does not belong in a public repo. An empty value disables Access login.
 DEFAULTS = {
     "CF_ACCESS_TEAM_DOMAIN": "sparkling-pine-a39b.cloudflareaccess.com",
     "CF_ACCESS_AUD": "9578f393790da8c36a371e9ade797bcb2e68684d9fb68952fd2a486dc2248ba2",
-    "ADMIN_EMAILS": "smolevich90@gmail.com",
 }
 
 
