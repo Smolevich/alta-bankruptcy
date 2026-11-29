@@ -104,7 +104,12 @@ CREATE TABLE IF NOT EXISTS mail_files (
 );
 CREATE INDEX IF NOT EXISTS mail_files_inbox ON mail_files (inbox_id);
 """
-ADDED_COLUMNS = (("mail_users", "test_email", "TEXT"), ("mail_drafts", "inbound_id", "INTEGER"))
+ADDED_COLUMNS = (
+    ("mail_users", "test_email", "TEXT"),
+    ("mail_drafts", "inbound_id", "INTEGER"),
+    ("mail_sent", "version", "TEXT"),
+    ("mail_users", "bot_blocked_at", "TEXT"),
+)
 
 
 def parse_time(raw: str | None) -> datetime | None:
@@ -192,11 +197,39 @@ class MailStore:
         with self.store.connect() as db:
             db.execute("UPDATE mail_sessions SET revoked = 1 WHERE sid = ?", (sid,))
 
-    def audit(self, tg_id: int, action: str, now: datetime, **detail: object) -> None:
+    def audit(self, tg_id: int, action: str, now: datetime, **detail: object) -> int:
         with self.store.connect() as db:
-            db.execute(
+            cur = db.execute(
                 "INSERT INTO mail_audit (at, tg_id, action, detail) VALUES (?, ?, ?, ?)",
                 (iso(now), tg_id, action, json.dumps(detail, ensure_ascii=False)),
+            )
+            return int(cur.lastrowid or 0)
+
+    def update_audit(self, entry_id: int, **detail: object) -> None:
+        """Adds the outcome to an entry written before the send, so the link in the notice stays the same."""
+        with self.store.connect() as db:
+            row = db.execute("SELECT detail FROM mail_audit WHERE id = ?", (entry_id,)).fetchone()
+            if row is not None:
+                merged = {**json.loads(row["detail"]), **detail}
+                db.execute(
+                    "UPDATE mail_audit SET detail = ? WHERE id = ?",
+                    (json.dumps(merged, ensure_ascii=False), entry_id),
+                )
+
+    def audit_entry(self, entry_id: int) -> dict | None:
+        with self.store.connect() as db:
+            row = db.execute(
+                "SELECT a.*, u.name, u.username FROM mail_audit a LEFT JOIN mail_users u USING (tg_id)"
+                " WHERE a.id = ?",
+                (entry_id,),
+            ).fetchone()
+        return {**dict(row), "detail": json.loads(row["detail"])} if row else None
+
+    def set_bot_reach(self, tg_id: int, blocked: bool, now: datetime) -> None:
+        with self.store.connect() as db:
+            db.execute(
+                "UPDATE mail_users SET bot_blocked_at = ? WHERE tg_id = ?",
+                (iso(now) if blocked else None, tg_id),
             )
 
     def audit_log(self, limit: int = 200) -> list[dict]:
@@ -310,11 +343,12 @@ class MailStore:
         provider_id: str,
         error: str,
         now: datetime,
+        version: str = "",
     ) -> None:
         with self.store.connect() as db:
             db.execute(
                 "INSERT INTO mail_sent (draft_id, tg_id, recipient, subject, content_hash, at, test, ok,"
-                " provider_id, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " provider_id, error, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     draft["id"],
                     draft["tg_id"],
@@ -326,8 +360,18 @@ class MailStore:
                     int(ok),
                     provider_id,
                     error,
+                    version,
                 ),
             )
+
+    def last_test(self, tg_id: int, version: str) -> datetime | None:
+        """When the author last got a test of exactly this version of the letter."""
+        with self.store.connect() as db:
+            row = db.execute(
+                "SELECT MAX(at) FROM mail_sent WHERE tg_id = ? AND test = 1 AND ok = 1 AND version = ?",
+                (tg_id, version),
+            ).fetchone()
+        return parse_time(row[0])
 
     def sent_of(self, draft_id: int) -> list[dict]:
         with self.store.connect() as db:

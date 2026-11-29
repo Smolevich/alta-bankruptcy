@@ -16,6 +16,7 @@ from alta_feedback.mail_auth import (
     EDITABLE_ROLES,
     OWNER,
     ROLE_LABELS,
+    SENDER,
     SESSION_TTL,
     LoginError,
     MailConfig,
@@ -65,7 +66,7 @@ LOGIN_REASONS = {
 ACTION_LABELS = {
     "login": "вход", "logout": "выход", "role": "смена роли", "member_lost": "больше не администратор группы",
     "send": "отправил письмо", "test": "тест себе", "limit_hit": "упёрся в общий лимит",
-    "settings": "изменил настройки",
+    "settings": "изменил настройки", "mass_send": "рассылка", "dry_run": "пробный прогон рассылки",
 }
 
 
@@ -151,7 +152,7 @@ def mail_routes(templates: Environment) -> list[Route]:
             return login_page(request, request.query_params.get("login", ""))
         return render(
             "mail_home.html", viewer=viewer, saved=request.query_params.get("saved") == "1",
-            inbox=state_of(request).store.inbox(),
+            inbox=state_of(request).store.inbox(), bot=state_of(request).config.bot_username,
         )
 
     async def login(request: Request) -> Response:
@@ -231,6 +232,16 @@ def mail_routes(templates: Environment) -> list[Route]:
     async def journal_page(request: Request, viewer: Viewer) -> Response:
         return render("mail_journal.html", viewer=viewer, entries=state_of(request).store.audit_log())
 
+    async def journal_entry(request: Request, viewer: Viewer) -> Response:
+        """One entry, the link in the bot's notice: open to everyone who may send mass mail."""
+        store = state_of(request).store
+        entry = store.audit_entry(int(request.path_params["entry_id"]))
+        if entry is None:
+            return render("mail_denied.html", status_code=404, viewer=viewer)
+        draft_id = entry["detail"].get("draft")
+        sent = store.sent_of(int(draft_id)) if isinstance(draft_id, int) else []
+        return render("mail_journal_entry.html", viewer=viewer, entry=entry, sent=sent)
+
     async def to_home(request: Request) -> Response:
         return RedirectResponse(f"{PREFIX}/", status_code=308)
 
@@ -242,6 +253,7 @@ def mail_routes(templates: Environment) -> list[Route]:
         Route(f"{PREFIX}/users", guarded(users_page, owner_only=True), methods=["GET"]),
         Route(f"{PREFIX}/users/{{tg_id:int}}/role", guarded(set_role, owner_only=True), methods=["POST"]),
         Route(f"{PREFIX}/journal", guarded(journal_page, owner_only=True), methods=["GET"]),
+        Route(f"{PREFIX}/journal/{{entry_id:int}}", guarded(journal_entry, needs=SENDER), methods=["GET"]),
         *outbox_routes(render, guarded, state_of, templates),
         *inbox_routes(render, guarded, state_of),
     ]
@@ -257,6 +269,6 @@ def mail_state(
         mail_auth.TelegramMembers(config) if members is None else members,
         UsedHashes(),
         resend_from_env() if sender is None else sender,
-        TelegramNotifier(config.bot_token, config.owner_id) if notifier is None else notifier,
+        TelegramNotifier(config.bot_token) if notifier is None else notifier,
         inbound_secret_from_env() if inbound_secret is None else inbound_secret,
     )

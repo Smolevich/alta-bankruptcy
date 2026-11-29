@@ -29,17 +29,27 @@ class Resend:
     def __init__(self) -> None:
         self.sent: list[Outgoing] = []
         self.failing = False
+        self.fail_for: set[str] = set()
 
     def __call__(self, mail: Outgoing) -> SendResult:
-        if self.failing:
+        if self.failing or mail.to in self.fail_for:
             return SendResult(False, error="Resend 500: down")
         self.sent.append(mail)
         return SendResult(True, provider_id=f"id{len(self.sent)}")
 
 
 class Notices(list):
-    def __call__(self, text: str) -> None:
-        self.append(text)
+    """The bot side: records (chat, text); chats in `blocked` answer 403 as if Start was never pressed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.blocked: set[int] = set()
+
+    def __call__(self, chat: int, text: str) -> str:
+        if chat in self.blocked:
+            return "blocked"
+        self.append((chat, text))
+        return "delivered"
 
 
 @pytest.fixture
@@ -98,6 +108,29 @@ def send(client: TestClient, path: str, **fields):
     return client.post(f"{path}/send", data={"csrf": csrf(client), **fields}, headers=ORIGIN)
 
 
+OWN = "me@example.com"
+MANY = ", ".join(f"u{n}@example.com" for n in range(6))
+
+
+def set_own_address(client: TestClient) -> None:
+    client.post("/pochta/me/test-email", data={"test_email": OWN, "csrf": csrf(client)}, headers=ORIGIN)
+
+
+def send_test_to_self(client: TestClient, path: str):
+    return client.post(f"{path}/test", data={"csrf": csrf(client)}, headers=ORIGIN)
+
+
+def draft_after_test(client: TestClient, **kwargs) -> str:
+    set_own_address(client)
+    path = draft_path(client, **kwargs)
+    send_test_to_self(client, path)
+    return path
+
+
+def real_letters(resend: Resend) -> list[str]:
+    return [mail.to for mail in resend.sent if mail.to != OWN]
+
+
 @pytest.fixture
 def sender(client, clock) -> TestClient:
     as_member(client, clock, "sender")
@@ -140,8 +173,8 @@ def test_markup_in_the_body_does_not_reach_the_admin_page(sender) -> None:
 
 
 def test_send_from_preview_delivers_one_letter_per_recipient(sender, resend) -> None:
-    send(sender, draft_path(sender, to="a@example.com, b@example.com"))
-    assert sorted(mail.to for mail in resend.sent) == ["a@example.com", "b@example.com"]
+    send(sender, draft_after_test(sender, to="a@example.com, b@example.com"), count="2")
+    assert sorted(real_letters(resend)) == ["a@example.com", "b@example.com"]
 
 
 def test_letter_carries_the_signature_and_links(sender, resend) -> None:
@@ -184,14 +217,129 @@ def test_sender_cannot_mail_more_than_five(sender, resend) -> None:
     assert resend.sent == []
 
 
-def test_owner_mass_letter_waits_for_the_confirmation(owner, resend) -> None:
-    send(owner, draft_path(owner, to=", ".join(f"u{n}@example.com" for n in range(6))))
+def test_mass_send_without_a_test_is_blocked(owner, resend) -> None:
+    set_own_address(owner)
+    send(owner, draft_path(owner, to=MANY), count="6")
     assert resend.sent == []
 
 
-def test_owner_mass_letter_goes_out_after_confirmation(owner, resend) -> None:
-    send(owner, draft_path(owner, to=", ".join(f"u{n}@example.com" for n in range(6))), confirm="yes")
-    assert len(resend.sent) == 6
+def test_mass_send_after_editing_the_tested_letter_is_blocked(owner, resend) -> None:
+    draft_after_test(owner, to=MANY)
+    send(owner, draft_path(owner, to=MANY, body="Здравствуйте, {{name}}: исправленный текст."), count="6")
+    assert real_letters(resend) == []
+
+
+def test_test_older_than_a_day_does_not_count(owner, resend, clock) -> None:
+    path = draft_after_test(owner, to=MANY)
+    clock.now += timedelta(hours=25)
+    sign_in(owner, clock, OWNER_ID)
+    send(owner, path, count="6")
+    assert real_letters(resend) == []
+
+
+def test_mass_send_goes_out_after_test_and_typed_count(owner, resend) -> None:
+    send(owner, draft_after_test(owner, to=MANY), count="6")
+    assert len(real_letters(resend)) == 6
+
+
+def test_mass_send_with_a_wrong_count_is_blocked(owner, resend) -> None:
+    send(owner, draft_after_test(owner, to=MANY), count="5")
+    assert real_letters(resend) == []
+
+
+def test_test_of_a_mass_draft_goes_only_to_own_address(owner, resend) -> None:
+    draft_after_test(owner, to=MANY)
+    assert [mail.to for mail in resend.sent] == [OWN]
+
+
+def test_confirmation_screen_needs_a_test_first(owner) -> None:
+    set_own_address(owner)
+    page = owner.get(f"{draft_path(owner, to=MANY)}/confirm", follow_redirects=False)
+    assert "problem=untested" in page.headers["location"]
+
+
+def test_confirmation_screen_shows_three_letters(owner) -> None:
+    page = owner.get(f"{draft_after_test(owner, to=MANY)}/confirm").text
+    assert page.count("<iframe") == 3
+
+
+def test_confirmation_screen_shows_the_daily_headroom(owner) -> None:
+    page = owner.get(f"{draft_after_test(owner, to=MANY)}/confirm").text
+    assert "ещё можно всему разделу сегодня (из 90)" in page
+
+
+def test_single_letter_needs_no_test(sender, resend) -> None:
+    send(sender, draft_path(sender))
+    assert [mail.to for mail in resend.sent] == ["ivan@example.com"]
+
+
+def test_mass_send_notifies_owner_and_mass_senders(client, clock, resend, notices) -> None:
+    as_member(client, clock, "sender")
+    sign_in(client, clock, OWNER_ID)
+    send(client, draft_after_test(client, to=MANY), count="6")
+    assert sorted(chat for chat, _ in notices) == [OWNER_ID, MEMBER_ID]
+
+
+def test_notice_carries_counts_initiator_and_journal_link(owner, resend, notices) -> None:
+    resend.fail_for = {"u3@example.com"}
+    send(owner, draft_after_test(owner, to=MANY), count="6")
+    text = notices[-1][1]
+    parts = ("6 адресов", "ушло 5", "ошибок 1", f"User{OWNER_ID}", "/pochta/journal/")
+    assert all(part in text for part in parts)
+
+
+def test_single_send_sends_no_notice(sender, notices) -> None:
+    send(sender, draft_path(sender))
+    assert notices == []
+
+
+def test_large_mass_send_also_notifies_on_start(owner, notices) -> None:
+    global_cap(owner, 200)
+    page = owner.get("/pochta/settings").text
+    fields = dict(re.findall(r'name="([a-z_]+)"[^>]*value="([^"]*)"', page))
+    limits = {"per_user_day": "200", "per_user_hour": "200"}
+    owner.post("/pochta/settings", data={**fields, **limits}, headers=ORIGIN)
+    many = ", ".join(f"u{n}@example.com" for n in range(50))
+    send(owner, draft_after_test(owner, to=many), count="50")
+    assert [text.startswith("📨 Началась") for _, text in notices] == [True, False]
+
+
+def test_bot_403_does_not_break_the_send(client, clock, resend, notices) -> None:
+    as_member(client, clock, "sender")
+    notices.blocked.add(MEMBER_ID)
+    sign_in(client, clock, OWNER_ID)
+    send(client, draft_after_test(client, to=MANY), count="6")
+    assert len(real_letters(resend)) == 6
+
+
+def test_bot_403_asks_the_person_to_press_start(client, clock, notices) -> None:
+    as_member(client, clock, "sender")
+    notices.blocked.add(MEMBER_ID)
+    sign_in(client, clock, OWNER_ID)
+    send(client, draft_after_test(client, to=MANY), count="6")
+    sign_in(client, clock, MEMBER_ID)
+    assert "нажмите Start в @alta_test_bot" in client.get("/pochta/").text
+
+
+def test_dry_run_sends_no_letters(owner, resend) -> None:
+    send(owner, draft_after_test(owner, to=MANY), count="6", dry_run="1")
+    assert real_letters(resend) == []
+
+
+def test_dry_run_notifies_only_its_initiator(client, clock, notices) -> None:
+    as_member(client, clock, "sender")
+    sign_in(client, clock, OWNER_ID)
+    send(client, draft_after_test(client, to=MANY), count="6", dry_run="1")
+    assert [chat for chat, _ in notices] == [OWNER_ID]
+
+
+def test_journal_entry_from_the_notice_opens_for_a_mass_sender(client, clock, resend, notices) -> None:
+    as_member(client, clock, "sender")
+    sign_in(client, clock, OWNER_ID)
+    send(client, draft_after_test(client, to=MANY), count="6")
+    link = notices[-1][1].rsplit(" ", 1)[1].removeprefix("https://alta.smolevich.com")
+    sign_in(client, clock, MEMBER_ID)
+    assert "u5@example.com" in client.get(link).text
 
 
 def global_cap(owner: TestClient, value: int) -> None:
@@ -202,8 +350,8 @@ def global_cap(owner: TestClient, value: int) -> None:
 
 def test_global_cap_stops_the_send(owner, resend) -> None:
     global_cap(owner, 1)
-    send(owner, draft_path(owner, to="a@example.com, b@example.com"))
-    assert resend.sent == []
+    send(owner, draft_after_test(owner, to="a@example.com, b@example.com"), count="2")
+    assert real_letters(resend) == []
 
 
 def test_global_cap_notifies_the_owner_once_a_day(owner, notices) -> None:
