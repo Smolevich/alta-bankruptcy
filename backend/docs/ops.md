@@ -263,8 +263,8 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   («может отвечать», «может рассылать»). Nobody becomes owner from the page. `/pochta/journal` is
   the audit log.
 - **Settings** (`.env`, written by the deploy): `MAIL_BOT_TOKEN` and `MAIL_BOT_USERNAME` from Vault
-  (`vars.VAULT_MAIL_BOT_PATH`, fields `token`, `username`), `MAIL_WG_CHAT_ID` and `MAIL_OWNER_TG_ID`
-  from repository variables. Any of them empty — the section shows «Вход пока не включён».
+  (env secret `VAULT_MAIL_BOT_PATH`, fields `token`, `username`), `MAIL_WG_CHAT_ID` and `MAIL_OWNER_TG_ID`
+  from `production` environment secrets (a variable would be printed in the public job log). Any of them empty — the section shows «Вход пока не включён».
 - **Writing** (`mail_compose.py` pure rules, `mail_outbox.py` routes, `mail_send.py` Resend and the
   owner notice). «Написать» (role «может рассылать» and up) → «Предпросмотр» saves a draft and
   shows every letter as its recipient will get it (sandboxed frame, «Компьютер» / «Телефон»);
@@ -297,7 +297,7 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   section's main page asks that person to press Start.
 - **Audit:** `/pochta/sent` (every letter, recipient, result) and `/pochta/journal` (who sent
   what, test sends, settings changes, cap hits).
-- **Resend key:** send-only key from Vault (`vars.VAULT_MAIL_RESEND_PATH`, field `api_key`) to
+- **Resend key:** send-only key from Vault (env secret `VAULT_MAIL_RESEND_PATH`, field `api_key`) to
   `RESEND_API_KEY` in `.env`; empty — sending answers «отправка не настроена».
 - **Inbox** (`mail_inbound.py` pure parsing and signature, `mail_inbox_web.py` routes). Cloudflare
   Email Routing sends `contact@alta.smolevich.com` to the Email Worker `alta-mail-inbound`
@@ -316,7 +316,7 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   exempt from the one-letter-a-day rule for that person. The letter becomes «отвечено».
 - **Switching it on** (one time): Vault `secret/alta-mail/inbound` (field `secret`) and the same value
   as the `production` environment secret `MAIL_INBOUND_SECRET`; `MAIL_FORWARD_TO` (env secret, the
-  Gmail address); variables `VAULT_MAIL_INBOUND_PATH`, `CF_ACCOUNT_ID`; env secret
+  Gmail address); env secret `VAULT_MAIL_INBOUND_PATH`, variable `CF_ACCOUNT_ID`; env secret
   `CF_MAIL_WORKER_TOKEN` — a Cloudflare API token with *Account → Workers Scripts: Edit*. After the
   Worker is deployed, in Email Routing → Routing rules the rule `contact@alta.smolevich.com` gets
   the action «Send to a Worker» → `alta-mail-inbound` (instead of «Send to an email»). Rolling back
@@ -330,7 +330,7 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
 `.github/workflows/deploy-backend.yml` at the repository root, on push to `main` that touches
 `backend/` (and manually): tests and lint → copy to the server over Tailscale → `uv sync` → restart
 `alta-bankruptcy.service` (`127.0.0.1:8102`) → check `/healthz` and the pages. The deploy reads
-`ADMIN_TOKEN` and `IP_SALT` from Vault (AppRole; paths in the repository variables `VAULT_*`) and
+`ADMIN_TOKEN` and `IP_SALT` from Vault (AppRole; paths in the `production` environment secrets `VAULT_*`) and
 writes them to `.env` next to the app; if the read fails, the previous values are kept. The Access
 settings have defaults in the code (`cf_access.DEFAULTS`).
 Rollback and the old `alta-feedback.service` fallback are in `docs/deploy.md` at the repository root.

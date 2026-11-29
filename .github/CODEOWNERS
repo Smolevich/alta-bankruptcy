@@ -10,3 +10,8 @@
 /backend/deploy/ @Smolevich @ivankoriakovskii
 /backend/pyproject.toml @Smolevich @ivankoriakovskii
 /backend/uv.lock @Smolevich @ivankoriakovskii
+# Everything that CI deploys to the server or to Cloudflare: backend code, the mail worker (deployed with
+# an API token in env) and the editor bundle served to the admin pages.
+/backend/src/ @Smolevich @ivankoriakovskii
+/backend/mail-worker/ @Smolevich @ivankoriakovskii
+/backend/editor/ @Smolevich @ivankoriakovskii

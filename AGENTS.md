@@ -65,4 +65,4 @@ Code rules and tests: `docs/coding-standards.md`. Deploy: `docs/deploy.md`. Data
 - PR description needs `## What`, `## Why`, `## Checks` (`pr-description.yml`). Required checks:
   `build`, `backend`, `pr-description`. Paths in `.github/CODEOWNERS` (`.github/`, `scripts/`,
   `package*.json`, `astro.config.mjs`, `src/data/trusted-domains.yaml`, `backend/deploy/`,
-  `backend/pyproject.toml`, `backend/uv.lock`) need a code owner's review. Merge with squash.
+  `backend/src/`, `backend/mail-worker/`, `backend/editor/`, `backend/pyproject.toml`, `backend/uv.lock`) need a code owner's review. Merge with squash.
