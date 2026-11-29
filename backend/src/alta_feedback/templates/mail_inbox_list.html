@@ -1,0 +1,21 @@
+{# Left pane of the inbox, shared by the list page and the open letter. #}
+<section class="pane-list" aria-label="Письма">
+  <header class="pane-head">
+    <h1>Входящие</h1>
+    <span class="muted">{% if inbox %}{{ inbox | length }} · новых {{ viewer.unread }}{% endif %}</span>
+  </header>
+  {% if inbox %}
+  <ul class="msgs">
+    {% for item in inbox %}
+    <li><a class="msg{% if item.status != 'answered' %} unread{% endif %}" href="/pochta/inbox/{{ item.id }}"{% if letter and letter.id == item.id %} aria-current="true"{% endif %}>
+      <span class="from">{{ item.from_name or item.from_addr }}</span>
+      <time>{{ item.received_at | when }}</time>
+      <span class="subj">{{ item.subject or "(без темы)" }}</span>
+      <span class="tags">{% if item.files %}<span class="pill" title="Вложения">вложений: {{ item.files }}</span>{% endif %}{% if item.status == "answered" %}<span class="pill ok">отвечено</span>{% else %}<span class="pill new">новое</span>{% endif %}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty"><b>Пока писем нет</b>Сюда приходят письма на contact@alta.smolevich.com.</div>
+  {% endif %}
+</section>

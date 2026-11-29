@@ -1,39 +1,193 @@
 {% extends "base.html" %}
 {% block robots %}noindex, nofollow{% endblock %}
 {% block beacon %}{% endblock %}
-{% block main_class %}adm-main{% endblock %}
+{% block main_class %}mx-main{% endblock %}
 {% block head %}
 <style>
-  main.adm-main { max-width: 980px; padding: 16px 16px 40px; }
-  .mail-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 18px; font-size: 15px; }
-  .mail-nav a { color: var(--accent); font-weight: 600; text-decoration: none; }
-  .mail-nav .who { margin-left: auto; color: var(--muted); }
-  .mail-nav form { margin: 0; }
-  button.small, .mail-nav button { width: auto; margin: 0; min-height: 36px; padding: 0 12px; font-size: 14px; }
+  /* «Почта»: a mail client in the site's paper, ink and burgundy. Pages run no scripts except compose. */
+  :root { --paper-2: #ece6d8; --amber: #8a5a00; --amber-bg: #f6ecd2; --side: #fbf8f0; --hover: #f1e9d6; }
+  main.mx-main { max-width: none; margin: 0; padding: 0; }
+  .mx { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+  .mx-side {
+    position: sticky; top: 56px; align-self: start; height: calc(100vh - 56px); display: flex; flex-direction: column;
+    gap: 18px; padding: 22px 14px 16px; background: var(--side); border-right: 1px solid var(--line);
+  }
+  .mx-box { padding: 0 10px; }
+  .mx-box b { display: block; font: 600 21px/1.15 var(--serif); color: var(--ink); }
+  .mx-box span { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .mx-nav { display: grid; gap: 2px; }
+  .mx-nav a {
+    position: relative; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px;
+    border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 500;
+  }
+  .mx-nav a:hover { background: var(--hover); }
+  .mx-nav a[aria-current=page] { background: var(--seal-soft); color: var(--accent); font-weight: 700; }
+  .mx-nav a[aria-current=page]::before {
+    content: ""; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--accent);
+  }
+  .mx-nav svg { flex: none; width: 19px; height: 19px; }
+  .mx-nav .count {
+    margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--accent);
+    color: #fff; font-size: 12px; font-weight: 700; text-align: center;
+  }
+  .mx-me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 10px 0; border-top: 1px solid var(--line); }
+  .mx-me .face {
+    flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+    background: var(--ink); color: var(--side); font: 600 16px/1 var(--serif);
+  }
+  .mx-me .who { min-width: 0; flex: 1; font-size: 14px; line-height: 1.3; }
+  .mx-me .who b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mx-me .who span { color: var(--muted); font-size: 13px; }
+  .mx-me form { margin: 0; }
+  .mx-body { min-width: 0; padding: 28px 32px 48px; }
+  .mx-body.flush { padding: 0; }
+
+  /* Shared pieces. Base styles make every button full-width; here buttons are sized by content. */
+  .mx button, .mx .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 42px;
+    margin: 0; padding: 0 18px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent);
+    color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer;
+    transition: background 0.15s, filter 0.15s;
+  }
+  .mx .btn.ghost, .mx button.ghost { background: transparent; color: var(--accent); border-color: var(--field); }
+  .mx .btn.ghost:hover, .mx button.ghost:hover { background: var(--seal-soft); filter: none; }
+  .mx .btn.quiet, .mx button.quiet {
+    min-height: 34px; padding: 0 12px; background: transparent; color: var(--muted); border-color: var(--line); font-weight: 600; font-size: 14px;
+  }
+  .mx button:focus-visible, .mx .btn:focus-visible, .mx a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mx-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin: 0 0 20px; }
+  .mx-head h1 { margin: 0; font-size: 30px; }
+  .mx-head p { margin: 4px 0 0; color: var(--muted); font-size: 15px; max-width: 640px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px 22px; }
+  .panel + .panel { margin-top: 16px; }
+  .panel h2 { margin: 0 0 4px; font-size: 20px; }
+  .panel > p.muted:first-of-type { margin-top: 0; }
   .muted { color: var(--muted); }
-  .note { background: var(--ok-bg); border-radius: 10px; padding: 8px 12px; }
-  .problem { background: var(--danger-bg); color: var(--danger); border-radius: 10px; padding: 8px 12px; }
+  .note, .problem, .warn { border-radius: 6px; padding: 10px 14px; margin: 0 0 14px; font-size: 15px; }
+  .note { background: var(--ok-bg); color: #1f4d39; }
+  .problem { background: var(--danger-bg); color: var(--danger); }
+  .warn { background: var(--amber-bg); color: #5c3d00; }
+  .problem p, .note p { margin: 2px 0; }
+  .problem a, .warn a, .note a { color: inherit; font-weight: 700; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+    font-size: 12.5px; font-weight: 700; line-height: 1.5; background: var(--paper-2); color: var(--muted);
+  }
+  .pill.new { background: var(--accent); color: #fff; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.bad { background: var(--danger-bg); color: var(--danger); }
+  .pill.test { background: var(--amber-bg); color: var(--amber); }
+  .mx label { margin: 16px 0 6px; }
+  .mx input[type=email], .mx input[type=number] {
+    width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #fff;
+    border: 1px solid var(--field); border-radius: 6px; padding: 11px 12px;
+  }
+  .mx input[type=text], .mx textarea { border-radius: 6px; }
+  .mx input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  .mx input[type=number]::-webkit-inner-spin-button, .mx input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .mx input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--seal-soft); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 20px; }
+  .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; text-decoration: none; font-size: 15px; }
+  .back-link:hover { text-decoration: underline; }
+  /* Segmented control: radio buttons drawn as one bar of buttons (no browser radios). */
+  .seg { display: inline-flex; padding: 3px; border-radius: 8px; background: var(--paper-2); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    display: inline-flex; align-items: center; min-height: 34px; margin: 0; padding: 0 14px; border-radius: 6px;
+    font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap;
+  }
+  .seg input:checked + label { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(27, 36, 48, 0.18); }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Own checkbox look: a square with a burgundy tick. */
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
+  .check input {
+    -webkit-appearance: none; appearance: none; flex: none; width: 20px; height: 20px; margin: 2px 0 0; border: 1.5px solid var(--field);
+    border-radius: 4px; background: #fff; display: grid; place-content: center; cursor: pointer;
+  }
+  .check input::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); }
+  .check input:checked { background: var(--accent); border-color: var(--accent); }
+  .check input:checked::after { transform: rotate(45deg) scale(1); }
+  .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Letter frames and the phone view. */
+  .frame { display: block; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #f6f2e8; }
+  /* Computer/phone view: the radios sit before the toggle bar and the frames, so CSS alone switches them. */
+  .view-radio { position: absolute; opacity: 0; pointer-events: none; }
+  #view-desktop:checked ~ .seg label[for=view-desktop], #view-phone:checked ~ .seg label[for=view-phone] {
+    background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(27, 36, 48, 0.18);
+  }
+  #view-desktop:focus-visible ~ .seg label[for=view-desktop], #view-phone:focus-visible ~ .seg label[for=view-phone] { outline: 2px solid var(--accent); }
+  #view-phone:checked ~ .previews .frame {
+    width: 390px; max-width: 100%; margin: 0 auto; border: 10px solid var(--ink); border-radius: 30px;
+  }
+  .empty { padding: 48px 20px; text-align: center; color: var(--muted); }
+  .empty b { display: block; font: 600 20px/1.3 var(--serif); color: var(--ink); margin-bottom: 4px; }
   table.list { width: 100%; border-collapse: collapse; font-size: 15px; }
-  table.list th, table.list td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  table.list form { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
-  table.list select { min-height: 36px; font-size: 14px; }
-  @media (max-width: 640px) {
+  table.list th { text-align: left; padding: 8px 10px; font-size: 13px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+  table.list td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  .mx-login { max-width: 520px; margin: 0 auto; padding: 48px 16px; }
+
+  @media (max-width: 900px) {
+    .mx { display: block; min-height: 0; }
+    .mx-side { position: static; height: auto; gap: 12px; padding: 14px 16px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .mx-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .mx-box { padding: 0; min-width: 0; }
+    .mx-box b { font-size: 19px; }
+    .mx-box span { display: none; }
+    .mx-me { margin: 0; padding: 0; border: 0; }
+    .mx-me .face, .mx-me .who { display: none; }
+    .mx-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .mx-nav a {
+      flex-direction: column; justify-content: center; gap: 3px; min-height: 56px; padding: 6px 4px; font-size: 13px;
+      text-align: center; border: 1px solid var(--line); background: var(--surface);
+    }
+    .mx-nav a[aria-current=page] { border-color: var(--accent); }
+    .mx-nav a[aria-current=page]::before { display: none; }
+    .mx-nav .count { position: absolute; top: 4px; right: 6px; margin: 0; min-width: 18px; padding: 0 5px; font-size: 11px; }
+    .mx-body { padding: 20px 16px 40px; }
+    .mx-head h1 { font-size: 25px; }
+    .panel { padding: 16px; }
     table.list thead { display: none; }
     table.list tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
     table.list td { border: 0; padding: 0; }
   }
+  @media (min-width: 901px) { .mx-top { display: contents; } .mx-me { order: 2; } }
   {% block mail_style %}{% endblock %}
 </style>
 {% endblock %}
 {% block content %}
 {% if viewer %}
-<nav class="mail-nav">
-  <a href="/pochta/">Почта</a>
-  {% if viewer.can("sender") %}<a href="/pochta/compose">Написать</a>{% endif %}
-  {% if viewer.is_owner %}<a href="/pochta/sent">Отправленные</a><a href="/pochta/users">Участники</a><a href="/pochta/settings">Настройки</a><a href="/pochta/journal">Журнал</a>{% endif %}
-  <span class="who">{{ viewer.user.name or viewer.user.username }} · {{ role_labels[viewer.user.role] }}</span>
-  <form method="post" action="/pochta/logout"><input type="hidden" name="csrf" value="{{ viewer.csrf }}"><button type="submit">Выйти</button></form>
-</nav>
+{% set items = [
+  ("inbox", "/pochta/", "Входящие", viewer.can("reader"), '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/>'),
+  ("compose", "/pochta/compose", "Написать", viewer.can("sender"), '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
+  ("sent", "/pochta/sent", "Рассылки", viewer.is_owner, '<path d="m3 11 18-7-7 18-2.5-8.5z"/><path d="m11.5 13.5 4-4"/>'),
+  ("journal", "/pochta/journal", "Журнал", viewer.is_owner, '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>'),
+  ("users", "/pochta/users", "Участники", viewer.is_owner, '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.6.8 2.7 2.6 3 5.2"/>'),
+  ("settings", "/pochta/settings", "Настройки", viewer.can("replier"), '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
+] %}
+<div class="mx">
+  <aside class="mx-side">
+    <div class="mx-top">
+      <div class="mx-box"><b>Почта группы</b><span>contact@alta.smolevich.com</span></div>
+      <div class="mx-me">
+        <span class="face" aria-hidden="true">{{ (viewer.user.name or viewer.user.username or "?")[:1] | upper }}</span>
+        <span class="who"><b>{{ viewer.user.name or viewer.user.username }}</b><span>{{ role_labels[viewer.user.role] }}</span></span>
+        <form method="post" action="/pochta/logout"><input type="hidden" name="csrf" value="{{ viewer.csrf }}"><button type="submit" class="quiet" title="Выйти из раздела">Выйти</button></form>
+      </div>
+    </div>
+    <nav class="mx-nav" aria-label="Разделы почты">
+      {% for key, href, label, allowed, icon in items if allowed %}
+      <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon | safe }}</svg>{{ label }}{% if key == "inbox" and viewer.unread %}<span class="count" title="Новых писем">{{ viewer.unread }}</span>{% endif %}</a>
+      {% endfor %}
+    </nav>
+  </aside>
+  <div class="mx-body{% if flush %} flush{% endif %}">
+    {% block mail_content %}{% endblock %}
+  </div>
+</div>
+{% else %}
+<div class="mx mx-login" style="display:block">
+  {% block login_content %}{% endblock %}
+</div>
 {% endif %}
-{% block mail_content %}{% endblock %}
 {% endblock %}

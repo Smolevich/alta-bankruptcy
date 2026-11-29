@@ -1,0 +1,33 @@
+  .reader { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); height: calc(100vh - 56px); }
+  .pane-list { min-width: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--surface); }
+  .pane-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 22px 20px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .pane-head h1 { margin: 0; font-size: 26px; }
+  .pane-head .muted { font-size: 13px; }
+  .msgs { list-style: none; margin: 0; padding: 0; }
+  .msg {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 13px 20px 13px 26px;
+    border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
+  }
+  .msg:hover { background: var(--hover); }
+  .msg[aria-current] { background: var(--seal-soft); }
+  .msg[aria-current]::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .msg.unread::before { content: ""; position: absolute; left: 11px; top: 20px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .msg .from { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+  .msg.unread .from { font-weight: 800; }
+  .msg time { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .msg .subj { grid-column: 1 / -1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14.5px; color: var(--muted); }
+  .msg.unread .subj { color: var(--ink); }
+  .msg .tags { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 4px; }
+  .pane-read { min-width: 0; overflow-y: auto; padding: 28px 36px 48px; }
+  .pane-read .empty { margin-top: 12vh; }
+  .pane-read .empty svg { display: block; width: 56px; height: 56px; margin: 0 auto 14px; color: var(--field); }
+  .only-phone { display: none; }
+  @media (max-width: 900px) {
+    .reader { display: block; height: auto; }
+    .pane-list { border: 0; overflow: visible; }
+    .pane-head { position: static; padding: 18px 16px 12px; }
+    .msg { padding: 13px 16px 13px 26px; }
+    .pane-read { padding: 18px 16px 40px; overflow: visible; }
+    .reader.has-letter .pane-list, .reader:not(.has-letter) .pane-read { display: none; }
+    .only-phone { display: inline-flex; }
+  }

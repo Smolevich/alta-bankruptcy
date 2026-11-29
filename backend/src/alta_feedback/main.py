@@ -115,7 +115,7 @@ LOCAL_TZ = ZoneInfo("Europe/Belgrade")
 STATIC_DIR = Path(__file__).parent / "static"
 SCRIPTS = frozenset({
     "branch.js", "combo.js", "filters.js", "pdfview.js", "pow.js", "proposal-form.js", "proposals-admin.js",
-    "queue-admin.js", "richtext.js", "select-combo.js", "voice.js",
+    "mail-compose.js", "queue-admin.js", "richtext.js", "select-combo.js", "voice.js",
 })
 # The "I am not a robot" checkbox starts the brute force; the average is half the attempts, ~0.4 s on a
 # Mac, 1-3 s on a phone.

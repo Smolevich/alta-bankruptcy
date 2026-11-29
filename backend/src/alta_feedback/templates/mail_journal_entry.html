@@ -1,14 +1,25 @@
 {% extends "mail_base.html" %}
+{% set active = "journal" if viewer.is_owner else "compose" %}
 {% block title %}Почта ALTA — запись журнала{% endblock %}
 {% block mail_content %}
-<h1>{{ action_labels.get(entry.action, entry.action) | capitalize }}</h1>
-<p><strong>Когда:</strong> {{ entry.at[:16] | replace("T", " ") }} UTC<br>
-<strong>Кто:</strong> {{ entry.name or entry.tg_id }}<br>
-{% if entry.detail.subject %}<strong>Тема:</strong> {{ entry.detail.subject }}<br>{% endif %}
-{% if entry.detail.of is defined %}<strong>Адресатов:</strong> {{ entry.detail.of }}{% if entry.detail.sent is defined %} · ушло {{ entry.detail.sent }}{% endif %}{% if entry.detail.failed is defined %} · ошибок {{ entry.detail.failed }}{% endif %}{% endif %}</p>
+<div class="mx-head">
+  <div><h1>{{ action_labels.get(entry.action, entry.action) | capitalize }}</h1>{% if entry.detail.subject %}<p>«{{ entry.detail.subject }}»</p>{% endif %}</div>
+  {% if viewer.is_owner %}<a class="back-link" href="/pochta/journal">← Журнал</a>{% endif %}
+</div>
+<div class="panel">
+  <dl style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0">
+    <dt class="muted">Когда</dt><dd style="margin:0">{{ entry.at | when }} (Белград)</dd>
+    <dt class="muted">Кто</dt><dd style="margin:0">{{ entry.name or entry.tg_id }}</dd>
+    {% if entry.detail.of is defined %}<dt class="muted">Адресатов</dt><dd style="margin:0">{{ entry.detail.of }}{% if entry.detail.sent is defined %} · ушло {{ entry.detail.sent }}{% endif %}{% if entry.detail.failed %} · ошибок {{ entry.detail.failed }}{% endif %}</dd>{% endif %}
+    {% if entry.action == "dry_run" %}<dt class="muted">Итог</dt><dd style="margin:0">пробный прогон, письма не отправлялись</dd>{% endif %}
+  </dl>
+</div>
 {% if sent %}
-<table class="list"><thead><tr><th>Кому</th><th>Когда</th><th>Итог</th></tr></thead><tbody>
-{% for item in sent %}<tr><td>{{ item.recipient }}</td><td class="muted">{{ item.at[:16] | replace("T", " ") }}</td><td>{% if item.ok %}ушло{% else %}<span class="problem">{{ item.error }}</span>{% endif %}</td></tr>{% endfor %}
-</tbody></table>
+<div class="panel">
+  <h2>Кому ушло</h2>
+  <table class="list"><thead><tr><th>Кому</th><th>Когда</th><th>Итог</th></tr></thead><tbody>
+  {% for item in sent %}<tr><td>{{ item.recipient }}</td><td class="muted">{{ item.at | when }}</td><td>{% if item.ok %}<span class="pill ok">ушло</span>{% else %}<span class="pill bad">{{ item.error }}</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
 {% endif %}
 {% endblock %}

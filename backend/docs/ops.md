@@ -272,7 +272,7 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient.
 - **Mass mail** (more than one address; tests to self and replies in a thread are not mass mail).
   «Отправить» on the preview is replaced by «Отправить тест себе»: the same letter goes only to the
-  author's «мой e-mail для тестов». A new test address works only after its owner opens the link
+  author's own test address, set in «Настройки» by everyone who may reply. A new test address works only after its owner opens the link
   in a fixed-text letter sent to it (`/pochta/me/test-email/confirm/<token>`, signed in as the same
   admin); until then tests go to the previous confirmed address. The send stays locked until that test went out within the last
   24 hours for the same version of the letter — subject, text, letter template, variable list and
