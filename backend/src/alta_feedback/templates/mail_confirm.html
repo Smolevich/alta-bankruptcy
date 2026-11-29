@@ -1,0 +1,37 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — подтверждение рассылки{% endblock %}
+{% block mail_style %}
+  .frame { width: 100%; height: 560px; border: 1px solid var(--line); border-radius: 10px; background: #f6f2e8; display: block; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0; }
+  .facts div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .facts strong { display: block; font-size: 26px; }
+  input.count { max-width: 160px; }
+{% endblock %}
+{% block mail_content %}
+<h1>Подтверждение рассылки</h1>
+<p><strong>Тема:</strong> {{ draft.subject }}</p>
+{% if problem == "count" %}<p class="problem" role="alert">Число не совпало — рассылка не отправлена. Введите ровно столько, сколько адресатов получат письмо.</p>{% endif %}
+{% if dry_run %}<p class="note" role="status">Пробный прогон записан в журнал, уведомление ушло вам в бота. Письма не отправлялись.</p>{% endif %}
+<div class="facts">
+  <div><strong>{{ verdict.allowed | length }}</strong>получат письмо</div>
+  <div><strong>{{ verdict.skipped | length }}</strong>отсеяны правилами</div>
+  <div><strong>{{ room.author_day }}</strong>ещё можно вам сегодня (из {{ settings.per_user_day }})</div>
+  <div><strong>{{ room.global_day }}</strong>ещё можно всему разделу сегодня (из {{ settings.global_day }})</div>
+</div>
+<form method="post" action="/pochta/drafts/{{ draft.id }}/send" class="card">
+  <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+  <label for="count">Чтобы отправить, введите число адресатов: {{ verdict.allowed | length }}</label>
+  <input class="count" type="text" inputmode="numeric" id="count" name="count" autocomplete="off" required>
+  {% if viewer.is_owner %}
+  <label style="font-weight:400"><input type="checkbox" name="dry_run" value="1"> Пробный прогон: ничего не отправлять, только журнал и уведомление мне</label>
+  {% endif %}
+  <button type="submit" class="small">Отправить рассылку</button>
+</form>
+<p class="muted">После отправки бот напишет владельцу и всем, кто может рассылать: сколько адресов, сколько ушло, кто запустил.</p>
+<p><a class="back" href="/pochta/drafts/{{ draft.id }}">Назад к предпросмотру</a></p>
+<h2>Три письма из рассылки</h2>
+{% for item in samples %}
+<h3>{{ item.letter.recipient.email }}{% if item.letter.recipient.name %} ({{ item.letter.recipient.name }}){% endif %}</h3>
+<iframe class="frame" sandbox srcdoc="{{ item.html }}" title="Письмо для {{ item.letter.recipient.email }}"></iframe>
+{% endfor %}
+{% endblock %}

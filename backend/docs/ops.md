@@ -275,11 +275,26 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   saved on the section's main page and is open to «может отвечать» too.
 - **Limits** (`/pochta/settings`, owner): per person 20 an hour and 50 a day; one letter a day to
   the same address (replies in a thread the person started are exempt — used by the inbox); the same
-  subject and text never twice to the same address; more than 5 recipients — owner only, with a
-  confirmation tick; the whole service 90 a day (Resend free plan: 100). Over the global cap the
+  subject and text never twice to the same address; more than 5 recipients — owner
+  only; the whole service 90 a day (Resend free plan: 100). Over the global cap the
   send stops and the owner gets one Telegram message a day from the login bot (the owner must have
   pressed Start in it once). Only successful sends count. A second click on «Отправить» does
   nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient.
+- **Mass mail** (more than one address; tests to self and replies in a thread are not mass mail).
+  «Отправить» on the preview is replaced by «Отправить тест себе»: the same letter goes only to the
+  author's «мой e-mail для тестов». The send stays locked until that test went out within the last
+  24 hours for the same version of the letter — subject, text, letter template, variable list and
+  the signature/link settings (`mail_compose.draft_version`); any change needs a new test. Then a
+  confirmation page shows the number of recipients, three of the letters as they will be sent
+  (first, middle, last), what is left of the author's and the service's daily limits, and the send
+  goes only after the author types that number. The owner can tick «пробный прогон» there: nothing
+  is sent, the run is written to the journal and the notice goes only to the owner.
+- **Notices** (`mail_notice.py`, sent by the login bot). After every mass send the owner and every
+  active «может рассылать» get «📨 Рассылка «тема» — N адресов (ушло X, ошибок Y), запустил(а) …,
+  time in Belgrade, link to the journal entry» (`/pochta/journal/<id>`, open to «может рассылать»).
+  From 50 recipients a notice also goes at the start. Single letters and replies are only in the
+  journal. The bot can write only to people who pressed Start in it; a 403 is remembered and the
+  section's main page asks that person to press Start.
 - **Audit:** `/pochta/sent` (every letter, recipient, result) and `/pochta/journal` (who sent
   what, test sends, settings changes, cap hits).
 - **Resend key:** send-only key from Vault (`vars.VAULT_MAIL_RESEND_PATH`, field `api_key`) to

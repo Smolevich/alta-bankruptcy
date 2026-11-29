@@ -13,8 +13,10 @@
 <h1>{% if draft.test %}Тест себе{% else %}Предпросмотр{% endif %}</h1>
 <p><strong>Тема:</strong> {{ previews[0].letter.subject if previews else draft.subject }}<br>
 <strong>Адресатов:</strong> {{ draft.recipients | length }}</p>
-{% if problem == "confirm" %}<p class="problem" role="alert">Подтвердите отправку большому числу адресатов — галочка над кнопкой.</p>{% endif %}
 {% if problem == "taken" %}<p class="problem" role="alert">Это письмо уже отправляется или отправлено.</p>{% endif %}
+{% if problem == "untested" %}<p class="problem" role="alert">Рассылку можно отправить только после теста себе этой же версии письма за последние 24 часа.</p>{% endif %}
+{% if problem == "no_test_email" %}<p class="problem" role="alert">Сначала укажите «мой e-mail для тестов» на <a href="/pochta/">главной странице раздела</a>.</p>{% endif %}
+{% if problem == "test_failed" %}<p class="problem" role="alert">Тест не отправился — попробуйте ещё раз.</p>{% endif %}
 {% if draft.status == "ready" %}
   {% if verdict.blocked %}
   <div class="problem" role="alert">{% for reason in verdict.blocked %}<p style="margin:4px 0">{{ reason }}</p>{% endfor %}</div>
@@ -23,12 +25,23 @@
   <p><strong>Не получат</strong> ({{ verdict.skipped | length }}):</p>
   <ul class="plain">{% for email, why in verdict.skipped.items() %}<li>{{ email }} — {{ why }}</li>{% endfor %}</ul>
   {% endif %}
-  {% if not verdict.blocked %}
+  {% if mass %}
+  <div class="card">
+    <p style="margin-top:0"><strong>Это рассылка: {{ draft.recipients | length }} адресатов.</strong> Сначала тест себе — письмо придёт на «мой e-mail для тестов» ровно в том виде, в каком уйдёт. Любая правка текста, темы или настроек письма требует нового теста.</p>
+    {% if tested_at %}
+    <p class="note" role="status">Тест этой версии ушёл {{ tested_at.strftime("%d.%m %H:%M") }} UTC. Проверьте письмо у себя в почте.</p>
+    {% endif %}
+    <form method="post" action="/pochta/drafts/{{ draft.id }}/test" style="display:inline">
+      <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+      <button type="submit" class="small">Отправить тест себе{% if viewer.user.test_email %} ({{ viewer.user.test_email }}){% endif %}</button>
+    </form>
+    {% if tested_at and not verdict.blocked %}
+    <a class="back" href="/pochta/drafts/{{ draft.id }}/confirm">Дальше: подтвердить рассылку</a>
+    {% endif %}
+  </div>
+  {% elif not verdict.blocked %}
   <form method="post" action="/pochta/drafts/{{ draft.id }}/send" class="card">
     <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
-    {% if verdict.needs_confirm %}
-    <label style="font-weight:600"><input type="checkbox" name="confirm" value="yes" required> Да, отправить {{ verdict.allowed | length }} адресатам</label>
-    {% endif %}
     <button type="submit" class="small">Отправить{% if not draft.test %} ({{ verdict.allowed | length }}){% else %} себе{% endif %}</button>
   </form>
   {% endif %}
