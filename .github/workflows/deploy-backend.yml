@@ -161,9 +161,18 @@ jobs:
           sudo chmod 750 "$APP_DIR"
           sudo rsync -a --delete --chown=root:root "$STAGE/src/" "$APP_DIR/src/"
           sudo cp "$STAGE/pyproject.toml" "$STAGE/uv.lock" "$STAGE/.python-version" "$APP_DIR/"
+          # The previous unit files are kept: if the new service does not come up, they are put back and
+          # the old one is started again, so a bad unit costs seconds, not a revert through CI.
           for unit in "$UNIT.service" alta-aod-check.service alta-aod-check.timer; do
+            [ ! -f "/etc/systemd/system/$unit" ] || sudo cp -p "/etc/systemd/system/$unit" "/etc/systemd/system/$unit.prev"
             sudo install -m 0644 "$STAGE/deploy/$unit" "/etc/systemd/system/$unit"
           done
+          restore_units() {
+            for unit in "$UNIT.service" alta-aod-check.service alta-aod-check.timer; do
+              [ ! -f "/etc/systemd/system/$unit.prev" ] || sudo mv -f "/etc/systemd/system/$unit.prev" "/etc/systemd/system/$unit"
+            done
+            sudo systemctl daemon-reload
+          }
           rm -rf "$STAGE"
 
           cd "$APP_DIR"
@@ -183,6 +192,9 @@ jobs:
             sudo mv .venv.new .venv
           fi
           sudo env UV_PYTHON_INSTALL_DIR="$PYTHON_DIR" uv sync --frozen --no-dev
+          # Root's umask on the server is 027: without this, the service user cannot enter the venv.
+          sudo chgrp -R "$SERVICE_USER" .venv "$PYTHON_DIR" src
+          sudo chmod -R g+rX .venv "$PYTHON_DIR" src
 
           # preview: a fresh copy of the live database (SQLite online backup, safe during writes) and the AOD archive
           # by link. The service writes only to the copy; test records vanish with the next deploy.
@@ -312,6 +324,14 @@ jobs:
           EOF
           sudo mv -f "$TMP_ENV" "$APP_DIR/.env"
 
+          # Checked before the restart, while the old process still serves the site.
+          if ! sudo -u "$SERVICE_USER" "$APP_DIR/.venv/bin/python" -c 'import alta_feedback.main' \
+            || ! sudo -u "$SERVICE_USER" test -w "$DATA_DIR/feedback.db"; then
+            echo "ERROR: $SERVICE_USER cannot run the app or write the database" >&2
+            restore_units
+            exit 1
+          fi
+
           sudo systemctl daemon-reload
           sudo systemctl enable "$UNIT"
           sudo systemctl restart "$UNIT"
@@ -322,17 +342,22 @@ jobs:
             curl -fsS -o /dev/null "http://127.0.0.1:$PORT/healthz" && break
             sleep 1
           done
-          if ! curl -fsS -o /dev/null "http://127.0.0.1:$PORT/healthz"; then
+          pid=$(systemctl show -p MainPID --value "$UNIT")
+          user=$(ps -o user= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+          if ! curl -fsS -o /dev/null "http://127.0.0.1:$PORT/healthz" || [ "$user" != "$SERVICE_USER" ]; then
             sudo systemctl status "$UNIT" --no-pager | tail -20 >&2
             sudo journalctl -u "$UNIT" --since "2 min ago" --no-pager | tail -40 >&2
+            echo "ERROR: new unit did not come up as $SERVICE_USER (got '$user'), restoring the previous one" >&2
+            restore_units
+            sudo systemctl restart "$UNIT"
             exit 1
           fi
-          curl -fsS "http://127.0.0.1:$PORT/" | grep -q 'hreflang="sr-Latn"'
-          pid=$(systemctl show -p MainPID --value "$UNIT")
-          echo "service user $(ps -o user= -p "$pid")"
-          [ "$(ps -o user= -p "$pid" | tr -d ' ')" = "$SERVICE_USER" ]
-          sudo -u "$SERVICE_USER" test -w "$DATA_DIR/feedback.db"
+          echo "service user $user"
+          for unit in "$UNIT.service" alta-aod-check.service alta-aod-check.timer; do
+            sudo rm -f "/etc/systemd/system/$unit.prev"
+          done
           sudo rm -rf "$APP_DIR/.venv.old"
+          curl -fsS "http://127.0.0.1:$PORT/" | grep -q 'hreflang="sr-Latn"'
           curl -fsS -o /dev/null -w 'form %{http_code}\n' "http://127.0.0.1:$PORT/?s=a1"
           curl -fsS -o /dev/null -w 'account form %{http_code}\n' "http://127.0.0.1:$PORT/account"
           curl -fsS -o /dev/null -w 'account stats %{http_code}\n' "http://127.0.0.1:$PORT/account/stats"
