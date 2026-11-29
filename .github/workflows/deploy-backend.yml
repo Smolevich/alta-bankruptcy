@@ -148,16 +148,7 @@ jobs:
           DATA_MODE="${{ env.DATA_MODE }}"
           PORT=8102
 
-          SERVICE_USER=alta
-          # Python from uv lives next to the app, not in /root: the unit hides /root (ProtectHome).
-          PYTHON_DIR=$APP_DIR/python
-
-          if ! id -u "$SERVICE_USER" > /dev/null 2>&1; then
-            sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-              --shell /usr/sbin/nologin "$SERVICE_USER"
-          fi
           sudo mkdir -p "$APP_DIR"
-          sudo chown root:"$SERVICE_USER" "$APP_DIR"
           sudo chmod 750 "$APP_DIR"
           sudo rsync -a --delete --chown=root:root "$STAGE/src/" "$APP_DIR/src/"
           sudo cp "$STAGE/pyproject.toml" "$STAGE/uv.lock" "$STAGE/.python-version" "$APP_DIR/"
@@ -172,17 +163,7 @@ jobs:
             curl -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" \
               | sudo env UV_INSTALL_DIR=/usr/local/bin sh
           fi
-          # A venv still linked to the interpreter in /root is rebuilt beside the live one and swapped in,
-          # so the running service keeps its packages until the restart.
-          if readlink -f .venv/bin/python 2>/dev/null | grep -q '^/root/'; then
-            sudo rm -rf .venv.new
-            sudo env UV_PYTHON_INSTALL_DIR="$PYTHON_DIR" UV_PROJECT_ENVIRONMENT="$APP_DIR/.venv.new" \
-              uv sync --frozen --no-dev
-            sudo rm -rf .venv.old
-            sudo mv .venv .venv.old
-            sudo mv .venv.new .venv
-          fi
-          sudo env UV_PYTHON_INSTALL_DIR="$PYTHON_DIR" uv sync --frozen --no-dev
+          sudo uv sync --frozen --no-dev
 
           # preview: a fresh copy of the live database (SQLite online backup, safe during writes) and the AOD archive
           # by link. The service writes only to the copy; test records vanish with the next deploy.
@@ -198,10 +179,6 @@ jobs:
             live) DATA_DIR=$LIVE_DATA ;;
             *) echo "ERROR: неизвестный DATA_MODE=$DATA_MODE" >&2; exit 1 ;;
           esac
-          # The service user writes only the data dir; the parent of the live one is a root:root 750 folder
-          # of the old service, so the group lets the user pass through it.
-          sudo chgrp "$SERVICE_USER" "$(dirname "$DATA_DIR")"
-          sudo chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
           sudo install -d -m 755 "/etc/systemd/system/$UNIT.service.d"
           printf '[Service]\nReadWritePaths=%s\n' "$DATA_DIR" \
             | sudo tee "/etc/systemd/system/$UNIT.service.d/data.conf" > /dev/null
@@ -328,11 +305,6 @@ jobs:
             exit 1
           fi
           curl -fsS "http://127.0.0.1:$PORT/" | grep -q 'hreflang="sr-Latn"'
-          pid=$(systemctl show -p MainPID --value "$UNIT")
-          echo "service user $(ps -o user= -p "$pid")"
-          [ "$(ps -o user= -p "$pid" | tr -d ' ')" = "$SERVICE_USER" ]
-          sudo -u "$SERVICE_USER" test -w "$DATA_DIR/feedback.db"
-          sudo rm -rf "$APP_DIR/.venv.old"
           curl -fsS -o /dev/null -w 'form %{http_code}\n' "http://127.0.0.1:$PORT/?s=a1"
           curl -fsS -o /dev/null -w 'account form %{http_code}\n' "http://127.0.0.1:$PORT/account"
           curl -fsS -o /dev/null -w 'account stats %{http_code}\n' "http://127.0.0.1:$PORT/account/stats"

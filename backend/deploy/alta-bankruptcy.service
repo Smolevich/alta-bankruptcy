@@ -14,30 +14,10 @@ EnvironmentFile=/opt/alta-bankruptcy/.env
 ExecStart=/opt/alta-bankruptcy/.venv/bin/python -m uvicorn --factory alta_feedback.main:create_app --host 127.0.0.1 --port 8102 --no-server-header --no-access-log --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=on-failure
 RestartSec=5
-# A bug in the app must not be root: the user only reads the code and writes the data dir. The .env is
-# read by systemd before the switch, so it stays root-only. The interpreter is in /opt (UV_PYTHON_INSTALL_DIR
-# in the deploy), which lets /root be hidden.
-User=alta
-Group=alta
-UMask=0027
+# ProtectHome is not set: the python venv is a link to the uv interpreter in /root/.local.
 NoNewPrivileges=yes
-CapabilityBoundingSet=
-AmbientCapabilities=
 ProtectSystem=strict
-ProtectHome=yes
 PrivateTmp=yes
-PrivateDevices=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-ProtectClock=yes
-ProtectHostname=yes
-RestrictSUIDSGID=yes
-RestrictNamespaces=yes
-RestrictRealtime=yes
-LockPersonality=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target
