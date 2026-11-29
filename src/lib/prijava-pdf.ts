@@ -10,6 +10,11 @@ import { asList, joinLines } from './doc-editor/join-lines.mjs';
 import { applyEdits, parseEdits } from './doc-editor/blocks.mjs';
 
 export type PrijavaData = {
+	// 'entrepreneur' = a natural person who is a sole trader (preduzetnik); anything else is a plain natural person.
+	kind?: string;
+	businessName?: string;
+	mb?: string;
+	pib?: string;
 	caseNo: string;
 	name: string;
 	address: string | string[];
@@ -162,6 +167,10 @@ const RANK =
 // The template: structure of a claim actually filed and stamped by the court on 23.11.2026, with values substituted.
 // A block whose source is empty is left out (contracts, funds, ...): the reader can add or restore it in the editor.
 export function prijavaBlocks(d: PrijavaData): Block[] {
+	const entrepreneur = d.kind === 'entrepreneur';
+	// The APR extract proves the business name, MB and PIB; added unless the reader already listed it.
+	const evidence = asList(d.evidence);
+	if (entrepreneur && !evidence.some((e) => /АПР|APR/i.test(e))) evidence.push('Извод из регистра привредних субјеката АПР');
 	const amounts = asList(d.amount);
 	const contracts = asList(d.contracts);
 	const funds = asList(d.funds);
@@ -185,11 +194,14 @@ export function prijavaBlocks(d: PrijavaData): Block[] {
 		{ id: 'courtAddr', runs: [{ t: 'Масарикова 2, 11000 Београд' }] },
 		{ id: 'caseRef', runs: [{ t: 'Ст. ' }, v(d.caseNo, '_____ /_____')] },
 		{ id: 'creditorHead', runs: [{ t: 'Стечајни поверилац:', b: true }], bold: true, gap: 1 },
-		{ id: 'creditorKind', runs: [{ t: 'физичко лице', b: true }], bold: true },
+		{ id: 'creditorKind', runs: [{ t: entrepreneur ? 'физичко лице – предузетник' : 'физичко лице', b: true }], bold: true },
 		{
 			id: 'creditor',
 			runs: [
-				v(d.name), { t: ' из ' }, v(joinLines(d.address, ', ')), { t: ' ЈМБГ: ' }, v(d.jmbg),
+				v(d.name), { t: ' из ' }, v(joinLines(d.address, ', ')), { t: entrepreneur ? ' ЈМБГ/ЕБС: ' : ' ЈМБГ: ' }, v(d.jmbg),
+				...(entrepreneur
+					? [{ t: ', пословно име: ' }, v(d.businessName ?? ''), { t: ', матични број: ' }, v(d.mb ?? ''), { t: ', ПИБ: ' }, v(d.pib ?? '')]
+					: []),
 				...(d.passport.trim() ? [{ t: ', пасош: ' }, v(d.passport)] : []),
 				{ t: ', рачун бр. ' }, v(joinLines(d.account, ' и ')), { t: ' у ' }, v(joinLines(d.bank, ' и ')), { t: ' банци а. д. ' }, v(d.bankSeat),
 			],
@@ -249,7 +261,7 @@ export function prijavaBlocks(d: PrijavaData): Block[] {
 		{ id: 'proposeLead', gap: 0.5, runs: [{ t: 'На основу свега наведеног и приложених доказа, Поверилац предлаже да се:' }] },
 		{ id: 'propose', list: proposeItems, plain: true },
 		{ id: 'evidenceLead', gap: 0.5, runs: [{ t: 'Докази који се прилажу уз пријаву (копије):' }] },
-		{ id: 'evidence', list: asList(d.evidence), blank: 4 },
+		{ id: 'evidence', list: evidence, blank: 4 },
 		{ id: 'place', gap: 1.5, runs: [{ t: 'У ' }, v(d.place), { t: ' дана ' }, dated(d.date, BLANK), { t: ' године' }] },
 		{ id: 'sigLine', gap: 2, runs: [{ t: '__________________' }] },
 		{ id: 'sigName', runs: [{ t: 'Стечајни поверилац' }] },
