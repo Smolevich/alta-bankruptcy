@@ -19,6 +19,7 @@ const t = UI[lang][doc.text] as unknown as {
 	about: string;
 	groups: Record<string, string>;
 	fields: Record<string, [string, string]>;
+	options?: Record<string, Record<string, string>>;
 };
 const e = UI[lang].editor;
 const formId = `de-form-${doc.id}`;
@@ -61,7 +62,13 @@ const formId = `de-form-${doc.id}`;
 											{label} {f.sr && <i lang="sr-Cyrl">({f.sr})</i>}
 										</span>
 										{warn && <small class="de-warn">{warn}</small>}
-										{f.type === 'lines' ? (
+										{f.type === 'select' ? (
+											<select name={f.name}>
+												{f.options!.map((o) => (
+													<option value={o} selected={o === f.value}>{t.options![f.name][o]}</option>
+												))}
+											</select>
+										) : f.type === 'lines' ? (
 											<textarea name={f.name} data-type="lines" rows="3">{f.value ?? ''}</textarea>
 										) : (
 											<input name={f.name} value={f.value ?? ''} autocomplete="off" />
@@ -137,7 +144,7 @@ const formId = `de-form-${doc.id}`;
 	.de-form i, .de-form small { color: var(--sl-color-gray-3); }
 	.de-form i { font-weight: 400; }
 	.de-form .de-warn { color: var(--sl-color-text); background: var(--sl-color-accent-low); padding: 0.35rem 0.55rem; border-radius: 0.3rem; }
-	.de-form input, .de-form textarea {
+	.de-form input, .de-form textarea, .de-form select {
 		font: inherit; padding: 0.55rem 0.65rem; border: 1px solid var(--sl-color-gray-4);
 		border-radius: 0.4rem; background: var(--sl-color-bg); color: var(--sl-color-text); width: 100%;
 	}

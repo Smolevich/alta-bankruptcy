@@ -76,3 +76,12 @@ test('PDF: empty optional blocks are left out, filled ones appear', () => {
 	assert.doesNotMatch(pdfText(base), /закључио следеће уговоре/);
 	assert.match(pdfText({ ...base, contracts: ['Уговор о рачуну од 15.04.2024'] }), /закључио следеће уговоре/);
 });
+
+test('PDF: a sole trader gets its own creditor line and the APR extract', () => {
+	const t = pdfText({ ...base, kind: 'entrepreneur', businessName: 'ПР ТЕСТ', mb: '12345678', pib: '123456789' });
+	assert.match(t, /физичко лице – предузетник/);
+	assert.match(t, /ЈМБГ\/ЕБС: 0101990710000, пословно име: ПР ТЕСТ, матични број: 12345678, ПИБ: 123456789/);
+	assert.match(t, /Извод из регистра привредних субјеката АПР/);
+	const person = pdfText(base);
+	assert.doesNotMatch(person, /предузетник|пословно име|АПР/);
+});
