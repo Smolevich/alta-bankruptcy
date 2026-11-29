@@ -82,8 +82,9 @@ How the sign-in works:
 - Behind Access the service checks the `Cf-Access-Jwt-Assertion` header itself (`cf_access.py`):
   RS256 signature against the team keys (`https://<team>/cdn-cgi/access/certs`, cached for an hour,
   re-read on a new key id), `aud` of `alta-admin`, issuer, expiry, and the email in its own admin
-  list. Settings: `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `ADMIN_EMAILS` (comma-separated) —
-  defaults in `cf_access.DEFAULTS` (not secrets), an environment variable in `.env` overrides one.
+  list. Settings: `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` — defaults in `cf_access.DEFAULTS` (not
+  secrets), an environment variable in `.env` overrides one; `ADMIN_EMAILS` (comma-separated) has no
+  default and comes only from the `production` environment secret, written to `.env` by the deploy.
   An empty value turns the Access path off: only the Bearer token works and the admin page shows
   the token field again.
 - The Bearer token keeps working for `/admin/proposals` when a request gets past Access.
@@ -93,37 +94,26 @@ How the sign-in works:
 1. Email into the `allow-owner` policy of the `alta-admin` Access application (dashboard, or API
    with the `cloudflare-family-cli` token: `PUT /accounts/<acc>/access/apps/<id>` with the whole
    application body — `PATCH` is not supported).
-2. The same email into `ADMIN_EMAILS` in `cf_access.DEFAULTS` (comma-separated), PR → `main` →
-   the backend deploy picks it up.
+2. The same email into the `production` environment secret `ADMIN_EMAILS` (comma-separated), then
+   run the backend deploy (`workflow_dispatch`).
 
 Removing an admin is the reverse; removing them from the Access policy alone already locks them
 out.
 
-**From the terminal** — the token from Vault (`secret/alta-feedback/admin_token`, field `token`),
-never printed. Vault listens only on the server, so it is read over ssh with the Vault token on
-stdin (the way `docs/secrets.md` of pet-projects describes). Since `/admin/proposals` is behind
-Access, from outside these calls go to the service directly on the server
-(`ssh bot-server` and `http://127.0.0.1:8102`), or through the admin page:
+**From the terminal** — the Bearer `ADMIN_TOKEN` against the service on the server
+(`http://127.0.0.1:8102`; from outside `/admin/proposals` is behind Access). How to read the token
+from Vault and reach the server is in the private infra docs (`Smolevich/infra`, `docs/alta-bankruptcy-ops.md`). Never print the token; pass it on stdin.
 
 ```bash
-RT=$(security find-generic-password -s vault-hetzner-root-token -w)
-ADMIN_TOKEN=$(printf '%s' "$RT" | ssh -o ClearAllForwardings=yes bot-server '
-  IFS= read -r VAULT_TOKEN; export VAULT_TOKEN VAULT_ADDR=http://127.0.0.1:8200
-  vault kv get -field=token secret/alta-feedback/admin_token'); unset RT
-
 # new proposals (status: new, in_review, needs_changes, approved, published, rejected, spam)
-printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
-  'curl -fsS -H @- "http://127.0.0.1:8102/admin/proposals?status=new"' | jq
+curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" "http://127.0.0.1:8102/admin/proposals?status=new" | jq
 
 # change status, links and comment — any subset of the fields; "" clears a link or the comment
-printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
-  'curl -fsS -H @- -H "Content-Type: application/json" \
-     -d "{\"status\":\"needs_changes\",\"comment\":\"Нужна ссылка на закон\"}" \
-     http://127.0.0.1:8102/admin/proposals/12'
+curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status":"needs_changes","comment":"Нужна ссылка на закон"}' http://127.0.0.1:8102/admin/proposals/12
 
 # remove for good (test entries); "spam" hides it from the list instead
-printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
-  'curl -fsS -H @- -X DELETE http://127.0.0.1:8102/admin/proposals/12'
+curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -X DELETE http://127.0.0.1:8102/admin/proposals/12
 ```
 
 An item: `{id, created_at, title, text, doc_url, sources: [...], target: site|channel|both,
@@ -162,12 +152,10 @@ contact, previews of the files (fetched with the same sign-in), status, both fla
 link (clear it to hide it) and a private comment; «Удалить» removes the case with its files.
 
 ```bash
-# list (statuses as above), then mark a test entry
-printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
-  'curl -fsS -H @- "http://127.0.0.1:8102/admin/proposals/cases?status=new"' | jq
-printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
-  'curl -fsS -H @- -H "Content-Type: application/json" -d "{\"status\":\"test\"}" \
-     http://127.0.0.1:8102/admin/proposals/cases/1'
+# list (statuses as above), then mark a test entry (on the server, as above)
+curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" "http://127.0.0.1:8102/admin/proposals/cases?status=new" | jq
+curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status":"test"}' http://127.0.0.1:8102/admin/proposals/cases/1
 ```
 
 An item: `{id, created_at, category, summary, filed, result, event_date, sources, own_url, contact,
@@ -319,7 +307,8 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
 - **Replying** («может отвечать» and up): «Ответить» goes only to the letter's sender (Reply-To if
   set), with `In-Reply-To`/`References`, so it lands in the person's own thread; such replies are
   exempt from the one-letter-a-day rule for that person. The letter becomes «отвечено».
-- **Switching it on** (one time): Vault `secret/alta-mail/inbound` (field `secret`) and the same value
+- **Switching it on** (one time): Vault (path in the env secret `VAULT_MAIL_INBOUND_PATH`, field
+  `secret`) and the same value
   as the `production` environment secret `MAIL_INBOUND_SECRET`; `MAIL_FORWARD_TO` (env secret, the
   Gmail address); env secret `VAULT_MAIL_INBOUND_PATH`, variable `CF_ACCOUNT_ID`; env secret
   `CF_MAIL_WORKER_TOKEN` — a Cloudflare API token with *Account → Workers Scripts: Edit*. After the

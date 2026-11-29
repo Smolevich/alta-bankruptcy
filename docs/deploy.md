@@ -49,17 +49,8 @@ by hand.
 Code of the site or the backend: revert in `main`, or run the workflow manually on the right commit.
 
 Traffic: the previous service `alta-feedback.service` (`backend/deploy/alta-feedback.service`) still
-runs on `127.0.0.1:8101` over the same database, without traffic. To switch back, point the tunnel
-ingress to `8101` and restart cloudflared, using the `infra` config from before the switch:
-
-```bash
-git -C ~/pet-projects/infra fetch -q origin && \
-git -C ~/pet-projects/infra show ea66818:fleet/hardening/cloudflared/config.yml \
-  | ssh -o ClearAllForwardings=yes bot-server 'cat > /etc/cloudflared/config.yml && systemctl restart cloudflared'
-```
-
-`ea66818` is the last `infra` commit before the switch. Afterwards revert Smolevich/infra#82 so the
-reference config matches the server again. No data is lost: both services use one database.
+runs on `127.0.0.1:8101` over the same database, without traffic. Switching the tunnel back to it is
+described in the private infra docs (`Smolevich/infra`, `docs/alta-bankruptcy-ops.md`). No data is lost: both services use one database.
 
 ## Retiring the old service
 
@@ -76,9 +67,8 @@ Once the old service is no longer needed as a fallback, with the repository owne
 
 The service serves `/map/serbia.pmtiles` (50 MB) from the R2 bucket `alta-map` over the S3 API,
 passing Range through (`backend/src/alta_feedback/map_tiles.py`); the file is not in git. The bucket
-keys (a token for this bucket only, Object Read & Write) are in Vault `secret/alta-feedback/r2_map`;
-the backend deploy writes them to `.env` as `R2_MAP_*` (path in the repository variable
-`VAULT_R2_MAP_PATH`). Without the keys the route answers 503. Cloudflare does not cache `.pmtiles` by
+keys (a token for this bucket only, Object Read & Write) are in Vault; the backend deploy writes them
+to `.env` as `R2_MAP_*` (path in the `production` environment secret `VAULT_R2_MAP_PATH`). Without the keys the route answers 503. Cloudflare does not cache `.pmtiles` by
 extension, so the zone needs a cache rule for this path (Eligible for cache, Edge TTL from origin
 headers). After replacing the file in the bucket, purge the cache for that URL (or run any deploy:
 it purges the whole host).
