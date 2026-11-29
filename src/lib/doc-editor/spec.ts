@@ -5,7 +5,9 @@ export type DocField = {
 	// What the field is called in the form itself (Serbian), shown next to the label.
 	sr?: string;
 	// text is one line; lines is a textarea, an array of lines goes to the builder.
-	type?: 'text' | 'lines';
+	type?: 'text' | 'lines' | 'select';
+	// For select: option values; their labels are in UI[lang][text].options[name][value].
+	options?: string[];
 	value?: string;
 };
 

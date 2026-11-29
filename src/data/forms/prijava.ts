@@ -15,9 +15,13 @@ export const prijava = {
 		{
 			key: 'creditor',
 			fields: [
+				{ name: 'kind', type: 'select', options: ['person', 'entrepreneur'], value: 'person' },
 				{ name: 'name', sr: 'име и презиме' },
 				{ name: 'address', sr: 'адреса', type: 'lines' },
 				{ name: 'jmbg', sr: 'ЈМБГ' },
+				{ name: 'businessName', sr: 'пословно име' },
+				{ name: 'mb', sr: 'матични број' },
+				{ name: 'pib', sr: 'ПИБ' },
 				{ name: 'passport', sr: 'пасош' },
 				{ name: 'phone', sr: 'телефон' },
 				{ name: 'email', sr: 'мејл' },
