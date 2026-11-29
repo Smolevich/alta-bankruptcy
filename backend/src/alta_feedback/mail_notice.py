@@ -23,6 +23,18 @@ class Run:
     link: str
 
 
+def addresses(count: int) -> str:
+    """1 адрес, 2 адреса, 5 адресов, 21 адрес."""
+    tens, ones = count % 100, count % 10
+    if ones == 1 and tens != 11:
+        word = "адрес"
+    elif 2 <= ones <= 4 and not 12 <= tens <= 14:
+        word = "адреса"
+    else:
+        word = "адресов"
+    return f"{count} {word}"
+
+
 def belgrade_time(moment: datetime) -> str:
     return moment.astimezone(BELGRADE).strftime("%d.%m.%Y %H:%M") + " (Белград)"
 
@@ -35,21 +47,21 @@ def person(user: dict) -> str:
 
 def finished_text(run: Run, delivered: int, failed: int) -> str:
     return (
-        f"📨 Рассылка «{run.subject}» — {run.total} адресов (ушло {delivered}, ошибок {failed}), "
+        f"📨 Рассылка «{run.subject}» — {addresses(run.total)} (ушло {delivered}, ошибок {failed}), "
         f"запустил(а) {run.initiator}, {belgrade_time(run.at)}. Журнал: {run.link}"
     )
 
 
 def started_text(run: Run) -> str:
     return (
-        f"📨 Началась рассылка «{run.subject}» — {run.total} адресов, запустил(а) {run.initiator}, "
+        f"📨 Началась рассылка «{run.subject}» — {addresses(run.total)}, запустил(а) {run.initiator}, "
         f"{belgrade_time(run.at)}. Итог придёт отдельным сообщением. Журнал: {run.link}"
     )
 
 
 def dry_run_text(run: Run) -> str:
     return (
-        f"🧪 Пробный прогон рассылки «{run.subject}» — {run.total} адресов, письма не отправлялись. "
+        f"🧪 Пробный прогон рассылки «{run.subject}» — {addresses(run.total)}, письма не отправлялись. "
         f"Запустил(а) {run.initiator}, {belgrade_time(run.at)}. Журнал: {run.link}"
     )
 

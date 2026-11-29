@@ -2,8 +2,10 @@ import io
 import urllib.error
 from datetime import UTC, datetime
 
+import pytest
+
 from alta_feedback import mail_send
-from alta_feedback.mail_notice import Run, finished_text, notice_chats, person
+from alta_feedback.mail_notice import Run, addresses, finished_text, notice_chats, person
 from alta_feedback.mail_send import BLOCKED, DELIVERED, FAILED, TelegramNotifier
 
 RUN = Run("Новости", 40, "Ivan Testov @ivan_testov", datetime(2026, 11, 29, 11, 5, tzinfo=UTC), "https://x/1")
@@ -64,3 +66,11 @@ def test_notifier_reports_other_errors_as_failed(monkeypatch) -> None:
 def test_notifier_reports_success(monkeypatch) -> None:
     answer_with(monkeypatch, None)
     assert TelegramNotifier("t")(9000001, "hi") == DELIVERED
+
+
+@pytest.mark.parametrize(
+    ("count", "text"),
+    [(1, "1 адрес"), (2, "2 адреса"), (5, "5 адресов"), (11, "11 адресов"), (21, "21 адрес")],
+)
+def test_address_count_is_in_proper_russian(count: int, text: str) -> None:
+    assert addresses(count) == text

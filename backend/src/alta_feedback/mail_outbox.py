@@ -34,6 +34,7 @@ from alta_feedback.mail_compose import (
     letter_for,
     parse_recipients,
     parse_settings,
+    starts_with_greeting,
 )
 from alta_feedback.mail_inbound import quoted, reply_headers, reply_subject
 from alta_feedback.mail_notice import (
@@ -200,6 +201,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             sent=state_of(request).store.sent_of(draft["id"]),
             problem=request.query_params.get("problem", ""),
             mass=mass(draft),
+            own_greeting=starts_with_greeting(draft["body"]),
             tested_at=tested(request, draft),
         )
 

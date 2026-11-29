@@ -18,6 +18,7 @@ from alta_feedback.mail_compose import (
     letter_for,
     parse_recipients,
     parse_settings,
+    without_greeting,
 )
 from alta_feedback.mail_send import from_address
 
@@ -198,3 +199,34 @@ def test_confirmation_accepts_the_number_with_spaces() -> None:
 def test_headroom_never_goes_below_zero() -> None:
     room = headroom(Usage(author_hour=0, author_day=60, global_day=10), SETTINGS)
     assert (room.author_day, room.global_day) == (0, 80)
+
+
+def rendered(body: str, recipient: Recipient = IVAN) -> str:
+    letter = letter_for("Тема", body, recipient, SETTINGS)
+    return f"Здравствуйте, {letter.greeting}!\n{letter.body_text}"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Здравствуйте, {{name}}.\n\nНовости по выплате.",
+        "здравствуйте!\nНовости по выплате.",
+        "Добрый день, {{name}}! Новости по выплате.",
+        "Новости по выплате.",
+    ],
+)
+def test_letter_greets_exactly_once(body: str) -> None:
+    assert rendered(body).lower().count("здравствуйте") == 1
+
+
+def test_letter_without_a_name_greets_once(body: str = "Здравствуйте!\nНовости.") -> None:
+    assert rendered(body, PETR).count("Здравствуйте") == 1
+
+
+def test_greeting_in_the_middle_of_the_text_stays() -> None:
+    body = "Новости.\n\nЗдравствуйте — так начинается письмо банка."
+    assert without_greeting(body) == body
+
+
+def test_text_after_a_greeting_on_the_same_line_stays() -> None:
+    assert without_greeting("Добрый день, {{name}}! Новости по выплате.") == "Новости по выплате."
