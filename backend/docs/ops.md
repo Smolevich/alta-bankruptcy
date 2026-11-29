@@ -70,6 +70,8 @@ There is no token field. Filter by status, new count, and per proposal: status, 
 publication link, editor comment, "Сохранить"; below, "Текст для публикации" — "Править текст" opens
 the same editor over the editor's copy (`edited_text`), "Вернуть текст автора" clears it. The public
 page shows `edited_text` when it is set; the author's text stays unchanged in `text`. «Выйти» ends the Access session.
+Under Access a change (`POST`, `DELETE`) must come from our own page (`Sec-Fetch-Site: same-origin`,
+else `Origin`/`Referer` host) and a `POST` must be `application/json`; Bearer requests are not checked.
 
 How the sign-in works:
 
@@ -282,7 +284,9 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient.
 - **Mass mail** (more than one address; tests to self and replies in a thread are not mass mail).
   «Отправить» on the preview is replaced by «Отправить тест себе»: the same letter goes only to the
-  author's «мой e-mail для тестов». The send stays locked until that test went out within the last
+  author's «мой e-mail для тестов». A new test address works only after its owner opens the link
+  in a fixed-text letter sent to it (`/pochta/me/test-email/confirm/<token>`, signed in as the same
+  admin); until then tests go to the previous confirmed address. The send stays locked until that test went out within the last
   24 hours for the same version of the letter — subject, text, letter template, variable list and
   the signature/link settings (`mail_compose.draft_version`); any change needs a new test. Then a
   confirmation page shows the number of recipients, three of the letters as they will be sent
@@ -310,7 +314,8 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   shown only in a sandboxed frame under a CSP without remote images (no read receipts through
   tracking pixels); attachments are always downloaded (`application/octet-stream`, `attachment`),
   never rendered on our origin. Files live in `$DATA_DIR/mail-files/` — not in the nightly database
-  backup; Gmail keeps the original.
+  backup; Gmail keeps the original. Above 2 GB of stored files (`mail_store.FILES_QUOTA`) or short of
+  free disk, a letter is stored without its files.
 - **Replying** («может отвечать» and up): «Ответить» goes only to the letter's sender (Reply-To if
   set), with `In-Reply-To`/`References`, so it lands in the person's own thread; such replies are
   exempt from the one-letter-a-day rule for that person. The letter becomes «отвечено».

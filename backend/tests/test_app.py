@@ -82,6 +82,19 @@ def test_oversized_body_is_refused(client) -> None:
     assert submit(client, text="x" * 20_000).status_code == 413
 
 
+# Regression (PP-1455): only the declared Content-Length was checked, a chunked body had none.
+def test_oversized_chunked_body_is_refused(client) -> None:
+    chunks = (b"text=" + b"x" * 4096 for _ in range(8))
+    response = client.post("/", content=chunks, headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert response.status_code == 413
+
+
+def test_chunked_body_within_limit_is_read(client) -> None:
+    chunks = iter([b"section_id=a1&", b"text=short"])
+    response = client.post("/", content=chunks, headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert response.status_code != 413
+
+
 def test_admin_requires_token(client) -> None:
     assert client.get("/admin/suggestions").status_code == 401
 

@@ -14,6 +14,8 @@
   <input type="email" id="test_email" name="test_email" value="{{ viewer.user.test_email or '' }}" autocomplete="email" maxlength="200">
   {% if test_problem %}<p class="problem" role="alert">Не похоже на адрес почты.</p>{% endif %}
   {% if saved %}<p class="note" role="status">Адрес сохранён.</p>{% endif %}
+  {% if viewer.user.test_email_pending %}<p class="note" role="status">На {{ viewer.user.test_email_pending }} ушло письмо со ссылкой. Тесты пойдут туда, когда вы её откроете{% if viewer.user.test_email %}, до тех пор — на прежний адрес{% endif %}.</p>{% endif %}
+  {% if confirm_problem %}<p class="problem" role="alert">Ссылка не подошла или письмо не ушло — сохраните адрес ещё раз.</p>{% endif %}
   <button type="submit" class="small">Сохранить</button>
 </form>
 {% else %}

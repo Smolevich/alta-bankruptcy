@@ -154,6 +154,7 @@ def mail_routes(templates: Environment) -> list[Route]:
             return login_page(request, request.query_params.get("login", ""))
         return render(
             "mail_home.html", viewer=viewer, saved=request.query_params.get("saved") == "1",
+            confirm_problem=request.query_params.get("problem") == "confirm",
             inbox=state_of(request).store.inbox(), bot=state_of(request).config.bot_username,
         )
 

@@ -4,6 +4,8 @@
 """
 
 import hashlib
+import html
+import secrets
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import datetime
@@ -390,10 +392,29 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         return RedirectResponse(back, status_code=303)
 
     async def set_test_email(request: Request, viewer) -> Response:
+        """A new test address works only after its owner opens the link sent to it: otherwise «тест
+        себе» would send any text from contact@ to any address."""
+        mail, tg_id = state_of(request), viewer.user["tg_id"]
         email = str((await request.form()).get("test_email") or "").strip().lower()
         if email and not EMAIL.fullmatch(email):
             return render("mail_home.html", status_code=400, viewer=viewer, test_problem=True)
-        state_of(request).store.set_test_email(viewer.user["tg_id"], email)
+        if not email or email == viewer.user.get("test_email"):
+            mail.store.set_test_email(tg_id, email)
+            return RedirectResponse(f"{PREFIX}/?saved=1", status_code=303)
+        token = secrets.token_urlsafe(24)
+        mail.store.propose_test_email(tg_id, email, token)
+        letter = test_email_letter(str(mail.store.settings()["signature_name"]), email, token)
+        result = await run_in_threadpool(mail.sender, letter)
+        mail.store.audit(tg_id, "test_email", request.app.state.clock(), to=email, sent=result.ok)
+        outcome = "pending=1" if result.ok else "problem=confirm"
+        return RedirectResponse(f"{PREFIX}/?{outcome}", status_code=303)
+
+    async def confirm_test_email(request: Request, viewer) -> Response:
+        mail = state_of(request)
+        email = mail.store.confirm_test_email(viewer.user["tg_id"], request.path_params["token"])
+        if email is None:
+            return RedirectResponse(f"{PREFIX}/?problem=confirm", status_code=303)
+        mail.store.audit(viewer.user["tg_id"], "test_email_confirmed", request.app.state.clock(), to=email)
         return RedirectResponse(f"{PREFIX}/?saved=1", status_code=303)
 
     async def sent_page(request: Request, viewer) -> Response:
@@ -438,7 +459,23 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/confirm", guarded(confirm_view, needs=SENDER)),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/test", guarded(self_test, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/me/test-email", guarded(set_test_email, needs=REPLIER), methods=["POST"]),
+        Route(
+            f"{PREFIX}/me/test-email/confirm/{{token}}", guarded(confirm_test_email, needs=REPLIER),
+            methods=["GET"],
+        ),
         Route(f"{PREFIX}/sent", guarded(sent_page, needs=OWNER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_page, needs=OWNER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_save, needs=OWNER), methods=["POST"]),
     ]
+
+
+def test_email_letter(sender_name: str, email: str, token: str) -> Outgoing:
+    """Fixed text: the address is not yet known to be the admin's, so nothing they typed goes into it."""
+    link = f"{SITE}{PREFIX}/me/test-email/confirm/{token}"
+    text = (
+        "Этот адрес указали как адрес для тестовых писем в разделе «Почта» на alta.smolevich.com.\n"
+        f"Если это вы, откройте ссылку, войдя в раздел: {link}\n"
+        "Если нет — просто удалите это письмо."
+    )
+    body = "".join(f"<p>{html.escape(line)}</p>" for line in text.split("\n"))
+    return Outgoing(sender_name, email, "Подтвердите адрес для тестов", body, text, f"test-email-{token}")
