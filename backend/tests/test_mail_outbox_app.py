@@ -435,8 +435,98 @@ def test_settings_change_the_signature(owner, resend) -> None:
     assert "<strong>Группа ALTA</strong>" in resend.sent[0].html
 
 
-def test_member_cannot_open_settings(sender) -> None:
-    assert sender.get("/pochta/settings").status_code == 403
+def test_member_cannot_change_section_settings(sender) -> None:
+    data = {"global_day": "1000", "csrf": csrf(sender)}
+    response = sender.post("/pochta/settings", data=data, headers=ORIGIN)
+    assert response.status_code == 403
+
+
+def test_member_settings_page_hides_section_settings(sender) -> None:
+    assert 'name="global_day"' not in sender.get("/pochta/settings").text
+
+
+def test_member_sets_own_test_address_in_settings(sender) -> None:
+    assert 'action="/pochta/me/test-email"' in sender.get("/pochta/settings").text
+
+
+def test_saved_test_address_returns_to_settings(sender) -> None:
+    response = sender.post(
+        "/pochta/me/test-email", data={"test_email": "", "csrf": csrf(sender)}, headers=ORIGIN,
+        follow_redirects=False,
+    )
+    assert response.headers["location"] == "/pochta/settings?saved=1"
+
+
+def live(client: TestClient, **fields):
+    data = {"to": "Ivan Testov <ivan@example.com>", "subject": "Новости", "body": "Текст.",
+            "csrf": csrf(client), **fields}
+    return client.post("/pochta/compose/preview", data=data, headers=ORIGIN)
+
+
+def test_live_preview_greets_the_first_recipient(sender) -> None:
+    assert "Здравствуйте, Ivan Testov!" in live(sender).text
+
+
+def test_live_preview_without_recipients_uses_the_default_greeting(sender) -> None:
+    default = sender.app.state.mail.store.settings()["greeting_default"]
+    assert f"Здравствуйте, {default}!" in live(sender, to="").text
+
+
+def test_live_preview_sends_and_saves_nothing(sender, resend) -> None:
+    live(sender)
+    assert (resend.sent, sender.app.state.mail.store.draft(1)) == ([], None)
+
+
+def test_live_preview_escapes_markup(sender) -> None:
+    assert "<script>alert" not in live(sender, body="<script>alert(1)</script>").text
+
+
+def test_live_preview_needs_the_csrf_token(sender) -> None:
+    assert live(sender, csrf="forged").status_code == 403
+
+
+def test_replier_gets_no_live_preview_of_a_new_letter(client, clock) -> None:
+    as_member(client, clock, "replier")
+    assert live(client).status_code == 403
+
+
+def test_compose_page_runs_only_our_own_script(sender) -> None:
+    csp = sender.get("/pochta/compose").headers["content-security-policy"]
+    assert "script-src 'self';" in csp
+
+
+def test_compose_page_shows_the_letter_before_typing(sender) -> None:
+    assert 'data-live-frame srcdoc="' in sender.get("/pochta/compose").text
+
+
+# Regression (PP-1455): the journal showed «draft: 4 · of: 1» and no address for a test sent from the
+# compose form, so earlier tests to self did not say where they went.
+def test_journal_names_the_address_of_a_test_sent_from_compose(sender, clock, client) -> None:
+    set_own_address(sender)
+    send(sender, draft_path(sender, mode="test"))
+    sign_in(client, clock, OWNER_ID)
+    assert OWN in client.get("/pochta/journal?kind=tests").text
+
+
+def test_journal_shows_a_test_to_self_from_the_preview(owner) -> None:
+    draft_after_test(owner, to=MANY)
+    page = owner.get("/pochta/journal?kind=tests").text
+    assert ("тест себе «Новости по выплате»" in page, OWN in page) == (True, True)
+
+
+def test_journal_hides_raw_field_names(owner) -> None:
+    draft_after_test(owner, to=MANY)
+    assert "of_draft" not in owner.get("/pochta/journal").text
+
+
+def test_journal_tests_filter_leaves_out_sign_ins(owner) -> None:
+    draft_after_test(owner, to=MANY)
+    assert "вход</span>" not in owner.get("/pochta/journal?kind=tests").text
+
+
+def test_mailing_is_one_row_in_mailings(owner) -> None:
+    send(owner, draft_after_test(owner, to=MANY), count="6")
+    assert owner.get("/pochta/sent").text.count("ушло все 6") == 1
 
 
 def test_send_is_in_the_audit_log(sender, clock, client) -> None:

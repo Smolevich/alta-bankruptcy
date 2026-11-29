@@ -1,26 +1,62 @@
 {% extends "mail_base.html" %}
-{% block title %}Почта ALTA — новое письмо{% endblock %}
+{% set active = "compose" if not incoming else "inbox" %}
+{% block title %}Почта ALTA — {% if incoming %}ответ{% else %}новое письмо{% endif %}{% endblock %}
+{% block mail_style %}
+  .compose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .compose form.panel label:first-of-type { margin-top: 4px; }
+  .compose textarea#body { min-height: 300px; }
+  .to-fixed { padding: 12px 14px; border-radius: 6px; background: var(--paper-2); font-size: 15px; overflow-wrap: anywhere; }
+  .vars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .vars code { padding: 2px 8px; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 13px; }
+  .live { position: sticky; top: 76px; }
+  .live-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .live-head h2 { margin: 0; font-size: 20px; }
+  .live-state { font-size: 13px; color: var(--muted); }
+  .live .frame { height: calc(100vh - 210px); min-height: 480px; transition: width 0.2s; }
+  @media (max-width: 1100px) { .compose { grid-template-columns: minmax(0, 1fr); } .live { position: static; } .live .frame { height: 640px; } }
+{% endblock %}
 {% block mail_content %}
-<h1>{% if incoming %}Ответ{% else %}Новое письмо{% endif %}</h1>
-<p class="muted">Письмо уйдёт от contact@alta.smolevich.com с подписью и ссылками из настроек. Каждый адресат получит отдельное письмо, остальных адресатов он не увидит. Сначала откроется предпросмотр: отправить можно только оттуда.</p>
-{% if errors %}<div class="problem" role="alert">{% for error in errors %}<p style="margin:4px 0">{{ error }}</p>{% endfor %}</div>{% endif %}
-<form method="post" action="/pochta/compose">
-  <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
-  {% if incoming %}
-  <input type="hidden" name="inbound_id" value="{{ incoming.id }}">
-  <p><strong>Кому:</strong> {{ incoming.from_name or "" }} &lt;{{ incoming.from_addr }}&gt; — ответ на письмо «{{ incoming.subject }}». Ответ уйдёт в ту же переписку у получателя.</p>
-  {% else %}
-  <label for="to">Кому<span class="hint">По адресу на строку или через запятую. Можно с именем: Иван Петров &lt;ivan@example.com&gt; — тогда {{ "{{name}}" }} станет «Иван Петров».</span></label>
-  <textarea id="to" name="to" rows="3">{{ values.to or "" }}</textarea>
-  {% endif %}
-  <label for="subject">Тема</label>
-  <input type="text" id="subject" name="subject" maxlength="200" value="{{ values.subject or '' }}">
-  <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>
-  <textarea id="body" name="body" rows="12">{{ values.body or "" }}</textarea>
-  <p class="hint">Переменные: {% for name, about in variables.items() %}<code>{{ "{{" ~ name ~ "}}" }}</code> — {{ about }}{% if not loop.last %}; {% endif %}{% endfor %}.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap">
-    <button type="submit" name="mode" value="send" class="small">Предпросмотр</button>
-    <button type="submit" name="mode" value="test" class="small">Предпросмотр теста себе</button>
+<div class="mx-head">
+  <div>
+    <h1>{% if incoming %}Ответ{% else %}Новое письмо{% endif %}</h1>
+    <p>Уйдёт от contact@alta.smolevich.com с подписью и ссылками из настроек. Каждый адресат получит отдельное письмо и не увидит остальных.</p>
   </div>
-</form>
+</div>
+<div class="compose">
+  <form class="panel" method="post" action="/pochta/compose" data-live-preview="/pochta/compose/preview">
+    {% if errors %}<div class="problem" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+    {% if incoming %}
+    <input type="hidden" name="inbound_id" value="{{ incoming.id }}">
+    <label>Кому</label>
+    <div class="to-fixed"><strong>{{ incoming.from_name or "" }}</strong> &lt;{{ incoming.from_addr }}&gt;<br><span class="muted">Ответ на «{{ incoming.subject }}» — уйдёт в ту же переписку у получателя.</span></div>
+    {% else %}
+    <label for="to">Кому<span class="hint">По адресу на строку или через запятую. Можно с именем: Иван Петров &lt;ivan@example.com&gt; — тогда в приветствии будет «Иван Петров».</span></label>
+    <textarea id="to" name="to" rows="3" style="min-height:0">{{ values.to or "" }}</textarea>
+    {% endif %}
+    <label for="subject">Тема</label>
+    <input type="text" id="subject" name="subject" maxlength="200" value="{{ values.subject or '' }}">
+    <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>
+    <textarea id="body" name="body" rows="12">{{ values.body or "" }}</textarea>
+    <div class="vars">Подстановки: {% for name, about in variables.items() %}<span><code>{{ "{{" ~ name ~ "}}" }}</code> {{ about }}</span>{% endfor %}</div>
+    <div class="actions">
+      <button type="submit" name="mode" value="send">Предпросмотр</button>
+      <button type="submit" name="mode" value="test" class="ghost">Предпросмотр теста себе</button>
+    </div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">Отправить можно только со страницы предпросмотра. Рассылку — только после теста себе.</p>
+  </form>
+  <section class="live" aria-label="Как увидит получатель">
+    <div class="live-head">
+      <h2>Как увидит получатель</h2>
+      <span class="live-state" data-live-state aria-live="polite"></span>
+    </div>
+    <input class="view-radio" type="radio" name="view" id="view-desktop" checked aria-label="Как на компьютере">
+    <input class="view-radio" type="radio" name="view" id="view-phone" aria-label="Как на телефоне">
+    <div class="seg" aria-hidden="true"><label for="view-desktop">Компьютер</label><label for="view-phone">Телефон</label></div>
+    <div class="previews" style="margin-top:12px">
+      <iframe class="frame" sandbox data-live-frame srcdoc="{{ sample }}" title="Предпросмотр письма"></iframe>
+    </div>
+  </section>
+</div>
+<script src="/static/mail-compose.js" defer></script>
 {% endblock %}

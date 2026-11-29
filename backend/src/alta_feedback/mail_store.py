@@ -418,6 +418,24 @@ class MailStore:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def sent_by_drafts(self, draft_ids: list[int]) -> dict[int, list[dict]]:
+        """Every recorded attempt of the given drafts, grouped by draft."""
+        if not draft_ids:
+            return {}
+        marks = ",".join("?" * len(draft_ids))
+        with self.store.connect() as db:
+            rows = db.execute(
+                f"SELECT * FROM mail_sent WHERE draft_id IN ({marks}) ORDER BY id", draft_ids
+            ).fetchall()
+        found: dict[int, list[dict]] = {}
+        for row in rows:
+            found.setdefault(row["draft_id"], []).append(dict(row))
+        return found
+
+    def unread(self) -> int:
+        with self.store.connect() as db:
+            return db.execute("SELECT COUNT(*) FROM mail_inbox WHERE status != 'answered'").fetchone()[0]
+
     def notified_today(self, action: str, now: datetime) -> bool:
         with self.store.connect() as db:
             row = db.execute(
