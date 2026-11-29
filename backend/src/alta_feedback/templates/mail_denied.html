@@ -1,6 +1,8 @@
 {% extends "mail_base.html" %}
 {% block title %}Почта ALTA — нет доступа{% endblock %}
 {% block mail_content %}
-<h1>Нет доступа</h1>
-<p>Это действие недоступно для вашей роли или страница устарела. Вернитесь в <a href="/pochta/">раздел «Почта»</a> и попробуйте ещё раз.</p>
+<div class="panel empty"><b>Нет доступа</b>Это действие недоступно для вашей роли или страница устарела.<div class="actions" style="justify-content:center"><a class="btn" href="/pochta/">Во входящие</a></div></div>
+{% endblock %}
+{% block login_content %}
+<div class="panel empty"><b>Нет доступа</b><div class="actions" style="justify-content:center"><a class="btn" href="/pochta/">Войти</a></div></div>
 {% endblock %}

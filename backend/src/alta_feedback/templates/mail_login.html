@@ -1,14 +1,15 @@
 {% extends "mail_base.html" %}
 {% block title %}Почта ALTA — вход{% endblock %}
-{% block mail_content %}
-<h1>Почта инициативной группы</h1>
-<p>Раздел открыт только администраторам рабочей группы вкладчиков ALTA. Войдите через Telegram: мы узнаем ваш номер в Telegram и проверим, что вы администратор группы. Пароль не нужен.</p>
-{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
-{% if not bot and not problem %}<p class="muted">Вход пока не включён.</p>{% endif %}
-{% if bot %}
-<div class="card">
-<script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{{ bot }}" data-size="large" data-auth-url="/pochta/login" data-request-access=""></script>
+{% block login_content %}
+<div class="panel" style="text-align:center;padding:36px 28px">
+  <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#9b2c22" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/></svg>
+  <h1 style="margin:10px 0 8px">Почта группы</h1>
+  <p class="muted" style="margin:0 0 18px">Раздел открыт только администраторам рабочей группы вкладчиков ALTA. Войдите через Telegram: мы узнаем ваш номер в Telegram и проверим, что вы администратор группы. Пароль не нужен.</p>
+  {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+  {% if not bot and not problem %}<p class="muted">Вход пока не включён.</p>{% endif %}
+  {% if bot %}
+  <script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{{ bot }}" data-size="large" data-auth-url="/pochta/login" data-request-access=""></script>
+  <p class="muted" style="font-size:13px;margin:16px 0 0">Сессия длится 12 часов. Если вас убрали из рабочей группы, доступ закроется в течение 10 минут.</p>
+  {% endif %}
 </div>
-<p class="muted">Сессия длится 12 часов. Если вас убрали из рабочей группы, доступ закроется в течение 10 минут.</p>
-{% endif %}
 {% endblock %}

@@ -19,7 +19,8 @@ IP_SALT=dev ADMIN_TOKEN=dev uv run uvicorn --factory alta_feedback.main:create_a
 - «Почта» `/pochta/`: Telegram sign-in for working-group admins, roles, audit log, outgoing mail
   with preview and limits via Resend, inbox from the Email Worker in `mail-worker/` (`mail_inbound.py`,
   `mail_inbox_web.py`, `mail_compose.py`, `mail_outbox.py`, `mail_send.py`; `mail_auth.py`
-  pure checks, `mail_store.py` tables, `mail_web.py` routes; `docs/ops.md`). It is the one part that
+  pure checks, `mail_view.py` journal and mailing lines in plain words, `mail_store.py` tables,
+  `mail_web.py` routes; `docs/ops.md`). It is the one part that
   stores who a person is (Telegram id and name) — see `docs/privacy.md`.
 - Forms: corrections `POST /`, account reports `/account` (stats `/account/stats`, JSON
   `/api/accounts/public`), proposals and cases `/predlozheniya/`, queue marks `/api/queue`. What each

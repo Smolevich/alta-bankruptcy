@@ -39,13 +39,14 @@ from alta_feedback.mail_inbox_web import inbox_routes
 from alta_feedback.mail_outbox import outbox_routes
 from alta_feedback.mail_send import Notifier, Sender, TelegramNotifier, resend_from_env
 from alta_feedback.mail_store import MailStore, parse_time
+from alta_feedback.mail_view import KINDS, drafts_in, journal_lines, when
 
 PREFIX = "/pochta"
 # The site-wide no-referrer makes the browser send `Origin: null` on our own forms; same-origin keeps
 # the referrer off other sites and lets the POST check see where the form came from.
 NOINDEX = {"X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "same-origin"}
-# Pages of the section run no scripts; only the sign-in page loads the Telegram widget, which draws
-# its button in a frame from oauth.telegram.org.
+# Pages of the section run no scripts; the sign-in page loads the Telegram widget, which draws its
+# button in a frame from oauth.telegram.org, and the compose page its own preview script (COMPOSE_CSP).
 PAGE_CSP = (
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
@@ -77,6 +78,7 @@ class Viewer:
     session: Session
     user: dict
     csrf: str
+    unread: int = 0
 
     @property
     def is_owner(self) -> bool:
@@ -102,6 +104,8 @@ class MailState:
 
 
 def mail_routes(templates: Environment) -> list[Route]:
+    templates.filters["when"] = when
+
     def render(name: str, csp: str = PAGE_CSP, status_code: int = 200, **context: object) -> HTMLResponse:
         context.setdefault("role_labels", ROLE_LABELS)
         context.setdefault("action_labels", ACTION_LABELS)
@@ -138,7 +142,8 @@ def mail_routes(templates: Environment) -> list[Route]:
         user = mail.store.user(session.user_id)
         if user is None or not await member_now(request, user):
             return None
-        return Viewer(session, mail.store.user(session.user_id) or user, csrf_token(mail.key, session))
+        fresh = mail.store.user(session.user_id) or user
+        return Viewer(session, fresh, csrf_token(mail.key, session), mail.store.unread())
 
     def login_page(request: Request, reason: str = "", status_code: int = 200) -> HTMLResponse:
         mail = state_of(request)
@@ -153,9 +158,8 @@ def mail_routes(templates: Environment) -> list[Route]:
         if viewer is None:
             return login_page(request, request.query_params.get("login", ""))
         return render(
-            "mail_home.html", viewer=viewer, saved=request.query_params.get("saved") == "1",
-            confirm_problem=request.query_params.get("problem") == "confirm",
-            inbox=state_of(request).store.inbox(), bot=state_of(request).config.bot_username,
+            "mail_home.html", viewer=viewer, inbox=state_of(request).store.inbox(),
+            bot=state_of(request).config.bot_username,
         )
 
     async def login(request: Request) -> Response:
@@ -233,7 +237,11 @@ def mail_routes(templates: Environment) -> list[Route]:
         return RedirectResponse(f"{PREFIX}/users?saved=1", status_code=303)
 
     async def journal_page(request: Request, viewer: Viewer) -> Response:
-        return render("mail_journal.html", viewer=viewer, entries=state_of(request).store.audit_log())
+        store, kind = state_of(request).store, request.query_params.get("kind", "")
+        entries = store.audit_log()
+        names = {user["tg_id"]: user["name"] or user["username"] or "" for user in store.users()}
+        lines = journal_lines(entries, store.inbox(), store.sent_by_drafts(drafts_in(entries)), names, kind)
+        return render("mail_journal.html", viewer=viewer, lines=lines, kinds=KINDS, kind=kind)
 
     async def journal_entry(request: Request, viewer: Viewer) -> Response:
         """One entry, the link in the bot's notice: open to everyone who may send mass mail."""

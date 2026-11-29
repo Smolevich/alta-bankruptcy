@@ -1,20 +1,47 @@
 {% extends "mail_base.html" %}
-{% block title %}Почта ALTA — отправленные{% endblock %}
+{% set active = "sent" %}
+{% block title %}Почта ALTA — рассылки{% endblock %}
+{% block mail_style %}
+  .feed { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+  .feed > li + li { border-top: 1px solid var(--line); }
+  .feed details > summary {
+    list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 18px; cursor: pointer;
+  }
+  .feed details > summary::-webkit-details-marker { display: none; }
+  .feed summary:hover { background: var(--hover); }
+  .feed .subj { font: 600 17px/1.3 var(--serif); overflow-wrap: anywhere; }
+  .feed .by { grid-column: 1; font-size: 14px; color: var(--muted); }
+  .feed .res { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .feed .inner { padding: 0 18px 14px; }
+  .feed .inner .actions { margin-top: 8px; }
+{% endblock %}
 {% block mail_content %}
-<h1>Отправленные</h1>
-<p class="muted">Каждое письмо каждому адресату, последние 200, время UTC.</p>
-<table class="list">
-<thead><tr><th>Когда</th><th>Кто</th><th>Кому</th><th>Тема</th><th>Итог</th></tr></thead>
-<tbody>
+<div class="mx-head">
+  <div><h1>Рассылки</h1><p>Всё, что ушло из раздела: письма, ответы, рассылки и тесты себе. Нажмите на строку — откроется список адресатов.</p></div>
+  <a class="btn" href="/pochta/compose">Написать</a>
+</div>
+{% if items %}
+<ul class="feed">
 {% for item in items %}
-<tr>
-  <td class="muted">{{ item.at[:16] | replace("T", " ") }}</td>
-  <td>{{ item.name or item.tg_id }}</td>
-  <td>{{ item.recipient }}{% if item.test %} <span class="muted">· тест</span>{% endif %}</td>
-  <td><a href="/pochta/drafts/{{ item.draft_id }}">{{ item.subject }}</a></td>
-  <td>{% if item.ok %}ушло{% else %}<span class="problem">{{ item.error }}</span>{% endif %}</td>
-</tr>
+<li><details>
+  <summary>
+    <span class="subj">{{ item.subject or "(без темы)" }}</span>
+    <span class="by">{{ item.author }} · {{ item.at | when }} · адресатов: {{ item.deliveries | length }}</span>
+    <span class="res">
+      {% if item.test %}<span class="pill test">тест себе</span>{% endif %}
+      {% if item.failed %}<span class="pill bad">ушло {{ item.good }} из {{ item.deliveries | length }}</span>{% else %}<span class="pill ok">{% if item.deliveries | length == 1 %}ушло{% else %}ушло все {{ item.good }}{% endif %}</span>{% endif %}
+    </span>
+  </summary>
+  <div class="inner">
+    <table class="list"><thead><tr><th>Кому</th><th>Итог</th></tr></thead><tbody>
+    {% for row in item.deliveries %}<tr><td>{{ row.recipient }}</td><td>{% if row.ok %}<span class="pill ok">ушло</span>{% else %}<span class="pill bad">{{ row.error or "не ушло" }}</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    <div class="actions"><a class="btn ghost" href="/pochta/drafts/{{ item.draft_id }}">Открыть письмо</a></div>
+  </div>
+</details></li>
 {% endfor %}
-</tbody>
-</table>
+</ul>
+{% else %}
+<div class="panel empty"><b>Пока ничего не отправлено</b>Здесь появятся письма, рассылки и тесты себе.</div>
+{% endif %}
 {% endblock %}

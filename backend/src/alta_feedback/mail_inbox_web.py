@@ -47,10 +47,11 @@ def inbox_routes(render: Callable, guarded: Callable, state_of: Callable) -> lis
         return JSONResponse({"id": inbox_id, "duplicate": inbox_id is None}, status_code=201)
 
     async def letter_page(request: Request, viewer) -> Response:
-        incoming = state_of(request).store.incoming(int(request.path_params["inbox_id"]))
+        store = state_of(request).store
+        incoming = store.incoming(int(request.path_params["inbox_id"]))
         if incoming is None:
             return render("mail_denied.html", status_code=404, viewer=viewer)
-        return render("mail_letter.html", csp=LETTER_CSP, viewer=viewer, letter=incoming)
+        return render("mail_letter.html", csp=LETTER_CSP, viewer=viewer, letter=incoming, inbox=store.inbox())
 
     async def letter_file(request: Request, viewer) -> Response:
         found = state_of(request).store.file_of(
