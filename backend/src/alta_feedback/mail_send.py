@@ -30,8 +30,11 @@ class SendResult:
     error: str = ""
 
 
+DELIVERED, BLOCKED, FAILED = "delivered", "blocked", "failed"
+
 type Sender = Callable[[Outgoing], SendResult]
-type Notifier = Callable[[str], None]
+# (chat id, text) → DELIVERED | BLOCKED | FAILED
+type Notifier = Callable[[int, str], str]
 
 
 def from_address(name: str, address: str) -> str:
@@ -93,22 +96,25 @@ def provider_message(error: urllib.error.HTTPError) -> str:
 
 
 class TelegramNotifier:
-    """A short message from the login bot to the owner; the owner must have started the bot once."""
+    """A short message from the login bot to one person; they must have pressed Start in the bot once."""
 
-    def __init__(self, bot_token: str, chat_id: int, timeout: float = 5.0) -> None:
+    def __init__(self, bot_token: str, timeout: float = 5.0) -> None:
         self.bot_token = bot_token
-        self.chat_id = chat_id
         self.timeout = timeout
 
-    def __call__(self, text: str) -> None:
-        if not self.bot_token or not self.chat_id:
-            return
-        data = urllib.parse.urlencode({"chat_id": self.chat_id, "text": text}).encode()
+    def __call__(self, chat_id: int, text: str) -> str:
+        if not self.bot_token or not chat_id:
+            return FAILED
+        data = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode()
         url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
         try:
             urllib.request.urlopen(url, data=data, timeout=self.timeout).close()
+        except urllib.error.HTTPError as error:
+            # 403: the person never pressed Start or blocked the bot; the bot cannot write first.
+            return BLOCKED if error.code == 403 else FAILED
         except (urllib.error.URLError, TimeoutError):
-            pass
+            return FAILED
+        return DELIVERED
 
 
 def resend_from_env(env: Mapping[str, str] = os.environ) -> ResendSender:

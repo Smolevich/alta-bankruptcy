@@ -49,7 +49,7 @@ def resend() -> Resend:
 def client(tmp_path, clock, resend) -> TestClient:
     app = create_app(
         data_dir=tmp_path, admin_token="t", ip_salt="salt", clock=clock, mail=CONFIG,
-        mail_members=lambda user_id: True, mail_sender=resend, mail_notifier=lambda text: None,
+        mail_members=lambda user_id: True, mail_sender=resend, mail_notifier=lambda chat, text: "delivered",
         mail_inbound_secret=SECRET,
     )
     return TestClient(app, base_url="https://testserver")

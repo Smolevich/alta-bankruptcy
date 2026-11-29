@@ -3,11 +3,14 @@
 {% block mail_content %}
 <h1>Почта инициативной группы</h1>
 <p>Вы вошли как {{ viewer.user.name or viewer.user.username }}, роль — {{ role_labels[viewer.user.role] }}.</p>
+{% if viewer.user.bot_blocked_at and viewer.can("sender") %}
+<p class="problem" role="alert">Бот не может написать вам — нажмите Start в @{{ bot }}, чтобы получать уведомления о рассылках.</p>
+{% endif %}
 {% if viewer.can("sender") %}<p><a class="back" href="/pochta/compose">Написать письмо</a></p>{% endif %}
 {% if viewer.can("replier") %}
 <form class="card" method="post" action="/pochta/me/test-email">
   <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
-  <label for="test_email">Мой адрес для тестовых писем<span class="hint">Кнопка «Отправить себе тест» шлёт письмо только сюда. Адрес видит только владелец раздела.</span></label>
+  <label for="test_email">Мой e-mail для тестов<span class="hint">Кнопка «Отправить тест себе» шлёт письмо только сюда; без теста рассылку отправить нельзя. Адрес видит только владелец раздела.</span></label>
   <input type="email" id="test_email" name="test_email" value="{{ viewer.user.test_email or '' }}" autocomplete="email" maxlength="200">
   {% if test_problem %}<p class="problem" role="alert">Не похоже на адрес почты.</p>{% endif %}
   {% if saved %}<p class="note" role="status">Адрес сохранён.</p>{% endif %}

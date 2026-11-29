@@ -1,0 +1,14 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — запись журнала{% endblock %}
+{% block mail_content %}
+<h1>{{ action_labels.get(entry.action, entry.action) | capitalize }}</h1>
+<p><strong>Когда:</strong> {{ entry.at[:16] | replace("T", " ") }} UTC<br>
+<strong>Кто:</strong> {{ entry.name or entry.tg_id }}<br>
+{% if entry.detail.subject %}<strong>Тема:</strong> {{ entry.detail.subject }}<br>{% endif %}
+{% if entry.detail.of is defined %}<strong>Адресатов:</strong> {{ entry.detail.of }}{% if entry.detail.sent is defined %} · ушло {{ entry.detail.sent }}{% endif %}{% if entry.detail.failed is defined %} · ошибок {{ entry.detail.failed }}{% endif %}{% endif %}</p>
+{% if sent %}
+<table class="list"><thead><tr><th>Кому</th><th>Когда</th><th>Итог</th></tr></thead><tbody>
+{% for item in sent %}<tr><td>{{ item.recipient }}</td><td class="muted">{{ item.at[:16] | replace("T", " ") }}</td><td>{% if item.ok %}ушло{% else %}<span class="problem">{{ item.error }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+{% endblock %}
