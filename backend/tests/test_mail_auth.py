@@ -142,6 +142,16 @@ def test_section_is_off_until_everything_is_configured() -> None:
     assert not config_from_env({"MAIL_BOT_TOKEN": BOT_TOKEN, "MAIL_BOT_USERNAME": "x_bot"}).enabled
 
 
+def test_exception_ids_are_read_from_the_environment() -> None:
+    config = config_from_env({"MAIL_OWNER_TG_ID": "1", "MAIL_EXTRA_TG_IDS": "1981862339, 42 x"})
+    assert config.extra_ids == frozenset({1981862339, 42})
+
+
+def test_only_owner_and_exceptions_skip_the_group_check() -> None:
+    config = config_from_env({"MAIL_OWNER_TG_ID": "1", "MAIL_EXTRA_TG_IDS": "2"})
+    assert [config.skips_group_check(user) for user in (1, 2, 3)] == [True, True, False]
+
+
 def test_form_post_with_null_origin_is_same_origin_by_fetch_site() -> None:
     headers = {"origin": "null", "sec-fetch-site": "same-origin"}
     assert same_origin(headers, "alta.smolevich.com")

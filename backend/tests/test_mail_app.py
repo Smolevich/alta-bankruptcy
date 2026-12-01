@@ -12,7 +12,8 @@ OWNER_ID = 9000001
 MEMBER_ID = 9000002
 STRANGER_ID = 9000003
 PLAIN_MEMBER_ID = 9000004
-CONFIG = MailConfig(BOT_TOKEN, "alta_test_bot", "-1009000000000", OWNER_ID)
+EXTRA_ID = 9000005
+CONFIG = MailConfig(BOT_TOKEN, "alta_test_bot", "-1009000000000", OWNER_ID, frozenset({EXTRA_ID}))
 ORIGIN = {"Origin": "https://testserver"}
 
 
@@ -118,6 +119,28 @@ def test_owner_signs_in_even_when_telegram_is_down(client, clock, members) -> No
     members.down = True
     sign_in(client, clock, OWNER_ID)
     assert "владелец" in client.get("/pochta/").text
+
+
+def test_person_on_the_exception_list_signs_in_without_being_a_group_admin(client, clock) -> None:
+    sign_in(client, clock, EXTRA_ID)
+    assert "читатель" in client.get("/pochta/").text
+
+
+def test_exception_stays_in_after_the_recheck_interval(client, clock) -> None:
+    sign_in(client, clock, EXTRA_ID)
+    clock.now += timedelta(minutes=11)
+    assert "читатель" in client.get("/pochta/").text
+
+
+def test_owner_can_let_an_exception_send_mailings(client, clock) -> None:
+    sign_in(client, clock, EXTRA_ID)
+    client.cookies.clear()
+    sign_in(client, clock, OWNER_ID)
+    token = csrf_of(client, "/pochta/users")
+    client.post(f"/pochta/users/{EXTRA_ID}/role", data={"role": "sender", "csrf": token}, headers=ORIGIN)
+    client.cookies.clear()
+    sign_in(client, clock, EXTRA_ID)
+    assert client.get("/pochta/compose").status_code == 200
 
 
 def test_member_removed_from_group_loses_access_after_recheck(client, clock, members) -> None:
