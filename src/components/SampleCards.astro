@@ -4,7 +4,8 @@
 import type { Lang } from '../i18n';
 
 type Text = Record<Lang, string>;
-type Sample = { file: string; title: Text; who: Text; pages: number };
+/** docx: false — a filled example has no Word copy: nobody should fill in another depositor's claim. */
+type Sample = { file: string; title: Text; who: Text; pages: number; docx?: boolean };
 
 const SAMPLES: Sample[] = [
 	{
@@ -17,6 +18,17 @@ const SAMPLES: Sample[] = [
 		},
 		pages: 2,
 	},
+	{
+		file: 'primer-popunjene-prijave-potrazivanja',
+		title: { ru: 'Заполненный пример', en: 'Filled-in example', sr: 'Popunjen primer' },
+		who: {
+			ru: 'Требование одного вкладчика (иностранец, EBS), по его словам подано в суд 30.11.2026. Личные данные и суммы скрыты (***). Судом не проверено; основа — бланк AOD.',
+			en: 'One depositor\'s claim (a foreigner, EBS); by his account filed with the court on 30.11.2026. Personal data and amounts are hidden (***). Not checked by the court; based on the AOD form.',
+			sr: 'Prijava jednog štediše (stranac, EBS); po njegovim rečima predata sudu 30.11.2026. Lični podaci i iznosi su skriveni (***). Sud je nije proverio; osnova je obrazac AOD.',
+		},
+		pages: 3,
+		docx: false,
+	},
 ];
 
 const T = {
@@ -25,13 +37,14 @@ const T = {
 	sr: { label: 'Primeri od štediša', open: 'Otvori', word: 'Word za popunjavanje', pages: 'str.' },
 };
 
-const { lang = 'ru' } = Astro.props as { lang?: Lang };
+const { lang = 'ru', only } = Astro.props as { lang?: Lang; only?: string[] };
 const t = T[lang];
+const shown = only ? SAMPLES.filter((s) => only.includes(s.file)) : SAMPLES;
 ---
 
 <ul class="form-cards not-content" aria-label={t.label}>
 	{
-		SAMPLES.map((s) => {
+		shown.map((s) => {
 			const pdf = `/docs/${s.file}.pdf`;
 			const view = { href: pdf, target: '_blank', rel: 'noopener', 'data-pdf': pdf, 'data-title': s.title.sr, 'data-no-orig': '' };
 			return (
@@ -48,9 +61,11 @@ const t = T[lang];
 									{t.open}
 									<span class="form-btn-note">PDF, {s.pages} {t.pages}</span>
 								</a>
-								<a class="form-btn form-btn-2" href={`/docs/${s.file}.docx`} download>
-									{t.word}
-								</a>
+								{s.docx !== false && (
+									<a class="form-btn form-btn-2" href={`/docs/${s.file}.docx`} download>
+										{t.word}
+									</a>
+								)}
 							</div>
 						</div>
 					</article>
