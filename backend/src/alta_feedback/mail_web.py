@@ -119,9 +119,9 @@ def mail_routes(templates: Environment) -> list[Route]:
     async def member_now(request: Request, user: dict) -> bool:
         """Re-asks Telegram when the last check is old; a definite "no" switches the user off."""
         mail, now = state_of(request), request.app.state.clock()
-        owner = user["tg_id"] == mail.config.owner_id
+        trusted = mail.config.skips_group_check(user["tg_id"])
         checked, ok_at = parse_time(user["checked_at"]), parse_time(user["member_ok_at"])
-        if membership_state(owner, checked, ok_at, now) == "ok":
+        if membership_state(trusted, checked, ok_at, now) == "ok":
             return True
         answer = await run_in_threadpool(mail.members, user["tg_id"])
         if answer is None:
@@ -173,8 +173,8 @@ def mail_routes(templates: Environment) -> list[Route]:
                 raise LoginError("replayed")
         except LoginError as error:
             return login_page(request, str(error), status_code=403)
-        owner = tg_user.id == mail.config.owner_id
-        answer = True if owner else await run_in_threadpool(mail.members, tg_user.id)
+        trusted = mail.config.skips_group_check(tg_user.id)
+        answer = True if trusted else await run_in_threadpool(mail.members, tg_user.id)
         if answer is None:
             return login_page(request, "unavailable", status_code=503)
         if not answer:
