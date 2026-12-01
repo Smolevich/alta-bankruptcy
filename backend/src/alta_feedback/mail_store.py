@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from alta_feedback import uploads
-from alta_feedback.mail_auth import OWNER, READER, ROLES
+from alta_feedback.mail_auth import EDITABLE_ROLES, OWNER, READER, ROLES
 from alta_feedback.mail_compose import DEFAULT_SETTINGS, Recipient, Usage
 from alta_feedback.mail_inbound import Incoming
 from alta_feedback.store import Store, iso
@@ -107,6 +107,13 @@ CREATE TABLE IF NOT EXISTS mail_files (
     path TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS mail_files_inbox ON mail_files (inbox_id);
+
+CREATE TABLE IF NOT EXISTS mail_test_ok (
+    tg_id INTEGER NOT NULL,
+    version TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (tg_id, version)
+);
 """
 ADDED_COLUMNS = (
     ("mail_users", "test_email", "TEXT"),
@@ -167,6 +174,21 @@ class MailStore:
         with self.store.connect() as db:
             cur = db.execute(
                 "UPDATE mail_users SET role = ? WHERE tg_id = ? AND role != ?", (role, tg_id, OWNER)
+            )
+            return cur.rowcount > 0
+
+    def grant(self, tg_id: int, role: str, now: datetime) -> bool:
+        """Sets a role ahead of the first sign-in (the row is created) or for an existing user.
+
+        It does not let anyone in: the sign-in checks stay as they are, and the owner is never changed.
+        """
+        if role not in EDITABLE_ROLES:
+            return False
+        with self.store.connect() as db:
+            cur = db.execute(
+                "INSERT INTO mail_users (tg_id, name, username, role, created_at) VALUES (?, '', '', ?, ?)"
+                " ON CONFLICT (tg_id) DO UPDATE SET role = excluded.role WHERE mail_users.role != ?",
+                (tg_id, role, iso(now), OWNER),
             )
             return cur.rowcount > 0
 
@@ -401,6 +423,22 @@ class MailStore:
                 (tg_id, version),
             ).fetchone()
         return parse_time(row[0])
+
+    def approve_test(self, tg_id: int, version: str, now: datetime) -> None:
+        """The author looked at the test of this version in their mailbox and said it is fine."""
+        with self.store.connect() as db:
+            db.execute(
+                "INSERT INTO mail_test_ok (tg_id, version, at) VALUES (?, ?, ?)"
+                " ON CONFLICT (tg_id, version) DO UPDATE SET at = excluded.at",
+                (tg_id, version, iso(now)),
+            )
+
+    def test_approved_at(self, tg_id: int, version: str) -> datetime | None:
+        with self.store.connect() as db:
+            row = db.execute(
+                "SELECT at FROM mail_test_ok WHERE tg_id = ? AND version = ?", (tg_id, version)
+            ).fetchone()
+        return parse_time(row[0]) if row else None
 
     def sent_of(self, draft_id: int) -> list[dict]:
         with self.store.connect() as db:

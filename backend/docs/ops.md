@@ -252,7 +252,12 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   Telegram does not answer, an admin confirmed within the last 2 hours stays in.
 - **CSRF.** Every POST needs our Origin (or Referer) and the session's token in the form.
 - **Roles.** New people come in as «читатель»; the owner changes roles on `/pochta/users`
-  («может отвечать», «может рассылать»). Nobody becomes owner from the page. `/pochta/journal` is
+  («может отвечать», «может рассылать»). Nobody becomes owner from the page.
+  A role for someone who has not signed in yet (no row on `/pochta/users`) is set on the server:
+  `sudo -u alta env DATA_DIR=/opt/alta-feedback/data /opt/alta-bankruptcy/.venv/bin/python -m
+  alta_feedback.mail_admin grant <tg_id> sender|replier|reader` (written to the journal as a role
+  change from the server). It does not let anyone in: the group admin check or `MAIL_EXTRA_TG_IDS`
+  still decides, and the owner's role cannot be changed this way. `/pochta/journal` is
   the audit log.
 - **Settings** (`.env`, written by the deploy): `MAIL_BOT_TOKEN` and `MAIL_BOT_USERNAME` from Vault
   (env secret `VAULT_MAIL_BOT_PATH`, fields `token`, `username`), `MAIL_WG_CHAT_ID`, `MAIL_OWNER_TG_ID` and
@@ -272,13 +277,17 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   send stops and the owner gets one Telegram message a day from the login bot (the owner must have
   pressed Start in it once). Only successful sends count. A second click on «Отправить» does
   nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient.
-- **Mass mail** (more than one address; tests to self and replies in a thread are not mass mail).
+- **Mass mail** (more than one address, whoever it goes to; a test to self is not mass mail, a
+  reply goes to one address only).
   «Отправить» on the preview is replaced by «Отправить тест себе»: the same letter goes only to the
   author's own test address, set in «Настройки» by everyone who may reply. A new test address works only after its owner opens the link
   in a fixed-text letter sent to it (`/pochta/me/test-email/confirm/<token>`, signed in as the same
   admin); until then tests go to the previous confirmed address. The send stays locked until that test went out within the last
   24 hours for the same version of the letter — subject, text, letter template, variable list and
-  the signature/link settings (`mail_compose.draft_version`); any change needs a new test. Then a
+  the signature/link settings (`mail_compose.draft_version`) and the author pressed «Письмо пришло,
+  всё в порядке» on the preview after the latest such test (`mail_test_ok`, journal «проверил тест»);
+  any change needs a new test and a new confirmation, and so does a repeated test. The check is on
+  the server for both the confirmation screen and the send (`mail_compose.self_test_passed`). Then a
   confirmation page shows the number of recipients, three of the letters as they will be sent
   (first, middle, last), what is left of the author's and the service's daily limits, and the send
   goes only after the author types that number. The owner can tick «пробный прогон» there: nothing

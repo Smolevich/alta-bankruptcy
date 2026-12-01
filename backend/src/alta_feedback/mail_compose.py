@@ -159,13 +159,18 @@ def draft_version(subject: str, body: str, template_source: str, settings: dict)
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 
-def is_mass(recipient_count: int, test: bool, inbound_id: int | None) -> bool:
-    """Anything to more than one address that is not a test to self or a reply in a thread."""
-    return not test and inbound_id is None and recipient_count > 1
+def is_mass(recipient_count: int, test: bool) -> bool:
+    """Anything to more than one address that is not a test to self, a reply included."""
+    return not test and recipient_count > 1
 
 
 def is_test_fresh(tested_at: datetime | None, now: datetime) -> bool:
     return tested_at is not None and now - tested_at <= TEST_VALID
+
+
+def self_test_passed(tested_at: datetime | None, approved_at: datetime | None, now: datetime) -> bool:
+    """A fresh test of this version reached the author and they confirmed it after the latest one."""
+    return is_test_fresh(tested_at, now) and approved_at is not None and approved_at >= tested_at
 
 
 def confirmation_ok(typed: str, count: int) -> bool:
