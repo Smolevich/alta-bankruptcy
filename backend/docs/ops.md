@@ -243,7 +243,9 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   `/pochta/login`; the service checks the widget hash (HMAC-SHA256 with `sha256(bot token)`), its age
   (5 minutes) and that the same hash was not used before, then asks the bot `getChatMember` in
   `MAIL_WG_CHAT_ID`. Only admins of the group (`creator`, `administrator`) get in; plain members are refused with
-  «Вход открыт только администраторам…». A newly admitted admin starts as «читатель». The owner (`MAIL_OWNER_TG_ID`) is let in without the group check.
+  «Вход открыт только администраторам…». A newly admitted admin starts as «читатель». The owner (`MAIL_OWNER_TG_ID`) and the exceptions in `MAIL_EXTRA_TG_IDS` (Telegram ids, comma-separated:
+  people who work on mailings but are not group admins) are let in without the group check; an
+  exception starts as «читатель» too. Removing an id from the list puts the person back on the group check.
 - **Session.** Signed cookie `alta_mail` with a random session id that is also in `mail_sessions`;
   «Выйти» revokes it on the server. 12 hours. Admin status is re-checked every 10 minutes; a definite
   "not an admin" (left, removed or demoted) switches the person off and ends all their sessions; if
@@ -253,8 +255,8 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   («может отвечать», «может рассылать»). Nobody becomes owner from the page. `/pochta/journal` is
   the audit log.
 - **Settings** (`.env`, written by the deploy): `MAIL_BOT_TOKEN` and `MAIL_BOT_USERNAME` from Vault
-  (env secret `VAULT_MAIL_BOT_PATH`, fields `token`, `username`), `MAIL_WG_CHAT_ID` and `MAIL_OWNER_TG_ID`
-  from `production` environment secrets (a variable would be printed in the public job log). Any of them empty — the section shows «Вход пока не включён».
+  (env secret `VAULT_MAIL_BOT_PATH`, fields `token`, `username`), `MAIL_WG_CHAT_ID`, `MAIL_OWNER_TG_ID` and
+  `MAIL_EXTRA_TG_IDS` (optional) from `production` environment secrets (a variable would be printed in the public job log). Any of them empty — the section shows «Вход пока не включён».
 - **Writing** (`mail_compose.py` pure rules, `mail_outbox.py` routes, `mail_send.py` Resend and the
   owner notice). «Написать» (role «может рассылать» and up) → «Предпросмотр» saves a draft and
   shows every letter as its recipient will get it (sandboxed frame, «Компьютер» / «Телефон»);
