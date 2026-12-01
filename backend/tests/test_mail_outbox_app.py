@@ -127,10 +127,21 @@ def send_test_to_self(client: TestClient, path: str):
     return client.post(f"{path}/test", data={"csrf": csrf(client)}, headers=ORIGIN)
 
 
-def draft_after_test(client: TestClient, **kwargs) -> str:
+def approve_test(client: TestClient, path: str):
+    return client.post(f"{path}/test-ok", data={"csrf": csrf(client)}, headers=ORIGIN)
+
+
+def draft_tested_only(client: TestClient, **kwargs) -> str:
+    """The test reached the author, who has not yet said it looks right."""
     set_own_address(client)
     path = draft_path(client, **kwargs)
     send_test_to_self(client, path)
+    return path
+
+
+def draft_after_test(client: TestClient, **kwargs) -> str:
+    path = draft_tested_only(client, **kwargs)
+    approve_test(client, path)
     return path
 
 
@@ -242,6 +253,65 @@ def test_test_older_than_a_day_does_not_count(owner, resend, clock) -> None:
     sign_in(owner, clock, OWNER_ID)
     send(owner, path, count="6")
     assert real_letters(resend) == []
+
+
+def test_mass_send_without_confirming_the_test_is_blocked(owner, resend) -> None:
+    send(owner, draft_tested_only(owner, to=MANY), count="6")
+    assert real_letters(resend) == []
+
+
+def test_two_addresses_already_need_a_confirmed_test(sender, resend) -> None:
+    set_own_address(sender)
+    send(sender, draft_path(sender, to="a@example.com, b@example.com"), count="2")
+    assert real_letters(resend) == []
+
+
+def test_two_addresses_go_out_after_a_confirmed_test(sender, resend) -> None:
+    send(sender, draft_after_test(sender, to="a@example.com, b@example.com"), count="2")
+    assert sorted(real_letters(resend)) == ["a@example.com", "b@example.com"]
+
+
+def test_test_cannot_be_confirmed_before_it_was_sent(owner, resend) -> None:
+    set_own_address(owner)
+    path = draft_path(owner, to=MANY)
+    approve_test(owner, path)
+    send_test_to_self(owner, path)
+    send(owner, path, count="6")
+    assert real_letters(resend) == []
+
+
+def test_edit_after_a_confirmed_test_needs_a_new_confirmation(owner, resend) -> None:
+    draft_after_test(owner, to=MANY)
+    edited = draft_path(owner, to=MANY, body="Здравствуйте, {{name}}: исправленный текст.")
+    send_test_to_self(owner, edited)
+    send(owner, edited, count="6")
+    assert real_letters(resend) == []
+
+
+def test_new_test_after_confirmation_needs_confirming_again(owner, resend, clock) -> None:
+    path = draft_after_test(owner, to=MANY)
+    clock.now += timedelta(minutes=5)
+    send_test_to_self(owner, path)
+    send(owner, path, count="6")
+    assert real_letters(resend) == []
+
+
+def test_settings_change_after_a_confirmed_test_blocks_the_send(owner, resend) -> None:
+    path = draft_after_test(owner, to=MANY)
+    fields = dict(re.findall(r'name="([a-z_]+)"[^>]*value="([^"]*)"', owner.get("/pochta/settings").text))
+    owner.post("/pochta/settings", data={**fields, "signature_name": "Другая подпись"}, headers=ORIGIN)
+    send(owner, path, count="6")
+    assert real_letters(resend) == []
+
+
+def test_confirmation_screen_needs_the_test_confirmed(owner) -> None:
+    page = owner.get(f"{draft_tested_only(owner, to=MANY)}/confirm", follow_redirects=False)
+    assert "problem=untested" in page.headers["location"]
+
+
+def test_preview_offers_to_confirm_the_test_once_it_went_out(owner) -> None:
+    page = owner.get(draft_tested_only(owner, to=MANY)).text
+    assert "Письмо пришло, всё в порядке" in page
 
 
 def test_mass_send_goes_out_after_test_and_typed_count(owner, resend) -> None:

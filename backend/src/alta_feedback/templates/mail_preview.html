@@ -38,7 +38,7 @@
   <aside class="panel">
     {% if own_greeting %}<p class="note" role="status">Текст начинался с приветствия — его убрали: «Здравствуйте, …!» письмо добавляет само, иначе оно было бы дважды.</p>{% endif %}
     {% if problem == "taken" %}<p class="problem" role="alert">Это письмо уже отправляется или отправлено.</p>{% endif %}
-    {% if problem == "untested" %}<p class="problem" role="alert">Рассылку можно отправить только после теста себе этой же версии письма за последние 24 часа.</p>{% endif %}
+    {% if problem == "untested" %}<p class="problem" role="alert">Письмо на несколько адресов можно отправить только после теста себе этой же версии письма за последние 24 часа и вашего подтверждения, что тест в порядке.</p>{% endif %}
     {% if problem == "no_test_email" %}<p class="problem" role="alert">Сначала укажите свой адрес для тестов в <a href="/pochta/settings">настройках</a>.</p>{% endif %}
     {% if problem == "test_failed" %}<p class="problem" role="alert">Тест не отправился — попробуйте ещё раз.</p>{% endif %}
     <dl class="facts">
@@ -64,10 +64,21 @@
             <button type="submit" class="{{ 'ghost' if tested_at else '' }}">Отправить тест себе{% if viewer.user.test_email %} ({{ viewer.user.test_email }}){% endif %}</button>
           </form>
         </li>
-        <li class="{{ 'now' if tested_at and not verdict.blocked else '' }}">
+        <li class="{{ 'done' if approved else ('now' if tested_at else '') }}">
+          <b>Проверка теста</b>
+          <p>Откройте тест у себя в почте: текст, имя, ссылки, вёрстка на компьютере и телефоне. Пока вы не подтвердите, рассылка закрыта.</p>
+          {% if approved %}<p class="note" role="status">Вы подтвердили, что тест этой версии в порядке.</p>
+          {% elif tested_at %}
+          <form method="post" action="/pochta/drafts/{{ draft.id }}/test-ok">
+            <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+            <button type="submit">Письмо пришло, всё в порядке</button>
+          </form>
+          {% endif %}
+        </li>
+        <li class="{{ 'now' if approved and not verdict.blocked else '' }}">
           <b>Подтверждение</b>
           <p>Сколько адресатов, три письма из рассылки и сколько ещё можно отправить сегодня.</p>
-          {% if tested_at and not verdict.blocked %}<a class="btn" href="/pochta/drafts/{{ draft.id }}/confirm">Дальше: подтвердить рассылку</a>{% endif %}
+          {% if approved and not verdict.blocked %}<a class="btn" href="/pochta/drafts/{{ draft.id }}/confirm">Дальше: подтвердить рассылку</a>{% endif %}
         </li>
         <li><b>Отправка</b><p>Бот напишет владельцу и всем, кто может рассылать: сколько ушло и кто запустил.</p></li>
       </ol>
