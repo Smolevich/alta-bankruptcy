@@ -1,7 +1,7 @@
 ---
 title: "Образец требования от вкладчиков"
-description: "Образец требования сверх 50 000 € в суд (prijava potraživanja), который составили вкладчики: PDF и Word на сербском. Судом не проверен; главный — бланк AOD."
-checked: 2026-11-16
+description: "Образец требования сверх 50 000 € в суд (prijava potraživanja) от вкладчиков, PDF и Word на сербском, и заполненный пример со скрытыми личными данными. Судом не проверены; главный — бланк AOD."
+checked: 2026-12-01
 sources:
   - { title: "AOD: формы для вкладчиков ALTA (образец требования, бланки доверенности)", url: "https://www.aod.rs/clan/altabanka/obrasci_altabanka", kind: official, date: 2026-11-04 }
   - { title: "AOD: инструкция, как заявить требование в банкротстве ALTA banka (Упутство за пријаву потраживања), 10.11.2026 (PDF)", url: "https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo.pdf", kind: official, date: 2026-11-10, copy: "https://web.archive.org/web/20261110172018/https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo.pdf" }
@@ -10,15 +10,21 @@ sources:
 
 import SampleCards from '../../components/SampleCards.astro';
 
-<p class="safe-strip not-content"><strong>Это не официальный бланк и не поданное заявление</strong> — только пример, составленный вкладчиками. Официальный бланк AOD: <a href="https://www.aod.rs/clan/altabanka/obrasci_altabanka">скачать на сайте AOD</a> · <a href="/trebovanie/#claim-form">копия этого бланка на нашем сайте</a>.</p>
+<p class="safe-strip not-content"><strong>Это не официальный бланк</strong> — только примеры от вкладчиков, судом не проверены. Официальный бланк AOD: <a href="https://www.aod.rs/clan/altabanka/obrasci_altabanka">скачать на сайте AOD</a> · <a href="/trebovanie/#claim-form">копия этого бланка на нашем сайте</a>.</p>
 
 Документ на сербском: в суд подают на сербском.
 
 **JMBG или EBS.** У иностранца вместо JMBG — EBS (evidencijski broj stranca): он напечатан на карточке временного проживания и на личной карте для иностранца ([Закон об иностранцах, ст. 7, 101а, 103](https://www.paragraf.rs/propisi/zakon_o_strancima.html)).
 
-<SampleCards lang="ru" />
+<SampleCards lang="ru" only={['uzorak-deponenata-prijava-potrazivanja']} />
 
-<aside class="legal-note not-content">Это примеры разных шаблонов из чатов вкладчиков. Пришлёт кто-то реальное требование со штампом суда и замазанными личными данными — разместим его здесь.<br />Прислать: <a href="/predlozheniya/?type=case">форма на сайте</a>, можно приложить фото или PDF.</aside>
+<aside class="legal-note not-content">Это пример шаблона из чатов вкладчиков. Пришлёт кто-то требование со штампом суда и замазанными личными данными — разместим его здесь.<br />Прислать: <a href="/predlozheniya/?type=case">форма на сайте</a>, можно приложить фото или PDF.</aside>
+
+## Заполненный пример
+
+Требование одного вкладчика (иностранец, EBS) по бланку AOD: сумма сверх 50 000 €, Privredni sud u Beogradu, дело 10 Ст 275/2026. По его словам, 30.11.2026 он сдал его в суд: два комплекта с копиями документов и третий экземпляр, на котором суд поставил печать. **Со слов вкладчика, источника нет; судом не проверено.** Имя, EBS, паспорт, счета, контакты и все суммы скрыты, вместо них стоит «***». Пример показывает, как разложить сумму: основной долг по счетам, проценты по вкладу на 03.11.2026, минус 50 000 € страховки; остаток и есть требование. Word-версии нет: своё требование составляйте по [бланку AOD](/trebovanie/#claim-form) или по образцу выше.
+
+<SampleCards lang="ru" only={['primer-popunjene-prijave-potrazivanja']} />
 
 ## Как подать
 
