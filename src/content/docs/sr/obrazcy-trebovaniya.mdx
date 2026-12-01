@@ -1,7 +1,7 @@
 ---
 title: "Primer prijave od štediša"
-description: "Primer prijave potraživanja iznad 50.000 € koji su sastavili štediše: PDF i Word na srpskom. Sud ga nije proverio; glavni je obrazac AOD."
-checked: 2026-11-16
+description: "Primer prijave potraživanja iznad 50.000 € od štediša, PDF i Word na srpskom, i popunjen primer sa skrivenim ličnim podacima. Sud ih nije proverio; glavni je obrazac AOD."
+checked: 2026-12-01
 sources:
   - { title: "AOD: obrasci za štediše ALTA banke (obrazac prijave, obrasci punomoćja)", url: "https://www.aod.rs/clan/altabanka/obrasci_altabanka", kind: official, date: 2026-11-04 }
   - { title: "AOD: uputstvo za prijavu potraživanja u stečaju ALTA banke, 10.11.2026 (PDF)", url: "https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo.pdf", kind: official, date: 2026-11-10, copy: "https://web.archive.org/web/20261110172018/https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo.pdf" }
@@ -10,13 +10,19 @@ sources:
 
 import SampleCards from '../../../components/SampleCards.astro';
 
-<p class="safe-strip not-content"><strong>Ovo nije zvanični obrazac niti podneta prijava</strong>, samo primer koji su sastavili štediše. Zvanični obrazac AOD: <a href="https://www.aod.rs/clan/altabanka/obrasci_altabanka">preuzmite na sajtu AOD</a> · <a href="/sr/trebovanie/#claim-form">kopija ovog obrasca na našem sajtu</a>.</p>
+<p class="safe-strip not-content"><strong>Ovo nije zvanični obrazac</strong>, samo primeri od štediša koje sud nije proverio. Zvanični obrazac AOD: <a href="https://www.aod.rs/clan/altabanka/obrasci_altabanka">preuzmite na sajtu AOD</a> · <a href="/sr/trebovanie/#claim-form">kopija ovog obrasca na našem sajtu</a>.</p>
 
 **JMBG ili EBS.** Stranac umesto JMBG ima EBS (evidencijski broj stranca): upisan je na dozvoli za privremeni boravak i na ličnoj karti za stranca ([Zakon o strancima, čl. 7, 101a, 103](https://www.paragraf.rs/propisi/zakon_o_strancima.html)).
 
-<SampleCards lang="sr" />
+<SampleCards lang="sr" only={['uzorak-deponenata-prijava-potrazivanja']} />
 
-<aside class="legal-note not-content">Ovo su primeri različitih šablona iz četova štediša. Kada neko podeli pravu prijavu sa pečatom suda i zatamnjenim ličnim podacima, objavićemo je ovde.<br />Pošaljite preko <a href="/sr/predlozheniya/?type=case">formulara na sajtu</a>; možete priložiti fotografiju ili PDF.</aside>
+<aside class="legal-note not-content">Ovo je primer šablona iz četova štediša. Kada neko podeli prijavu sa pečatom suda i zatamnjenim ličnim podacima, objavićemo je ovde.<br />Pošaljite preko <a href="/sr/predlozheniya/?type=case">formulara na sajtu</a>; možete priložiti fotografiju ili PDF.</aside>
+
+## Popunjen primer
+
+Prijava jednog štediše (stranac, EBS) po obrascu AOD: iznos iznad 50.000 €, Privredni sud u Beogradu, predmet 10 St 275/2026. Po njegovim rečima, 30.11.2026. predao ju je sudu: dva paketa sa kopijama dokumenata i treći primerak na koji je sud stavio pečat. **Po rečima štediše, izvora nema; sud je nije proverio.** Ime, EBS, pasoš, računi, kontakti i svi iznosi su skriveni i zamenjeni sa „***”. Primer pokazuje kako se razlaže iznos: glavni dug po računima, kamata na depozit na dan 03.11.2026, minus 50.000 € osiguranog iznosa; ostatak je potraživanje. Word verzije nema: svoju prijavu sastavite po [obrascu AOD](/sr/trebovanie/#claim-form) ili po primeru iznad.
+
+<SampleCards lang="sr" only={['primer-popunjene-prijave-potrazivanja']} />
 
 ## Kako podneti
 
