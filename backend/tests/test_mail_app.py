@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from starlette.testclient import TestClient
 
+from alta_feedback import mail_admin
 from alta_feedback.mail_auth import COOKIE, MailConfig, is_admin, widget_hash
 from alta_feedback.main import create_app
 
@@ -141,6 +142,28 @@ def test_owner_can_let_an_exception_send_mailings(client, clock) -> None:
     client.cookies.clear()
     sign_in(client, clock, EXTRA_ID)
     assert client.get("/pochta/compose").status_code == 200
+
+
+def grant_on_server(tmp_path, monkeypatch, tg_id: int, role: str) -> int:
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    return mail_admin.main(["grant", str(tg_id), role])
+
+
+def test_role_granted_on_the_server_before_first_sign_in_holds(client, clock, tmp_path, monkeypatch) -> None:
+    grant_on_server(tmp_path, monkeypatch, EXTRA_ID, "sender")
+    sign_in(client, clock, EXTRA_ID)
+    assert client.get("/pochta/compose").status_code == 200
+
+
+def test_role_granted_on_the_server_does_not_let_a_stranger_in(client, clock, tmp_path, monkeypatch) -> None:
+    grant_on_server(tmp_path, monkeypatch, STRANGER_ID, "sender")
+    sign_in(client, clock, STRANGER_ID)
+    assert client.get("/pochta/compose", follow_redirects=False).status_code != 200
+
+
+def test_server_grant_cannot_demote_the_owner(client, clock, tmp_path, monkeypatch) -> None:
+    sign_in(client, clock, OWNER_ID)
+    assert grant_on_server(tmp_path, monkeypatch, OWNER_ID, "reader") == 1
 
 
 def test_member_removed_from_group_loses_access_after_recheck(client, clock, members) -> None:

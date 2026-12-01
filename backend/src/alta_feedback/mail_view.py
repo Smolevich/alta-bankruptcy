@@ -131,6 +131,10 @@ def other_line(entry: dict, base: Line, names: dict[int, str]) -> Line:
                            to=detail.get("to", ""),
                            result="ушло письмо со ссылкой" if sent else "письмо со ссылкой не ушло",
                            ok=bool(sent))
+        case "test_ok":
+            return replace(base, kind="test", what=f"проверил тест {subject_of(detail)}".strip(),
+                           result="вёрстка в порядке", ok=True,
+                           link=f"/pochta/drafts/{detail['draft']}" if detail.get("draft") else "")
         case "test_email_confirmed":
             return replace(base, kind="test", what="подтвердил адрес для тестов",
                            to=detail.get("to", ""), result="адрес работает", ok=True)
