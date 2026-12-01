@@ -36,6 +36,7 @@ from alta_feedback.mail_compose import (
     letter_for,
     parse_recipients,
     parse_settings,
+    self_test_passed,
     starts_with_greeting,
 )
 from alta_feedback.mail_inbound import quoted, reply_headers, reply_subject
@@ -103,12 +104,21 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         return draft_version(draft["subject"], draft["body"], template_source, settings)
 
     def mass(draft: dict) -> bool:
-        return is_mass(len(draft["recipients"]), bool(draft["test"]), draft.get("inbound_id"))
+        return is_mass(len(draft["recipients"]), bool(draft["test"]))
 
     def tested(request: Request, draft: dict) -> datetime | None:
         """When the author got a test of this very version within the last day, else None."""
         at = state_of(request).store.last_test(draft["tg_id"], version_of(request, draft))
         return at if is_test_fresh(at, request.app.state.clock()) else None
+
+    def approved(request: Request, draft: dict) -> bool:
+        """The mass-send gate: a fresh test of this very version that its author confirmed afterwards."""
+        store, version = state_of(request).store, version_of(request, draft)
+        return self_test_passed(
+            store.last_test(draft["tg_id"], version),
+            store.test_approved_at(draft["tg_id"], version),
+            request.app.state.clock(),
+        )
 
     def verdict_for(request: Request, draft: dict, viewer) -> Verdict:
         mail, now = state_of(request), request.app.state.clock()
@@ -234,6 +244,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             mass=mass(draft),
             own_greeting=starts_with_greeting(draft["body"]),
             tested_at=tested(request, draft),
+            approved=approved(request, draft),
         )
 
     async def confirm_view(request: Request, viewer) -> Response:
@@ -245,7 +256,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         back = f"{PREFIX}/drafts/{draft['id']}"
         if draft["status"] != "ready":
             return RedirectResponse(back, status_code=303)
-        if tested(request, draft) is None:
+        if not approved(request, draft):
             return RedirectResponse(f"{back}?problem=untested", status_code=303)
         verdict = verdict_for(request, draft, viewer)
         if verdict.blocked:
@@ -298,6 +309,21 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         )
         outcome = "tested=1" if delivered else "problem=test_failed"
         return RedirectResponse(f"{back}?{outcome}", status_code=303)
+
+    async def approve_test(request: Request, viewer) -> Response:
+        """«Письмо пришло, всё в порядке»: only after a fresh test of this version reached the author."""
+        mail, now = state_of(request), request.app.state.clock()
+        draft = own_draft(request, viewer)
+        if draft is None or draft["tg_id"] != viewer.user["tg_id"] or not mass(draft):
+            return render("mail_denied.html", status_code=404, viewer=viewer)
+        back = f"{PREFIX}/drafts/{draft['id']}"
+        if tested(request, draft) is None:
+            return RedirectResponse(f"{back}?problem=untested", status_code=303)
+        mail.store.approve_test(viewer.user["tg_id"], version_of(request, draft), now)
+        mail.store.audit(
+            viewer.user["tg_id"], "test_ok", now, draft=draft["id"], subject=draft["subject"][:80]
+        )
+        return RedirectResponse(back, status_code=303)
 
     def deliver(request: Request, draft: dict, allowed: list[Recipient]) -> int:
         """Sends one letter per recipient and records each attempt; returns how many went out."""
@@ -407,7 +433,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
     async def confirmed_mass_send(request: Request, viewer, draft: dict, verdict: Verdict) -> Response:
         mail, form = state_of(request), await request.form()
         back = f"{PREFIX}/drafts/{draft['id']}"
-        if tested(request, draft) is None:
+        if not approved(request, draft):
             return RedirectResponse(f"{back}?problem=untested", status_code=303)
         if not confirmation_ok(str(form.get("count") or ""), len(verdict.allowed)):
             return RedirectResponse(f"{back}/confirm?problem=count", status_code=303)
@@ -491,6 +517,9 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/send", guarded(send, needs=REPLIER), methods=["POST"]),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/confirm", guarded(confirm_view, needs=SENDER)),
         Route(f"{PREFIX}/drafts/{{draft_id:int}}/test", guarded(self_test, needs=REPLIER), methods=["POST"]),
+        Route(
+            f"{PREFIX}/drafts/{{draft_id:int}}/test-ok", guarded(approve_test, needs=SENDER), methods=["POST"]
+        ),
         Route(f"{PREFIX}/me/test-email", guarded(set_test_email, needs=REPLIER), methods=["POST"]),
         Route(
             f"{PREFIX}/me/test-email/confirm/{{token}}", guarded(confirm_test_email, needs=REPLIER),

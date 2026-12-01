@@ -18,6 +18,7 @@ from alta_feedback.mail_compose import (
     letter_for,
     parse_recipients,
     parse_settings,
+    self_test_passed,
     without_greeting,
 )
 from alta_feedback.mail_send import from_address
@@ -164,15 +165,31 @@ def test_version_is_stable_for_the_same_letter() -> None:
 
 
 def test_two_addresses_are_a_mass_send() -> None:
-    assert is_mass(2, test=False, inbound_id=None)
+    assert is_mass(2, test=False)
 
 
-def test_reply_in_a_thread_is_not_a_mass_send() -> None:
-    assert not is_mass(1, test=False, inbound_id=7)
+def test_single_letter_is_not_a_mass_send() -> None:
+    assert not is_mass(1, test=False)
 
 
 def test_test_to_self_is_not_a_mass_send() -> None:
-    assert not is_mass(5, test=True, inbound_id=None)
+    assert not is_mass(5, test=True)
+
+
+def test_unconfirmed_test_does_not_open_the_send() -> None:
+    assert not self_test_passed(NOW - timedelta(hours=1), None, NOW)
+
+
+def test_confirmation_older_than_the_latest_test_does_not_count() -> None:
+    assert not self_test_passed(NOW - timedelta(minutes=5), NOW - timedelta(minutes=10), NOW)
+
+
+def test_confirmed_fresh_test_opens_the_send() -> None:
+    assert self_test_passed(NOW - timedelta(minutes=10), NOW - timedelta(minutes=5), NOW)
+
+
+def test_confirmed_test_older_than_a_day_does_not_count() -> None:
+    assert not self_test_passed(NOW - timedelta(hours=25), NOW - timedelta(hours=24), NOW)
 
 
 def test_test_is_fresh_within_a_day() -> None:
