@@ -1,7 +1,8 @@
 """Sign-in to the «Почта» section: Telegram Login Widget, signed session cookie, CSRF and roles.
 
 Only administrators of the working group get in (plain members do not: the section can write on
-behalf of ALTA); the owner is set by configuration, every admin starts as a reader and the owner
+behalf of ALTA); the owner and a short list of exceptions (people who help but are not group admins)
+are set by configuration and skip the group check. Every newcomer starts as a reader and the owner
 raises them. Everything here is pure except `TelegramMembers`, the Bot API edge.
 """
 
@@ -54,10 +55,20 @@ class MailConfig:
     bot_username: str
     chat_id: str
     owner_id: int
+    extra_ids: frozenset[int] = frozenset()
 
     @property
     def enabled(self) -> bool:
         return bool(self.bot_token and self.bot_username and self.chat_id and self.owner_id)
+
+    def skips_group_check(self, user_id: int) -> bool:
+        return user_id == self.owner_id or user_id in self.extra_ids
+
+
+def parse_ids(raw: str) -> frozenset[int]:
+    """Comma- or space-separated Telegram ids; anything that is not a number is dropped."""
+    parts = raw.replace(",", " ").split()
+    return frozenset(int(part) for part in parts if part.lstrip("-").isdigit())
 
 
 def config_from_env(env: Mapping[str, str] = os.environ) -> MailConfig:
@@ -67,6 +78,7 @@ def config_from_env(env: Mapping[str, str] = os.environ) -> MailConfig:
         bot_username=env.get("MAIL_BOT_USERNAME", "").strip().lstrip("@"),
         chat_id=env.get("MAIL_WG_CHAT_ID", "").strip(),
         owner_id=int(owner) if owner.lstrip("-").isdigit() else 0,
+        extra_ids=parse_ids(env.get("MAIL_EXTRA_TG_IDS", "")),
     )
 
 
@@ -188,10 +200,10 @@ def can(role: str, needed: str) -> bool:
 
 
 def membership_state(
-    owner: bool, checked_at: datetime | None, ok_at: datetime | None, now: datetime
+    trusted: bool, checked_at: datetime | None, ok_at: datetime | None, now: datetime
 ) -> str:
-    """'ok' — let in, 'check' — ask Telegram now, then decide."""
-    if owner:
+    """'ok' — let in, 'check' — ask Telegram now, then decide. `trusted` skips the group check."""
+    if trusted:
         return "ok"
     if checked_at is not None and now - checked_at < MEMBER_RECHECK and ok_at == checked_at:
         return "ok"
