@@ -22,8 +22,9 @@ DEFAULT_SETTINGS: dict[str, str | int] = {
     "link_channel": "https://t.me/altabank_closed",
     "link_group": "https://t.me/Altadef50k",
     "link_site": "https://alta.smolevich.com",
-    "per_user_hour": 20,
-    "per_user_day": 50,
+    # A mailing to the press list (57 addresses) fits in one hour; the global cap protects Resend.
+    "per_user_hour": 80,
+    "per_user_day": 80,
     "per_recipient_day": 1,
     "confirm_over": 5,
     # Resend's free plan stops at 100 a day; the margin is for tests and replies sent right before it.
@@ -147,14 +148,20 @@ def content_hash(subject: str, body: str) -> str:
 TEST_VALID = timedelta(hours=24)
 
 
-def draft_version(subject: str, body: str, template_source: str, settings: dict) -> str:
-    """Everything that shapes the letter apart from the recipient: a change to any of it needs a new test."""
+def draft_version(
+    subject: str, body: str, template_source: str, settings: dict, files: tuple[str, ...] = ()
+) -> str:
+    """Everything that shapes the letter apart from the recipient: a change to any of it needs a new test.
+
+    `files` are the attachments' names and hashes, so a swapped file needs a new test too.
+    """
     parts = [
         subject,
         body,
         template_source,
         ",".join(sorted(VARIABLES)),
         *(f"{key}={settings[key]}" for key in TEXT_SETTINGS),
+        *files,
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
@@ -213,9 +220,10 @@ def check_limits(
     recipients: list[Recipient],
     usage: Usage,
     settings: dict,
-    is_owner: bool,
+    may_send_many: bool,
     test: bool = False,
 ) -> Verdict:
+    """`may_send_many`: the author's role allows mailings (owner or «может рассылать»)."""
     skipped: dict[str, str] = {}
     allowed: list[Recipient] = []
     for recipient in recipients:
@@ -232,9 +240,10 @@ def check_limits(
     count = len(allowed)
     blocked = []
     large = not test and len(recipients) > int(settings["confirm_over"])
-    if large and not is_owner:
+    if large and not may_send_many:
         blocked.append(
-            f"Больше {settings['confirm_over']} адресатов в одном письме может отправить только владелец."
+            f"Больше {settings['confirm_over']} адресатов в одном письме может отправить только тот, "
+            "кому разрешены рассылки."
         )
     if usage.author_hour + count > int(settings["per_user_hour"]):
         blocked.append(f"Лимит {settings['per_user_hour']} писем в час на человека: уже {usage.author_hour}.")

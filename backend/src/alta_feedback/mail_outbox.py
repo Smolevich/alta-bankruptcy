@@ -12,6 +12,7 @@ from datetime import datetime
 
 from jinja2 import Environment
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import FormData, UploadFile
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
@@ -39,6 +40,7 @@ from alta_feedback.mail_compose import (
     self_test_passed,
     starts_with_greeting,
 )
+from alta_feedback.mail_files import FILES_MAX, TOTAL_MAX, Attachment, check_attachments
 from alta_feedback.mail_inbound import quoted, reply_headers, reply_subject
 from alta_feedback.mail_notice import (
     START_NOTICE_FROM,
@@ -101,7 +103,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
 
     def version_of(request: Request, draft: dict) -> str:
         settings = state_of(request).store.settings()
-        return draft_version(draft["subject"], draft["body"], template_source, settings)
+        files = tuple(f"{item['name']}:{item['sha256']}" for item in draft.get("files", []))
+        return draft_version(draft["subject"], draft["body"], template_source, settings, files)
 
     def mass(draft: dict) -> bool:
         return is_mass(len(draft["recipients"]), bool(draft["test"]))
@@ -129,7 +132,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             # A reply in a thread the person started is not limited per day for that person.
             usage = replace(usage, thread_recipients=frozenset({incoming["from_addr"]}))
         return check_limits(
-            draft["recipients"], usage, mail.store.settings(), viewer.is_owner, test=bool(draft["test"])
+            draft["recipients"], usage, mail.store.settings(), viewer.can(SENDER), test=bool(draft["test"])
         )
 
     def sample_html(request: Request, values: dict, incoming: dict | None) -> str:
@@ -157,6 +160,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             errors=errors,
             variables=VARIABLES,
             sample=sample_html(request, values, incoming),
+            files_max=FILES_MAX,
+            total_mb=TOTAL_MAX // (1024 * 1024),
         )
 
     async def compose(request: Request, viewer) -> Response:
@@ -188,10 +193,15 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
     async def preview_create(request: Request, viewer) -> Response:
         """Saves the draft and opens its preview; a test goes only to the author's own address."""
         mail, now = state_of(request), request.app.state.clock()
-        form = {key: str(value) for key, value in (await request.form()).items()}
+        raw = await request.form()
+        form = {key: str(value) for key, value in raw.items() if not isinstance(value, UploadFile)}
         test = form.get("mode") == "test"
         subject, body = form.get("subject", ""), form.get("body", "")
         errors = draft_errors(subject, body)
+        files, file_errors = await uploaded_files(raw)
+        errors += file_errors
+        if files and not mail.store.has_room_for(sum(len(item.data) for item in files)):
+            errors.append("На сервере не хватает места для вложений. Напишите Стасу.")
         inbound_id = int(form["inbound_id"]) if form.get("inbound_id", "").isdigit() else None
         incoming = mail.store.incoming(inbound_id) if inbound_id else None
         if inbound_id and incoming is None:
@@ -213,6 +223,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return compose_form(request, viewer, form, errors, status_code=400, incoming=incoming)
         author = viewer.user["tg_id"]
         draft_id = mail.store.add_draft(author, recipients, subject, body, test, now, inbound_id)
+        mail.store.add_draft_files(draft_id, files)
         return RedirectResponse(f"{PREFIX}/drafts/{draft_id}", status_code=303)
 
     def own_draft(request: Request, viewer) -> dict | None:
@@ -297,6 +308,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             viewer.user["tg_id"], recipients, draft["subject"], draft["body"], True, now,
             draft.get("inbound_id"),
         )
+        mail.store.share_draft_files(draft["id"], test_id)
         test = mail.store.draft(test_id) or {}
         verdict = verdict_for(request, test, viewer)
         if verdict.blocked or not mail.store.claim_draft(test_id, viewer.user["tg_id"]):
@@ -332,6 +344,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         version = version_of(request, draft)
         incoming = mail.store.incoming(draft["inbound_id"]) if draft.get("inbound_id") else None
         headers = reply_headers(incoming) if incoming and not draft["test"] else {}
+        attachments = mail.store.attachments_of(draft)
+        names = [item.name for item in attachments]
         delivered = 0
         for recipient in allowed:
             letter = letter_for(draft["subject"], draft["body"], recipient, settings)
@@ -344,6 +358,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
                 text,
                 idempotency_key(draft["id"], recipient.email),
                 headers,
+                attachments,
             )
             result = mail.sender(outgoing)
             mail.store.record_sent(
@@ -355,6 +370,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
                 result.error,
                 request.app.state.clock(),
                 version,
+                names,
             )
             delivered += int(result.ok)
         return delivered
@@ -529,6 +545,19 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         Route(f"{PREFIX}/settings", guarded(settings_page, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_save, needs=OWNER), methods=["POST"]),
     ]
+
+
+async def uploaded_files(form: FormData) -> tuple[list[Attachment], list[str]]:
+    """Files from the compose form; an empty file input sends one nameless part, which is skipped.
+
+    Reading stops past the size cap, so an oversized upload is not held in memory whole.
+    """
+    parts = [item for item in form.getlist("attachments") if isinstance(item, UploadFile) and item.filename]
+    found = []
+    for part in parts:
+        data = await part.read(TOTAL_MAX + 1)
+        found.append((part.filename or "", data))
+    return check_attachments(found)
 
 
 def test_email_letter(sender_name: str, email: str, token: str) -> Outgoing:

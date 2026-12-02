@@ -74,17 +74,17 @@ def test_whitespace_changes_do_not_make_a_new_letter() -> None:
 
 
 def test_recipient_written_to_today_is_skipped() -> None:
-    verdict = check_limits([IVAN], usage(recipient_day={IVAN.email: 1}), SETTINGS, is_owner=True)
+    verdict = check_limits([IVAN], usage(recipient_day={IVAN.email: 1}), SETTINGS, may_send_many=True)
     assert IVAN.email in verdict.skipped
 
 
 def test_reply_in_a_thread_the_person_started_is_not_limited_per_day() -> None:
     state = usage(recipient_day={IVAN.email: 3}, thread_recipients=frozenset({IVAN.email}))
-    assert check_limits([IVAN], state, SETTINGS, is_owner=True).allowed == [IVAN]
+    assert check_limits([IVAN], state, SETTINGS, may_send_many=True).allowed == [IVAN]
 
 
 def test_identical_letter_is_not_sent_twice_to_the_same_person() -> None:
-    verdict = check_limits([IVAN], usage(duplicates=frozenset({IVAN.email})), SETTINGS, is_owner=True)
+    verdict = check_limits([IVAN], usage(duplicates=frozenset({IVAN.email})), SETTINGS, may_send_many=True)
     assert IVAN.email in verdict.skipped
 
 
@@ -92,34 +92,45 @@ def many(count: int) -> list[Recipient]:
     return [Recipient(f"user{index}@example.com") for index in range(count)]
 
 
-def test_mass_letter_is_owner_only() -> None:
-    assert check_limits(many(6), usage(), SETTINGS, is_owner=False).blocked
+def test_mass_letter_needs_the_mailing_role() -> None:
+    assert check_limits(many(6), usage(), SETTINGS, may_send_many=False).blocked
 
 
-def test_mass_letter_from_owner_needs_confirmation() -> None:
-    verdict = check_limits(many(6), usage(), SETTINGS, is_owner=True)
+def test_mass_letter_from_a_sender_needs_confirmation() -> None:
+    verdict = check_limits(many(6), usage(), SETTINGS, may_send_many=True)
     assert (verdict.blocked, verdict.needs_confirm) == ([], True)
 
 
+def test_press_list_of_57_fits_the_default_limits_in_one_send() -> None:
+    verdict = check_limits(many(57), usage(global_day=1), SETTINGS, may_send_many=True)
+    assert (verdict.blocked, len(verdict.allowed)) == ([], 57)
+
+
 def test_hourly_limit_per_person_blocks_the_send() -> None:
-    assert check_limits([IVAN], usage(author_hour=20), SETTINGS, is_owner=True).blocked
+    assert check_limits(
+        [IVAN], usage(author_hour=SETTINGS["per_user_hour"]), SETTINGS, may_send_many=True,
+    ).blocked
 
 
 def test_daily_limit_per_person_blocks_the_send() -> None:
-    assert check_limits(many(3), usage(author_day=48), SETTINGS, is_owner=True).blocked
+    assert check_limits(
+        many(3), usage(author_day=SETTINGS["per_user_day"] - 2), SETTINGS, may_send_many=True,
+    ).blocked
 
 
 def test_global_daily_cap_stops_the_send() -> None:
-    assert check_limits(many(2), usage(global_day=89), SETTINGS, is_owner=True).over_global
+    assert check_limits(many(2), usage(global_day=89), SETTINGS, may_send_many=True).over_global
 
 
 def test_test_to_self_ignores_the_per_recipient_rule() -> None:
-    verdict = check_limits([IVAN], usage(recipient_day={IVAN.email: 5}), SETTINGS, is_owner=False, test=True)
+    verdict = check_limits(
+        [IVAN], usage(recipient_day={IVAN.email: 5}), SETTINGS, may_send_many=False, test=True,
+    )
     assert verdict.allowed == [IVAN]
 
 
 def test_test_to_self_still_counts_against_the_global_cap() -> None:
-    assert check_limits([IVAN], usage(global_day=90), SETTINGS, is_owner=False, test=True).over_global
+    assert check_limits([IVAN], usage(global_day=90), SETTINGS, may_send_many=False, test=True).over_global
 
 
 def settings_form(**changes: str) -> dict[str, str]:
@@ -214,7 +225,7 @@ def test_confirmation_accepts_the_number_with_spaces() -> None:
 
 
 def test_headroom_never_goes_below_zero() -> None:
-    room = headroom(Usage(author_hour=0, author_day=60, global_day=10), SETTINGS)
+    room = headroom(Usage(author_hour=0, author_day=SETTINGS["per_user_day"] + 10, global_day=10), SETTINGS)
     assert (room.author_day, room.global_day) == (0, 80)
 
 

@@ -23,7 +23,7 @@
   </div>
 </div>
 <div class="compose">
-  <form class="panel" method="post" action="/pochta/compose" data-live-preview="/pochta/compose/preview">
+  <form class="panel" method="post" action="/pochta/compose" enctype="multipart/form-data" data-live-preview="/pochta/compose/preview">
     {% if errors %}<div class="problem" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
     <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
     {% if incoming %}
@@ -38,6 +38,8 @@
     <input type="text" id="subject" name="subject" maxlength="200" value="{{ values.subject or '' }}">
     <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>
     <textarea id="body" name="body" rows="12">{{ values.body or "" }}</textarea>
+    <label for="attachments">Вложения<span class="hint">PDF, DOCX, JPG или PNG, до {{ files_max }} файлов, вместе до {{ total_mb }} МБ. Каждый адресат получит их в своём письме.{% if errors %} Если файлы были выбраны, выберите их снова.{% endif %}</span></label>
+    <input type="file" id="attachments" name="attachments" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png">
     <div class="vars">Подстановки: {% for name, about in variables.items() %}<span><code>{{ "{{" ~ name ~ "}}" }}</code> {{ about }}</span>{% endfor %}</div>
     <div class="actions">
       <button type="submit" name="mode" value="send">Предпросмотр</button>

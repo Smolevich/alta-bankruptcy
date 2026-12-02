@@ -30,7 +30,7 @@ from starlette.responses import (
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from alta_feedback import aod_questions, casebook, proposals, queues, uploads
+from alta_feedback import aod_questions, casebook, mail_files, proposals, queues, uploads
 from alta_feedback.accounts import (
     ACCOUNT_STATUSES,
     ACCOUNT_TYPES,
@@ -186,6 +186,9 @@ CASE_FILE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
 }
 CASE_BODY_MAX = uploads.TOTAL_MAX + 2 * 1024 * 1024
+# The compose form of «Почта» carries the letter's attachments.
+MAIL_COMPOSE_PATH = "/pochta/compose"
+MAIL_COMPOSE_MAX = mail_files.TOTAL_MAX + 1024 * 1024
 CASES_SHOWN = 500
 AOD_EXPORT_MAX = 20_000
 TOO_LARGE = "Слишком большой запрос"
@@ -237,6 +240,8 @@ def body_limit(path: str) -> int:
         return RAW_MAX
     if path in CASE_PATHS:
         return CASE_BODY_MAX
+    if path == MAIL_COMPOSE_PATH:
+        return MAIL_COMPOSE_MAX
     big = path in PROPOSAL_PATHS or path.startswith("/admin/proposals/")
     return PROPOSAL_BODY_MAX if big else BODY_MAX
 

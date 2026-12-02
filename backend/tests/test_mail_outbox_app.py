@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from starlette.testclient import TestClient
 
+from alta_feedback import mail_files
 from alta_feedback.mail_auth import MailConfig, widget_hash
 from alta_feedback.mail_send import Outgoing, SendResult
 from alta_feedback.main import create_app
@@ -94,10 +95,16 @@ def as_member(client: TestClient, clock: Clock, role: str) -> None:
     sign_in(client, clock, MEMBER_ID)
 
 
-def preview(client: TestClient, to: str = "Ivan Testov <ivan@example.com>", mode: str = "send", **fields):
+def preview(
+    client: TestClient, to: str = "Ivan Testov <ivan@example.com>", mode: str = "send",
+    files: list[tuple[str, bytes]] | None = None, **fields,
+):
     data = {"to": to, "subject": "Новости по выплате", "body": "Здравствуйте, {{name}}: новости.",
             "mode": mode, "csrf": csrf(client), **fields}
-    return client.post("/pochta/compose", data=data, headers=ORIGIN, follow_redirects=False)
+    upload = [("attachments", (name, content)) for name, content in files or []]
+    return client.post(
+        "/pochta/compose", data=data, files=upload or None, headers=ORIGIN, follow_redirects=False
+    )
 
 
 def draft_path(client: TestClient, **kwargs) -> str:
@@ -230,9 +237,61 @@ def test_identical_letter_is_not_resent_even_days_later(sender, resend, clock) -
     assert len(resend.sent) == 1
 
 
-def test_sender_cannot_mail_more_than_five(sender, resend) -> None:
-    send(sender, draft_path(sender, to=", ".join(f"u{n}@example.com" for n in range(6))))
-    assert resend.sent == []
+def test_sender_can_mail_more_than_five_after_a_confirmed_test(sender, resend) -> None:
+    send(sender, draft_after_test(sender, to=MANY), count="6")
+    assert len(real_letters(resend)) == 6
+
+
+def test_replier_cannot_mail_more_than_five(client, clock, resend) -> None:
+    as_member(client, clock, "replier")
+    assert preview(client, to=MANY).status_code == 403
+
+
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+def test_attachment_goes_out_with_the_letter(sender, resend) -> None:
+    send(sender, draft_path(sender, files=[("press-release.pdf", PDF)]))
+    [attached] = resend.sent[0].attachments
+    assert (attached.name, attached.data) == ("press-release.pdf", PDF)
+
+
+def test_sent_history_names_the_attachment(owner, resend) -> None:
+    send(owner, draft_path(owner, files=[("press-release.pdf", PDF)]))
+    assert "press-release.pdf" in owner.get("/pochta/sent").text
+
+
+def test_draft_page_lists_the_attachment_before_sending(sender) -> None:
+    assert "press-release.pdf" in sender.get(draft_path(sender, files=[("press-release.pdf", PDF)])).text
+
+
+def test_file_of_another_type_is_refused(sender, resend) -> None:
+    response = preview(sender, files=[("run.pdf", b"MZ\x90\x00 not a pdf")])
+    assert (response.status_code, "только PDF, DOCX, JPG и PNG" in response.text) == (400, True)
+
+
+def test_attachments_over_the_size_cap_are_refused(sender) -> None:
+    big = PDF + b"0" * mail_files.TOTAL_MAX
+    assert preview(sender, files=[("big.pdf", big)]).status_code == 400
+
+
+def test_test_to_self_carries_the_attachment(sender, resend) -> None:
+    set_own_address(sender)
+    send_test_to_self(sender, draft_path(sender, to=MANY, files=[("press-release.pdf", PDF)]))
+    assert [item.name for item in resend.sent[-1].attachments] == ["press-release.pdf"]
+
+
+def test_adding_a_file_after_the_test_needs_a_new_test(sender, resend) -> None:
+    draft_after_test(sender, to=MANY)
+    send(sender, draft_path(sender, to=MANY, files=[("press-release.pdf", PDF)]), count="6")
+    assert real_letters(resend) == []
+
+
+def test_mass_send_with_attachment_after_a_confirmed_test(sender, resend) -> None:
+    path = draft_after_test(sender, to=MANY, files=[("press-release.pdf", PDF)])
+    send(sender, path, count="6")
+    letters = [mail for mail in resend.sent if mail.to != OWN]
+    assert {item.attachments[0].name for item in letters} == {"press-release.pdf"}
 
 
 def test_mass_send_without_a_test_is_blocked(owner, resend) -> None:
