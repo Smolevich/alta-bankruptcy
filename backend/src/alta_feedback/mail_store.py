@@ -4,6 +4,7 @@ They live in the same database as the forms so the nightly backup covers them to
 """
 
 import json
+import secrets
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -11,6 +12,7 @@ from pathlib import Path
 from alta_feedback import uploads
 from alta_feedback.mail_auth import EDITABLE_ROLES, OWNER, READER, ROLES
 from alta_feedback.mail_compose import DEFAULT_SETTINGS, Recipient, Usage
+from alta_feedback.mail_files import Attachment
 from alta_feedback.mail_inbound import Incoming
 from alta_feedback.store import Store, iso
 
@@ -108,6 +110,17 @@ CREATE TABLE IF NOT EXISTS mail_files (
 );
 CREATE INDEX IF NOT EXISTS mail_files_inbox ON mail_files (inbox_id);
 
+CREATE TABLE IF NOT EXISTS mail_draft_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    draft_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    path TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mail_draft_files_draft ON mail_draft_files (draft_id);
+
 CREATE TABLE IF NOT EXISTS mail_test_ok (
     tg_id INTEGER NOT NULL,
     version TEXT NOT NULL,
@@ -122,11 +135,17 @@ ADDED_COLUMNS = (
     ("mail_users", "bot_blocked_at", "TEXT"),
     ("mail_users", "test_email_pending", "TEXT"),
     ("mail_users", "test_email_token", "TEXT"),
+    # File names of the letter as it went out, JSON list: the sent log shows what was attached.
+    ("mail_sent", "attachments", "TEXT"),
 )
 
 
 def parse_time(raw: str | None) -> datetime | None:
     return datetime.strptime(raw, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) if raw else None
+
+
+def sent_row(row: sqlite3.Row) -> dict:
+    return {**dict(row), "attachments": json.loads(row["attachments"]) if row["attachments"] else []}
 
 
 class MailStore:
@@ -335,7 +354,52 @@ class MailStore:
         if row is None:
             return None
         recipients = [Recipient(email, name) for email, name in json.loads(row["recipients"])]
-        return {**dict(row), "recipients": recipients}
+        return {**dict(row), "recipients": recipients, "files": self.draft_files(draft_id)}
+
+    @property
+    def outgoing_dir(self) -> Path:
+        return self.store.path.parent / "mail-out-files"
+
+    def has_room_for(self, incoming: int) -> bool:
+        return uploads.has_room(self.outgoing_dir, incoming, quota=self.files_quota)
+
+    def add_draft_files(self, draft_id: int, files: list[Attachment]) -> None:
+        """Files go to disk under a random name; the name the recipient sees stays in the table."""
+        self.outgoing_dir.mkdir(parents=True, exist_ok=True)
+        with self.store.connect() as db:
+            for item in files:
+                path = f"{draft_id}-{secrets.token_hex(8)}"
+                (self.outgoing_dir / path).write_bytes(item.data)
+                db.execute(
+                    "INSERT INTO mail_draft_files (draft_id, name, content_type, bytes, sha256, path)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (draft_id, item.name, item.content_type, len(item.data), item.sha256, path),
+                )
+
+    def share_draft_files(self, from_draft: int, to_draft: int) -> None:
+        """A test to self carries the same files: the rows point at the same stored bytes."""
+        with self.store.connect() as db:
+            db.execute(
+                "INSERT INTO mail_draft_files (draft_id, name, content_type, bytes, sha256, path)"
+                " SELECT ?, name, content_type, bytes, sha256, path FROM mail_draft_files"
+                " WHERE draft_id = ? ORDER BY id",
+                (to_draft, from_draft),
+            )
+
+    def draft_files(self, draft_id: int) -> list[dict]:
+        with self.store.connect() as db:
+            rows = db.execute(
+                "SELECT id, name, content_type, bytes, sha256, path FROM mail_draft_files"
+                " WHERE draft_id = ? ORDER BY id",
+                (draft_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def attachments_of(self, draft: dict) -> tuple[Attachment, ...]:
+        return tuple(
+            Attachment(item["name"], item["content_type"], (self.outgoing_dir / item["path"]).read_bytes())
+            for item in draft["files"]
+        )
 
     def claim_draft(self, draft_id: int, tg_id: int) -> bool:
         """ready → sending once: a second click on «Отправить» finds it taken."""
@@ -395,11 +459,12 @@ class MailStore:
         error: str,
         now: datetime,
         version: str = "",
+        attachments: list[str] | None = None,
     ) -> None:
         with self.store.connect() as db:
             db.execute(
                 "INSERT INTO mail_sent (draft_id, tg_id, recipient, subject, content_hash, at, test, ok,"
-                " provider_id, error, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " provider_id, error, version, attachments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     draft["id"],
                     draft["tg_id"],
@@ -412,6 +477,7 @@ class MailStore:
                     provider_id,
                     error,
                     version,
+                    json.dumps(attachments, ensure_ascii=False) if attachments else None,
                 ),
             )
 
@@ -445,7 +511,7 @@ class MailStore:
             rows = db.execute(
                 "SELECT * FROM mail_sent WHERE draft_id = ? ORDER BY id", (draft_id,)
             ).fetchall()
-            return [dict(row) for row in rows]
+            return [sent_row(row) for row in rows]
 
     def sent_log(self, limit: int = 200) -> list[dict]:
         with self.store.connect() as db:
@@ -454,7 +520,7 @@ class MailStore:
                 " ORDER BY s.id DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-            return [dict(row) for row in rows]
+            return [sent_row(row) for row in rows]
 
     def sent_by_drafts(self, draft_ids: list[int]) -> dict[int, list[dict]]:
         """Every recorded attempt of the given drafts, grouped by draft."""
@@ -467,7 +533,7 @@ class MailStore:
             ).fetchall()
         found: dict[int, list[dict]] = {}
         for row in rows:
-            found.setdefault(row["draft_id"], []).append(dict(row))
+            found.setdefault(row["draft_id"], []).append(sent_row(row))
         return found
 
     def unread(self) -> int:
