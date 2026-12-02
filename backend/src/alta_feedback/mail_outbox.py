@@ -246,8 +246,18 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return None
         return draft
 
+    def viewable_draft(request: Request, viewer) -> dict | None:
+        """Own drafts, plus for mass senders any letter that already left: «Рассылки» links to it.
+        Past "ready" its page has no actions, and every action route still checks ownership."""
+        draft = state_of(request).store.draft(int(request.path_params["draft_id"]))
+        if draft is None:
+            return None
+        if draft["tg_id"] == viewer.user["tg_id"] or viewer.is_owner:
+            return draft
+        return draft if viewer.can(SENDER) and draft["status"] != "ready" else None
+
     async def draft_page(request: Request, viewer) -> Response:
-        draft = own_draft(request, viewer)
+        draft = viewable_draft(request, viewer)
         if draft is None:
             return render("mail_denied.html", status_code=404, viewer=viewer)
         settings = state_of(request).store.settings()
@@ -566,7 +576,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             f"{PREFIX}/me/test-email/confirm/{{token}}", guarded(confirm_test_email, needs=REPLIER),
             methods=["GET"],
         ),
-        Route(f"{PREFIX}/sent", guarded(sent_page, needs=OWNER), methods=["GET"]),
+        Route(f"{PREFIX}/sent", guarded(sent_page, needs=SENDER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_page, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_save, needs=OWNER), methods=["POST"]),
     ]

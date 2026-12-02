@@ -160,7 +160,7 @@
 {% set items = [
   ("inbox", "/pochta/", "Входящие", viewer.can("reader"), '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/>'),
   ("compose", "/pochta/compose", "Написать", viewer.can("sender"), '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>'),
-  ("sent", "/pochta/sent", "Рассылки", viewer.is_owner, '<path d="m3 11 18-7-7 18-2.5-8.5z"/><path d="m11.5 13.5 4-4"/>'),
+  ("sent", "/pochta/sent", "Рассылки", viewer.can("sender"), '<path d="m3 11 18-7-7 18-2.5-8.5z"/><path d="m11.5 13.5 4-4"/>'),
   ("journal", "/pochta/journal", "Журнал", viewer.is_owner, '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>'),
   ("users", "/pochta/users", "Участники", viewer.is_owner, '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.6.8 2.7 2.6 3 5.2"/>'),
   ("settings", "/pochta/settings", "Настройки", viewer.can("replier"), '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
