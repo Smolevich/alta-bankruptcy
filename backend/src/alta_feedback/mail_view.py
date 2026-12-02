@@ -32,6 +32,7 @@ class Delivery:
     recipient: str
     ok: bool
     error: str = ""
+    attachments: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -200,6 +201,10 @@ def mailings(rows: list[dict]) -> list[Mailing]:
         item = found.setdefault(
             row["draft_id"], Mailing(row["draft_id"], row["subject"], author, row["at"], bool(row["test"])),
         )
-        item.deliveries.append(Delivery(row["recipient"], bool(row["ok"]), row.get("error") or ""))
+        item.deliveries.append(
+            Delivery(
+                row["recipient"], bool(row["ok"]), row.get("error") or "", tuple(row.get("attachments") or ())
+            )
+        )
         item.at = max(item.at, row["at"])
     return sorted(found.values(), key=lambda item: item.at, reverse=True)
