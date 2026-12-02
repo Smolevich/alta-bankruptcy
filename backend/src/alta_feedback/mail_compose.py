@@ -17,7 +17,6 @@ RECIPIENTS_MAX = 80
 NAME_MAX = 80
 
 DEFAULT_SETTINGS: dict[str, str | int] = {
-    "signature_name": "Инициативная группа вкладчиков ALTA",
     "greeting_default": "уважаемый вкладчик",
     "link_channel": "https://t.me/altabank_closed",
     "link_group": "https://t.me/Altadef50k",
@@ -30,30 +29,38 @@ DEFAULT_SETTINGS: dict[str, str | int] = {
     # Resend's free plan stops at 100 a day; the margin is for tests and replies sent right before it.
     "global_day": 90,
 }
-TEXT_SETTINGS = ("signature_name", "greeting_default", "link_channel", "link_group", "link_site")
+TEXT_SETTINGS = ("greeting_default", "link_channel", "link_group", "link_site")
 NUMBER_SETTINGS = ("per_user_hour", "per_user_day", "per_recipient_day", "confirm_over", "global_day")
 VARIABLES = {
     "name": "имя получателя, а если его нет — обращение по умолчанию",
     "email": "адрес получателя",
 }
 
-# Russian keeps the owner's «Подпись» setting; the other languages are fixed so a press release to the
-# Serbian media cannot go out signed in Russian.
+# The same two-line signature as the group's letters to AOD, in the letter's language.
 SIGNATURE_LANGS = {"sr": "по-сербски", "ru": "по-русски", "en": "по-английски"}
 DEFAULT_SIGNATURE_LANG = "sr"
 # Drafts made before the choice existed went out with the Russian signature.
 LEGACY_SIGNATURE_LANG = "ru"
 SIGNATURE_TEXTS = {
     "sr": {
-        "name": "Inicijativna grupa deponenata ALTA banke",
+        "name": "Група поверилаца ALTA BANKE A.D. BEOGRAD – U STEČAJU",
+        "about": "Група поверилаца која међусобно сарађује у вези са питањима стечајног поступка ALTA банке.",
         "closing": "S poštovanjem,",
         "channel": "Kanal",
         "group": "Grupa",
         "site": "Sajt",
     },
-    "ru": {"closing": "С уважением,", "channel": "Канал", "group": "Группа", "site": "Сайт"},
+    "ru": {
+        "name": "Группа кредиторов ALTA BANKA A.D. BEOGRAD – U STEČAJU",
+        "about": "Группа кредиторов, совместно работающих по вопросам процедуры банкротства ALTA банка.",
+        "closing": "С уважением,",
+        "channel": "Канал",
+        "group": "Группа",
+        "site": "Сайт",
+    },
     "en": {
-        "name": "ALTA Bank Depositors' Initiative Group",
+        "name": "Group of creditors of ALTA BANKA A.D. BEOGRAD – U STEČAJU",
+        "about": "A group of creditors cooperating on matters of the ALTA Bank bankruptcy proceedings.",
         "closing": "Kind regards,",
         "channel": "Channel",
         "group": "Group",
@@ -130,6 +137,7 @@ class Signature:
 
     lang: str
     name: str
+    about: str
     closing: str
     channel: str
     group: str
@@ -140,12 +148,9 @@ def signature_lang(raw: str | None) -> str:
     return raw if raw in SIGNATURE_LANGS else DEFAULT_SIGNATURE_LANG
 
 
-def signature_for(lang: str, settings: dict) -> Signature:
-    texts = SIGNATURE_TEXTS[signature_lang(lang)]
-    name = texts.get("name") or str(settings["signature_name"])
-    return Signature(
-        signature_lang(lang), name, texts["closing"], texts["channel"], texts["group"], texts["site"]
-    )
+def signature_for(lang: str) -> Signature:
+    code = signature_lang(lang)
+    return Signature(code, **SIGNATURE_TEXTS[code])
 
 
 @dataclass(frozen=True)
@@ -216,8 +221,8 @@ def draft_version(
         ",".join(sorted(VARIABLES)),
         *(f"{key}={settings[key]}" for key in TEXT_SETTINGS),
         *files,
-        # Left out for Russian, so tests approved before the choice existed still count.
-        *([f"signature_lang={lang}"] if lang != LEGACY_SIGNATURE_LANG else []),
+        f"signature_lang={lang}",
+        *SIGNATURE_TEXTS[signature_lang(lang)].values(),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
