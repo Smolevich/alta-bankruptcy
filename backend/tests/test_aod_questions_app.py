@@ -170,5 +170,66 @@ def test_admin_api_requires_token(client, method, path) -> None:
     assert client.request(method, path, json={"status": "test"}).status_code == 401
 
 
+def mark_sent(client: TestClient, item_id: int = 1, **fields):
+    body = {"status": "sent", "letter_item": "3", "letter_date": "2026-12-09", **fields}
+    return client.post(f"/admin/proposals/aod/{item_id}", json=body, headers=AUTH)
+
+
+def export(client: TestClient, **params):
+    return client.get("/admin/proposals/aod/export", params=params, headers=AUTH)
+
+
+def test_sent_question_keeps_its_number_and_letter_date(client) -> None:
+    ask(client)
+    mark_sent(client)
+    item = admin_items(client)[0]
+    assert (item["status"], item["letter_item"], item["letter_date"]) == ("sent", "3", "2026-12-09")
+
+
+def test_sent_without_letter_number_or_date_is_rejected(client) -> None:
+    ask(client)
+    assert mark_sent(client, letter_item="").status_code == 400
+    assert mark_sent(client, letter_date="").status_code == 400
+
+
+def test_letter_date_must_be_a_date(client) -> None:
+    ask(client)
+    assert mark_sent(client, letter_date="9 декабря").status_code == 400
+
+
+def test_answered_needs_a_link_to_the_answer(client) -> None:
+    ask(client)
+    update = {"status": "answered", "answer_url": ""}
+    assert client.post("/admin/proposals/aod/1", json=update, headers=AUTH).status_code == 400
+    update["answer_url"] = "https://www.aod.rs/clan/altabanka/pitanja_odgovori_altabanka"
+    assert client.post("/admin/proposals/aod/1", json=update, headers=AUTH).status_code == 200
+
+
+def test_export_gives_every_question_with_its_mark_in_words(client) -> None:
+    ask(client)
+    ask(client, question="Второй вопрос")
+    mark_sent(client)
+    client.post("/admin/proposals/aod/2", json={"status": "spam"}, headers=AUTH)
+    marks = [row["mark"] for row in export(client, format="json").json()["items"]]
+    assert marks == ["вошёл в вопрос № 3 письма от 09.12.2026", "мусор"]
+
+
+def test_export_never_carries_the_author_email(client) -> None:
+    ask(client)
+    assert "reader@example.com" not in export(client).text
+    assert "reader@example.com" not in export(client, format="json").text
+
+
+def test_csv_export_opens_as_a_spreadsheet_file(client) -> None:
+    ask(client)
+    response = export(client)
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment" in response.headers["content-disposition"] and QUESTION in response.text
+
+
+def test_export_requires_admin(client) -> None:
+    assert client.get("/admin/proposals/aod/export").status_code == 401
+
+
 def test_admin_page_offers_aod_questions(client) -> None:
     assert '<option value="aod">Вопросы в AOD</option>' in client.get("/predlozheniya/admin/").text
