@@ -19,6 +19,7 @@ from alta_feedback.mail_compose import (
     parse_recipients,
     parse_settings,
     self_test_passed,
+    signature_for,
     without_greeting,
 )
 from alta_feedback.mail_send import from_address
@@ -166,9 +167,24 @@ def test_version_changes_with_the_template() -> None:
     assert version() != version(template="<html><b>")
 
 
-def test_version_changes_with_the_signature() -> None:
-    signed = draft_version("Тема", "Текст", "<html>", {**SETTINGS, "signature_name": "Группа"})
-    assert signed != version()
+def test_version_changes_with_the_signature_language() -> None:
+    serbian = draft_version("Тема", "Текст", "<html>", SETTINGS, lang="sr")
+    assert serbian != version()
+
+
+def test_version_changes_with_a_link_setting() -> None:
+    linked = draft_version("Тема", "Текст", "<html>", {**SETTINGS, "link_site": "https://example.com"})
+    assert linked != version()
+
+
+def test_serbian_signature_is_the_one_from_the_letters_to_aod() -> None:
+    sign = signature_for("sr")
+    expected = ("Група поверилаца ALTA BANKE A.D. BEOGRAD – U STEČAJU", "S poštovanjem,")
+    assert (sign.name, sign.closing) == expected
+
+
+def test_unknown_signature_language_is_serbian() -> None:
+    assert signature_for("xx").lang == "sr"
 
 
 def test_version_is_stable_for_the_same_letter() -> None:
