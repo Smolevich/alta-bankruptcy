@@ -17,7 +17,6 @@ RECIPIENTS_MAX = 80
 NAME_MAX = 80
 
 DEFAULT_SETTINGS: dict[str, str | int] = {
-    "signature_name": "Инициативная группа вкладчиков ALTA",
     "greeting_default": "уважаемый вкладчик",
     "link_channel": "https://t.me/altabank_closed",
     "link_group": "https://t.me/Altadef50k",
@@ -30,11 +29,43 @@ DEFAULT_SETTINGS: dict[str, str | int] = {
     # Resend's free plan stops at 100 a day; the margin is for tests and replies sent right before it.
     "global_day": 90,
 }
-TEXT_SETTINGS = ("signature_name", "greeting_default", "link_channel", "link_group", "link_site")
+TEXT_SETTINGS = ("greeting_default", "link_channel", "link_group", "link_site")
 NUMBER_SETTINGS = ("per_user_hour", "per_user_day", "per_recipient_day", "confirm_over", "global_day")
 VARIABLES = {
     "name": "имя получателя, а если его нет — обращение по умолчанию",
     "email": "адрес получателя",
+}
+
+# The same two-line signature as the group's letters to AOD, in the letter's language.
+SIGNATURE_LANGS = {"sr": "по-сербски", "ru": "по-русски", "en": "по-английски"}
+DEFAULT_SIGNATURE_LANG = "sr"
+# Drafts made before the choice existed went out with the Russian signature.
+LEGACY_SIGNATURE_LANG = "ru"
+SIGNATURE_TEXTS = {
+    "sr": {
+        "name": "Група поверилаца ALTA BANKE A.D. BEOGRAD – U STEČAJU",
+        "about": "Група поверилаца која међусобно сарађује у вези са питањима стечајног поступка ALTA банке.",
+        "closing": "S poštovanjem,",
+        "channel": "Kanal",
+        "group": "Grupa",
+        "site": "Sajt",
+    },
+    "ru": {
+        "name": "Группа кредиторов ALTA BANKA A.D. BEOGRAD – U STEČAJU",
+        "about": "Группа кредиторов, совместно работающих по вопросам процедуры банкротства ALTA банка.",
+        "closing": "С уважением,",
+        "channel": "Канал",
+        "group": "Группа",
+        "site": "Сайт",
+    },
+    "en": {
+        "name": "Group of creditors of ALTA BANKA A.D. BEOGRAD – U STEČAJU",
+        "about": "A group of creditors cooperating on matters of the ALTA Bank bankruptcy proceedings.",
+        "closing": "Kind regards,",
+        "channel": "Channel",
+        "group": "Group",
+        "site": "Website",
+    },
 }
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
@@ -101,6 +132,28 @@ def body_html(text: str) -> Markup:
 
 
 @dataclass(frozen=True)
+class Signature:
+    """The closing block and footer link labels of a letter in one language."""
+
+    lang: str
+    name: str
+    about: str
+    closing: str
+    channel: str
+    group: str
+    site: str
+
+
+def signature_lang(raw: str | None) -> str:
+    return raw if raw in SIGNATURE_LANGS else DEFAULT_SIGNATURE_LANG
+
+
+def signature_for(lang: str) -> Signature:
+    code = signature_lang(lang)
+    return Signature(code, **SIGNATURE_TEXTS[code])
+
+
+@dataclass(frozen=True)
 class Letter:
     subject: str
     greeting: str
@@ -149,11 +202,17 @@ TEST_VALID = timedelta(hours=24)
 
 
 def draft_version(
-    subject: str, body: str, template_source: str, settings: dict, files: tuple[str, ...] = ()
+    subject: str,
+    body: str,
+    template_source: str,
+    settings: dict,
+    files: tuple[str, ...] = (),
+    lang: str = LEGACY_SIGNATURE_LANG,
 ) -> str:
     """Everything that shapes the letter apart from the recipient: a change to any of it needs a new test.
 
-    `files` are the attachments' names and hashes, so a swapped file needs a new test too.
+    `files` are the attachments' names and hashes, so a swapped file needs a new test too; a test signed
+    in one language does not clear a mailing signed in another.
     """
     parts = [
         subject,
@@ -162,6 +221,8 @@ def draft_version(
         ",".join(sorted(VARIABLES)),
         *(f"{key}={settings[key]}" for key in TEXT_SETTINGS),
         *files,
+        f"signature_lang={signature_lang(lang)}",
+        *SIGNATURE_TEXTS[signature_lang(lang)].values(),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
