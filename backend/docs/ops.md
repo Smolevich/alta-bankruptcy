@@ -175,6 +175,36 @@ runs `python -m alta_feedback.uploads` after the AOD check and writes
 changes it), refreshing the previous tar otherwise. A deleted file stays in older tars until they
 are rotated.
 
+## Questions to AOD (`/voprosy-aod/`)
+
+Depositors send questions to AOD (Agencija za osiguranje depozita) at
+`https://alta.smolevich.com/voprosy-aod/` (also `/en/voprosy-aod/`, `/sr/voprosy-aod/`; linked from the
+«Вопросы и ответы» page). Fields: a topic (`payout`, `over_limit`, `accounts`, `documents`, `nonresidents`,
+`other`), the question (up to 1500 characters, through `scrub_pii`) and an optional e-mail for the answer.
+Protection as on the proposal form: honeypot, the proof-of-work checkbox, 5 an hour per IP hash. Nothing
+is public; the page is `noindex`.
+
+Weekly cycle: remove duplicates (`duplicate`), mark what AOD has already answered (`answered`), send the
+rest to AOD as one list and mark it `sent`. Statuses: `new`, `in_review`, `duplicate`, `answered`, `sent`,
+`rejected`, `test`, `spam`; a private comment per question (e.g. «как №12» or a link to AOD's answer).
+
+Admin page: `/predlozheniya/admin/?type=aod` (or «Тип» → «Вопросы в AOD»), same Access sign-in. From the
+terminal (token as above, the API is behind Access):
+
+```bash
+printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
+  'curl -fsS -H @- "http://127.0.0.1:8102/admin/proposals/aod?status=new"' | jq
+printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
+  'curl -fsS -H @- -H "Content-Type: application/json" -d "{\"status\":\"sent\"}" \
+     http://127.0.0.1:8102/admin/proposals/aod/12'
+# remove for good (test entries)
+printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
+  'curl -fsS -H @- -X DELETE http://127.0.0.1:8102/admin/proposals/aod/12'
+```
+
+An item: `{id, created_at, topic, question, email, lang, ip_hash, user_agent_short, status, comment,
+updated_at}`. The POST takes `status` and/or `comment`.
+
 ## Public JSON
 
 `GET /api/accounts/public` — no token, `accepted` only, most recent visits first, up to

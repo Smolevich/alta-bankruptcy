@@ -228,6 +228,58 @@
     }
   }
 
+  function fillAod(row, item) {
+    const f = (name) => row.querySelector(`[data-f="${name}"]`);
+    f("topic").textContent = labels.aod_topics[item.topic] || item.topic;
+    f("meta").textContent = `№${item.id} · ${day(item.created_at)} · язык формы: ${item.lang}`;
+    f("email").textContent = item.email || "—";
+    f("question").textContent = item.question;
+    const form = row.querySelector("form");
+    form.elements.status.value = item.status;
+    form.elements.comment.value = item.comment || "";
+    row.classList.toggle("is-new", item.status === "new");
+    form.addEventListener("submit", (event) => saveAod(event, item, row));
+    f("delete").addEventListener("click", () => removeAod(item, row));
+  }
+
+  async function saveAod(event, item, row) {
+    event.preventDefault();
+    const form = event.target;
+    const note = row.querySelector('[data-f="saved"]');
+    const changes = { status: form.elements.status.value, comment: form.elements.comment.value.trim() };
+    note.className = "saved"; note.textContent = "Сохраняю…";
+    try {
+      await api(`/admin/proposals/aod/${item.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes),
+      });
+      Object.assign(item, changes);
+      row.classList.toggle("is-new", item.status === "new");
+      note.textContent = "Сохранено";
+      counts();
+    } catch (error) {
+      note.className = "saved err"; note.textContent = error.message;
+    }
+  }
+
+  async function removeAod(item, row) {
+    if (!window.confirm(`Удалить вопрос №${item.id}? Это необратимо.`)) return;
+    try {
+      await api(`/admin/proposals/aod/${item.id}`, { method: "DELETE" });
+      items = items.filter((other) => other !== item);
+      row.remove();
+      counts();
+    } catch (error) {
+      row.querySelector('[data-f="saved"]').textContent = error.message;
+    }
+  }
+
+  // Each kind: its list endpoint, status filter, row template, filler and heading.
+  const KINDS = {
+    material: { api: "/admin/proposals", filter: "filter", tpl: "row-tpl", fill, heading: "Предложения" },
+    case: { api: "/admin/proposals/cases", filter: "case-filter", tpl: "case-tpl", fill: fillCase, heading: "Кейсы" },
+    aod: { api: "/admin/proposals/aod", filter: "aod-filter", tpl: "aod-tpl", fill: fillAod, heading: "Вопросы в AOD" },
+  };
+
   function counts() {
     $("new-count").textContent = items.filter((item) => item.status === "new").length;
     $("total").textContent = items.length;
@@ -235,14 +287,14 @@
   }
 
   function render() {
-    const status = $(kind === "case" ? "case-filter" : "filter").value;
+    const status = $(KINDS[kind].filter).value;
     const rows = $("rows");
     rows.replaceChildren();
     for (const url of blobUrls.splice(0)) URL.revokeObjectURL(url);
     const shown = items.filter((item) => !status || item.status === status).reverse();
     for (const item of shown) {
-      const row = $(kind === "case" ? "case-tpl" : "row-tpl").content.firstElementChild.cloneNode(true);
-      (kind === "case" ? fillCase : fill)(row, item);
+      const row = $(KINDS[kind].tpl).content.firstElementChild.cloneNode(true);
+      KINDS[kind].fill(row, item);
       rows.append(row);
     }
     say(shown.length ? "" : "Ничего нет.");
@@ -251,7 +303,7 @@
   async function load() {
     say("Загружаю…");
     try {
-      items = (await api(kind === "case" ? "/admin/proposals/cases" : "/admin/proposals")).items;
+      items = (await api(KINDS[kind].api)).items;
     } catch (error) {
       say(error.message, true);
       return;
@@ -264,16 +316,17 @@
 
   $("filter").addEventListener("change", render);
   $("case-filter").addEventListener("change", render);
+  $("aod-filter").addEventListener("change", render);
   function chooseKind() {
-    kind = $("kind").value;
-    $("filter").hidden = kind === "case";
-    $("case-filter").hidden = kind !== "case";
-    $("heading").textContent = kind === "case" ? "Кейсы" : "Предложения";
+    kind = KINDS[$("kind").value] ? $("kind").value : "material";
+    for (const [name, spec] of Object.entries(KINDS)) $(spec.filter).hidden = name !== kind;
+    $("heading").textContent = KINDS[kind].heading;
   }
   $("kind").addEventListener("change", () => { chooseKind(); items = []; load(); });
-  // ?type=case goes straight to cases: handy to keep the link in bookmarks.
-  if (new URLSearchParams(window.location.search).get("type") === "case") {
-    $("kind").value = "case";
+  // ?type=case or ?type=aod opens that list straight away: handy to keep the link in bookmarks.
+  const wanted = new URLSearchParams(window.location.search).get("type");
+  if (wanted && KINDS[wanted]) {
+    $("kind").value = wanted;
     chooseKind();
   }
   $("reload").addEventListener("click", load);
