@@ -104,6 +104,7 @@
         {% for code in aod_statuses %}<option value="{{ code }}">{{ aod_status_labels[code] }}</option>{% endfor %}
       </select>
       <button type="button" class="ghost" id="reload">Обновить</button>
+      <button type="button" class="ghost" id="aod-export" hidden>Выгрузить CSV для РГ</button>
     </div>
     {% if access_on %}<a class="ghost-link" href="/cdn-cgi/access/logout">Выйти</a>{% endif %}
   </div>
@@ -183,6 +184,7 @@
     <div>
       <h3 data-f="topic"></h3>
       <div class="meta" data-f="meta"></div>
+      <div class="meta" data-f="mark"></div>
       <div class="contact"><span>E-mail для ответа:</span> <span data-f="email"></span></div>
       <p class="case-text" data-f="question"></p>
     </div>
@@ -192,12 +194,15 @@
           {% for code in aod_statuses %}<option value="{{ code }}">{{ aod_status_labels[code] }}</option>{% endfor %}
         </select>
       </label>
-      <label>Комментарий (не публикуется)<span class="hint">Например, номер повтора или ссылка на ответ AOD</span><textarea name="comment" maxlength="{{ comment_max }}"></textarea></label>
+      <label>Номер вопроса в письме<span class="hint">Для «вошёл в письмо»</span><input type="text" name="letter_item" maxlength="20" inputmode="numeric"></label>
+      <label>Дата письма<span class="hint">Для «вошёл в письмо», вида 2026-12-09</span><input type="text" name="letter_date" maxlength="10" placeholder="ГГГГ-ММ-ДД"></label>
+      <label>Ссылка на ответ<span class="hint">Для «уже был ответ»</span><input type="text" name="answer_url" inputmode="url" maxlength="{{ url_max }}" placeholder="https://…"></label>
+      <label>Комментарий (не публикуется)<span class="hint">Например, «повтор №12»</span><textarea name="comment" maxlength="{{ comment_max }}"></textarea></label>
       <div class="save"><button type="submit">Сохранить</button><button type="button" class="ghost" data-f="delete">Удалить</button><span class="saved" data-f="saved"></span></div>
     </form>
   </article>
 </template>
-<script type="application/json" id="labels">{{ {"targets": t.targets, "categories": c.categories, "case_statuses": case_status_labels, "aod_topics": aod_topics} | tojson }}</script>
+<script type="application/json" id="labels">{{ {"targets": t.targets, "categories": c.categories, "case_statuses": case_status_labels, "aod_topics": aod_topics, "aod_statuses": aod_status_labels} | tojson }}</script>
 <script src="/static/richtext.js"></script>
 <script src="/static/select-combo.js"></script>
 <script src="/static/proposals-admin.js"></script>

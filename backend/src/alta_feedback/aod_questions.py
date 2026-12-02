@@ -4,22 +4,33 @@ The working group collects them, removes duplicates and questions AOD has alread
 the rest to AOD as one weekly batch. Nothing here is public: questions are seen only in the admin.
 """
 
+import csv
+import io
 import re
 from dataclasses import dataclass
+from datetime import date
 
 from alta_feedback.accounts import scrub_pii
+from alta_feedback.proposals import URL_MAX, is_http_url
 
 QUESTION_MAX = 1500
 EMAIL_MAX = 200
 COMMENT_MAX = 1000
 TOPICS = ("payout", "over_limit", "accounts", "documents", "nonresidents", "other")
-# The weekly cycle: duplicates and already answered questions stay out of the batch, sent ones are done.
+# The weekly cycle: duplicates and already answered questions stay out of the letter; "sent" means the
+# question went into a letter a person sent to AOD (nothing is sent automatically); "spam" is junk.
 STATUSES = ("new", "in_review", "duplicate", "answered", "sent", "rejected", "test", "spam")
 ADMIN_STATUSES = {
-    "new": "новый", "in_review": "сверяем", "duplicate": "повтор", "answered": "AOD уже ответил",
-    "sent": "отправлен в AOD", "rejected": "отклонён", "test": "тест", "spam": "спам",
+    "new": "новый", "in_review": "сверяем", "duplicate": "повтор", "answered": "уже был ответ",
+    "sent": "вошёл в письмо", "rejected": "отклонён", "test": "тест", "spam": "мусор",
 }
-EDITOR_FIELDS = ("status", "comment")
+EDITOR_FIELDS = ("status", "comment", "letter_item", "letter_date", "answer_url")
+LETTER_ITEM_MAX = 20
+# The working group gets the whole list without the author's e-mail and browser traces.
+EXPORT_COLUMNS = (
+    "id", "created_at", "topic", "question", "lang", "status", "mark", "letter_item", "letter_date",
+    "answer_url", "comment",
+)
 LANGS = ("ru", "en", "sr")
 # Deliberately loose: the address is only for our reply, a typo is the author's loss, not a security issue.
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -59,7 +70,10 @@ def parse_question(form: dict[str, str], lang: str = "ru") -> tuple[AodQuestion,
 
 
 def parse_editor_update(body: object) -> tuple[dict[str, str], str | None]:
-    """Status and private comment from the admin; the second value is the error."""
+    """Status, triage marks and private comment from the admin; the second value is the error.
+
+    "sent" needs the question number in the letter and the letter date, "answered" needs the link to
+    the answer: without them the mark tells the working group nothing."""
     if not isinstance(body, dict):
         return {}, "нужен JSON-объект"
     changes = {key: body[key] for key in EDITOR_FIELDS if key in body}
@@ -72,7 +86,63 @@ def parse_editor_update(body: object) -> tuple[dict[str, str], str | None]:
         return {}, f"status: одно из {list(STATUSES)}"
     if len(changes.get("comment", "")) > COMMENT_MAX:
         return {}, f"comment: не длиннее {COMMENT_MAX} знаков"
-    return changes, None
+    error = triage_error(changes)
+    return ({}, error) if error else (changes, None)
+
+
+def triage_error(changes: dict[str, str]) -> str | None:
+    item, day, url = (changes.get(key, "") for key in ("letter_item", "letter_date", "answer_url"))
+    if len(item) > LETTER_ITEM_MAX:
+        return f"letter_item: не длиннее {LETTER_ITEM_MAX} знаков"
+    if day and not valid_day(day):
+        return "letter_date: дата вида 2026-12-09"
+    if url and (len(url) > URL_MAX or not is_http_url(url)):
+        return "answer_url: нужна ссылка http(s)"
+    status = changes.get("status")
+    if status == "sent" and not (item and day):
+        return "для «вошёл в письмо» нужны номер вопроса в письме и дата письма"
+    if status == "answered" and not url:
+        return "для «уже был ответ» нужна ссылка на ответ"
+    return None
+
+
+def valid_day(value: str) -> bool:
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return len(value) == 10
+
+
+def mark(item: dict) -> str:
+    """The triage mark in words, as the working group reads it in the export."""
+    status = item.get("status") or "new"
+    if status == "sent" and item.get("letter_item") and item.get("letter_date"):
+        day = item["letter_date"]
+        return f"вошёл в вопрос № {item['letter_item']} письма от {day[8:10]}.{day[5:7]}.{day[:4]}"
+    if status == "answered" and item.get("answer_url"):
+        return f"уже был ответ: {item['answer_url']}"
+    return ADMIN_STATUSES.get(status, status)
+
+
+def export_rows(items: list[dict]) -> list[dict]:
+    """Rows for the working group: every column of EXPORT_COLUMNS, the topic in words, the mark."""
+    topics = TEXTS["ru"]["topics"]
+    rows = []
+    for item in items:
+        row = {key: item.get(key) or "" for key in EXPORT_COLUMNS}
+        row.update(id=item["id"], topic=topics.get(item["topic"], item["topic"]), mark=mark(item))
+        rows.append(row)
+    return rows
+
+
+def to_csv(rows: list[dict]) -> str:
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=EXPORT_COLUMNS)
+    writer.writeheader()
+    writer.writerows(rows)
+    # BOM: Excel and Numbers otherwise open Cyrillic as mojibake.
+    return "﻿" + out.getvalue()
 
 
 def page_path(lang: str) -> str:

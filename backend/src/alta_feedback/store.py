@@ -151,6 +151,11 @@ ADDED_COLUMNS = (
     ("queue_reports", "voter", "TEXT"),
     # 1: marked within NEAR_M of the branch, 0: farther, NULL: no geolocation. Coordinates are not stored.
     ("queue_reports", "near", "INTEGER"),
+    # Triage marks of a question to AOD: its number in the letter and the letter date, or the link to an
+    # earlier answer.
+    ("aod_questions", "letter_item", "TEXT"),
+    ("aod_questions", "letter_date", "TEXT"),
+    ("aod_questions", "answer_url", "TEXT"),
 )
 # Voter of an old mark written before the voter column existed: its IP hash.
 VOTER = "COALESCE(NULLIF(voter, ''), NULLIF(ip_hash, ''), 'id' || id)"
@@ -180,7 +185,7 @@ COLUMNS = {
     ),
     "aod_questions": (
         "id", "created_at", "topic", "question", "email", "lang", "ip_hash", "user_agent_short", "status",
-        "comment", "updated_at",
+        "comment", "updated_at", "letter_item", "letter_date", "answer_url",
     ),
 }
 CASE_FILE_COLUMNS = ("case_id", "name", "kind", "bytes")
