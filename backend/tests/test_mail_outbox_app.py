@@ -202,21 +202,23 @@ def test_send_from_preview_delivers_one_letter_per_recipient(sender, resend) -> 
     assert sorted(real_letters(resend)) == ["a@example.com", "b@example.com"]
 
 
-def test_russian_signature_comes_from_the_settings(sender, resend) -> None:
+def test_russian_signature(sender, resend) -> None:
     send(sender, draft_path(sender, signature_lang="ru"))
-    html = resend.sent[0].html
-    assert all(part in html for part in ("Инициативная группа вкладчиков ALTA", "https://t.me/altabank_closed"))
+    text = resend.sent[0].text
+    expected = "С уважением,\nГруппа кредиторов ALTA BANKA A.D. BEOGRAD – U STEČAJU\nГруппа кредиторов,"
+    assert expected in text
 
 
-SERBIAN_SIGNATURE = "Inicijativna grupa deponenata ALTA banke"
+SERBIAN_SIGNATURE = "Група поверилаца ALTA BANKE A.D. BEOGRAD – U STEČAJU"
+SERBIAN_ABOUT = "Група поверилаца која међусобно сарађује у вези са питањима стечајног поступка ALTA банке."
 
 
 def test_letter_is_signed_in_serbian_by_default(sender, resend) -> None:
     """Regression: a press release to Serbian media went out signed only in Russian."""
     send(sender, draft_path(sender))
     letter = resend.sent[0]
-    signed = [part in letter.text for part in ("S poštovanjem,", SERBIAN_SIGNATURE, "Sajt: https://")]
-    assert (signed, "Инициативная группа" in letter.html + letter.text) == ([True] * 3, False)
+    signed = [part in letter.text for part in ("S poštovanjem,", SERBIAN_SIGNATURE, SERBIAN_ABOUT, "Sajt: https://")]
+    assert (signed, "Группа кредиторов" in letter.html + letter.text) == ([True] * 4, False)
 
 
 def test_serbian_signature_keeps_the_reply_address_and_links(sender, resend) -> None:
@@ -227,12 +229,16 @@ def test_serbian_signature_keeps_the_reply_address_and_links(sender, resend) -> 
 
 def test_letter_is_sent_under_the_name_in_the_chosen_language(sender, resend) -> None:
     send(sender, draft_path(sender, signature_lang="en"))
-    assert resend.sent[0].sender_name == "ALTA Bank Depositors' Initiative Group"
+    assert resend.sent[0].sender_name == "Group of creditors of ALTA BANKA A.D. BEOGRAD – U STEČAJU"
 
 
 def test_english_signature(sender, resend) -> None:
     send(sender, draft_path(sender, signature_lang="en"))
-    assert "Kind regards,\nALTA Bank Depositors' Initiative Group" in resend.sent[0].text
+    expected = (
+        "Kind regards,\nGroup of creditors of ALTA BANKA A.D. BEOGRAD – U STEČAJU\n"
+        "A group of creditors cooperating on matters of the ALTA Bank bankruptcy proceedings."
+    )
+    assert expected in resend.sent[0].text
 
 
 def test_unknown_signature_language_falls_back_to_serbian(sender, resend) -> None:
@@ -249,7 +255,7 @@ def test_compose_form_offers_the_signature_language_with_serbian_chosen(sender) 
 def test_live_preview_shows_the_chosen_signature(sender) -> None:
     data = {"subject": "Тема", "body": "Текст", "signature_lang": "en", "csrf": csrf(sender)}
     frame = sender.post("/pochta/compose/preview", data=data, headers=ORIGIN).text
-    assert "ALTA Bank Depositors&#39; Initiative Group" in frame
+    assert "Group of creditors of ALTA BANKA" in frame
 
 
 def test_test_to_self_carries_the_same_signature(sender, resend) -> None:
@@ -429,7 +435,7 @@ def test_new_test_after_confirmation_needs_confirming_again(owner, resend, clock
 def test_settings_change_after_a_confirmed_test_blocks_the_send(owner, resend) -> None:
     path = draft_after_test(owner, to=MANY)
     fields = dict(re.findall(r'name="([a-z_]+)"[^>]*value="([^"]*)"', owner.get("/pochta/settings").text))
-    owner.post("/pochta/settings", data={**fields, "signature_name": "Другая подпись"}, headers=ORIGIN)
+    owner.post("/pochta/settings", data={**fields, "link_site": "https://example.com"}, headers=ORIGIN)
     send(owner, path, count="6")
     assert real_letters(resend) == []
 
@@ -625,14 +631,6 @@ def test_wrong_confirmation_token_is_refused(sender, resend) -> None:
     propose_address(sender, "victim@example.com")
     response = sender.get("/pochta/me/test-email/confirm/wrong", follow_redirects=False)
     assert response.headers["location"].endswith("problem=confirm")
-
-
-def test_settings_change_the_signature(owner, resend) -> None:
-    page = owner.get("/pochta/settings").text
-    fields = dict(re.findall(r'name="([a-z_]+)"[^>]*value="([^"]*)"', page))
-    owner.post("/pochta/settings", data={**fields, "signature_name": "Группа ALTA"}, headers=ORIGIN)
-    send(owner, draft_path(owner, signature_lang="ru"))
-    assert "<strong>Группа ALTA</strong>" in resend.sent[0].html
 
 
 def test_member_cannot_change_section_settings(sender) -> None:

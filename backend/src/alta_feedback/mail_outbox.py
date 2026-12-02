@@ -79,7 +79,7 @@ type Guard = Callable[..., Callable[[Request], Awaitable[Response]]]
 def letter_parts(
     templates: Environment, letter: Letter, settings: dict, reply_to: str, lang: str
 ) -> tuple[str, str]:
-    sign = signature_for(lang, settings)
+    sign = signature_for(lang)
     context = {"letter": letter, "settings": settings, "reply_to": reply_to, "sign": sign}
     return (
         templates.get_template("email/letter.html").render(**context),
@@ -373,7 +373,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             letter = letter_for(draft["subject"], draft["body"], recipient, settings)
             html, text = letter_parts(templates, letter, settings, reply_to(request), draft["signature_lang"])
             outgoing = Outgoing(
-                signature_for(draft["signature_lang"], settings).name,
+                signature_for(draft["signature_lang"]).name,
                 recipient.email,
                 letter.subject,
                 html,
@@ -496,7 +496,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return RedirectResponse(f"{PREFIX}/settings?saved=1", status_code=303)
         token = secrets.token_urlsafe(24)
         mail.store.propose_test_email(tg_id, email, token)
-        letter = test_email_letter(str(mail.store.settings()["signature_name"]), email, token)
+        letter = test_email_letter(signature_for("ru").name, email, token)
         result = await run_in_threadpool(mail.sender, letter)
         mail.store.audit(tg_id, "test_email", request.app.state.clock(), to=email, sent=result.ok)
         outcome = "pending=1" if result.ok else "problem=confirm"

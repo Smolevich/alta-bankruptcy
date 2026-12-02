@@ -4,6 +4,7 @@
 
 {{ sign.closing }}
 {{ sign.name }}
+{{ sign.about }}
 {{ reply_to }}
 
 {{ sign.channel }}: {{ settings.link_channel }}
