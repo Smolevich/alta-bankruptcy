@@ -11,7 +11,13 @@ from pathlib import Path
 
 from alta_feedback import uploads
 from alta_feedback.mail_auth import EDITABLE_ROLES, OWNER, READER, ROLES
-from alta_feedback.mail_compose import DEFAULT_SETTINGS, Recipient, Usage
+from alta_feedback.mail_compose import (
+    DEFAULT_SETTINGS,
+    DEFAULT_SIGNATURE_LANG,
+    LEGACY_SIGNATURE_LANG,
+    Recipient,
+    Usage,
+)
 from alta_feedback.mail_files import Attachment
 from alta_feedback.mail_inbound import Incoming
 from alta_feedback.store import Store, iso
@@ -137,6 +143,9 @@ ADDED_COLUMNS = (
     ("mail_users", "test_email_token", "TEXT"),
     # File names of the letter as it went out, JSON list: the sent log shows what was attached.
     ("mail_sent", "attachments", "TEXT"),
+    # sr / ru / en; NULL is a letter from before the choice, signed in Russian.
+    ("mail_drafts", "signature_lang", "TEXT"),
+    ("mail_sent", "signature_lang", "TEXT"),
 )
 
 
@@ -145,7 +154,11 @@ def parse_time(raw: str | None) -> datetime | None:
 
 
 def sent_row(row: sqlite3.Row) -> dict:
-    return {**dict(row), "attachments": json.loads(row["attachments"]) if row["attachments"] else []}
+    return {
+        **dict(row),
+        "attachments": json.loads(row["attachments"]) if row["attachments"] else [],
+        "signature_lang": row["signature_lang"] or LEGACY_SIGNATURE_LANG,
+    }
 
 
 class MailStore:
@@ -338,13 +351,15 @@ class MailStore:
         test: bool,
         now: datetime,
         inbound_id: int | None = None,
+        signature_lang: str = DEFAULT_SIGNATURE_LANG,
     ) -> int:
         packed = json.dumps([[item.email, item.name] for item in recipients], ensure_ascii=False)
         with self.store.connect() as db:
             cur = db.execute(
-                "INSERT INTO mail_drafts (tg_id, created_at, recipients, subject, body, test, inbound_id)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (tg_id, iso(now), packed, subject, body, int(test), inbound_id),
+                "INSERT INTO mail_drafts"
+                " (tg_id, created_at, recipients, subject, body, test, inbound_id, signature_lang)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (tg_id, iso(now), packed, subject, body, int(test), inbound_id, signature_lang),
             )
             return int(cur.lastrowid or 0)
 
@@ -354,7 +369,12 @@ class MailStore:
         if row is None:
             return None
         recipients = [Recipient(email, name) for email, name in json.loads(row["recipients"])]
-        return {**dict(row), "recipients": recipients, "files": self.draft_files(draft_id)}
+        return {
+            **dict(row),
+            "recipients": recipients,
+            "files": self.draft_files(draft_id),
+            "signature_lang": row["signature_lang"] or LEGACY_SIGNATURE_LANG,
+        }
 
     @property
     def outgoing_dir(self) -> Path:
@@ -464,7 +484,8 @@ class MailStore:
         with self.store.connect() as db:
             db.execute(
                 "INSERT INTO mail_sent (draft_id, tg_id, recipient, subject, content_hash, at, test, ok,"
-                " provider_id, error, version, attachments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " provider_id, error, version, attachments, signature_lang)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     draft["id"],
                     draft["tg_id"],
@@ -478,6 +499,7 @@ class MailStore:
                     error,
                     version,
                     json.dumps(attachments, ensure_ascii=False) if attachments else None,
+                    draft.get("signature_lang") or LEGACY_SIGNATURE_LANG,
                 ),
             )
 
