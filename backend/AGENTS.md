@@ -8,7 +8,7 @@ from the repo root plus the forms, stats, admin API and the AOD PDF archive. Run
 uv sync
 uv run pytest -q
 uv run ruff check src tests
-node --test tests/js/filters.test.js
+node --test tests/js/*.test.js
 IP_SALT=dev ADMIN_TOKEN=dev uv run uvicorn --factory alta_feedback.main:create_app --port 8101
 ```
 

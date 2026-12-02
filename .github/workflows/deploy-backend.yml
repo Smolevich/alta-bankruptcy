@@ -56,7 +56,7 @@ jobs:
           uv sync --frozen
           uv run --frozen ruff check src tests
           uv run --frozen pytest -q
-          node --test tests/js/filters.test.js
+          node --test tests/js/*.test.js
 
   # Deploy secrets live in the production environment, which admits only main: a workflow
   # from another branch does not get them, and main is reached only through a PR with CODEOWNERS review.
