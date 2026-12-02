@@ -762,3 +762,79 @@ def test_sent_letter_greets_once_when_the_body_starts_with_a_greeting(sender, re
 def test_preview_says_the_typed_greeting_was_removed(sender) -> None:
     page = sender.get(draft_path(sender, body="Здравствуйте, {{name}}.\n\nНовости.")).text
     assert "Текст начинался с приветствия" in page
+
+
+def owners_sent_letter(client: TestClient, clock: Clock) -> str:
+    sign_in(client, clock, OWNER_ID)
+    path = draft_path(client, subject="Письмо владельца")
+    send(client, path)
+    return path
+
+
+def test_owner_sees_mailings(client, clock) -> None:
+    owners_sent_letter(client, clock)
+    assert "Письмо владельца" in client.get("/pochta/sent").text
+
+
+def test_mass_sender_sees_mailings_of_others(client, clock) -> None:
+    owners_sent_letter(client, clock)
+    as_member(client, clock, "sender")
+    assert "Письмо владельца" in client.get("/pochta/sent").text
+
+
+def test_mass_sender_has_mailings_in_the_menu(sender) -> None:
+    assert 'href="/pochta/sent"' in sender.get("/pochta/").text
+
+
+def test_mass_sender_opens_a_mailing_of_others(client, clock) -> None:
+    path = owners_sent_letter(client, clock)
+    as_member(client, clock, "sender")
+    assert client.get(path).status_code == 200
+
+
+def test_mailing_of_others_offers_no_actions_to_a_mass_sender(client, clock) -> None:
+    path = owners_sent_letter(client, clock)
+    as_member(client, clock, "sender")
+    assert f'action="{path}/' not in client.get(path).text
+
+
+def test_mailing_of_others_cannot_be_sent_again_by_a_mass_sender(client, clock, resend) -> None:
+    path = owners_sent_letter(client, clock)
+    as_member(client, clock, "sender")
+    send(client, path)
+    assert len(resend.sent) == 1
+
+
+def test_unsent_draft_of_others_stays_closed_to_a_mass_sender(client, clock) -> None:
+    sign_in(client, clock, OWNER_ID)
+    path = draft_path(client)
+    as_member(client, clock, "sender")
+    assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize("role", ["replier", "reader"])
+def test_mailings_are_denied_without_the_right_to_mass_mail(client, clock, role) -> None:
+    as_member(client, clock, role)
+    assert client.get("/pochta/sent").status_code == 403
+
+
+@pytest.mark.parametrize("role", ["replier", "reader"])
+def test_mailings_are_not_in_the_menu_without_the_right_to_mass_mail(client, clock, role) -> None:
+    as_member(client, clock, role)
+    assert 'href="/pochta/sent"' not in client.get("/pochta/").text
+
+
+def test_mailing_of_others_stays_closed_to_a_replier(client, clock) -> None:
+    path = owners_sent_letter(client, clock)
+    as_member(client, clock, "replier")
+    assert client.get(path).status_code == 404
+
+
+def test_journal_stays_owner_only_for_a_mass_sender(sender) -> None:
+    assert sender.get("/pochta/journal").status_code == 403
+
+
+def test_mailings_page_has_no_journal_links(client, clock) -> None:
+    owners_sent_letter(client, clock)
+    as_member(client, clock, "sender")
+    assert "/pochta/journal" not in client.get("/pochta/sent").text
