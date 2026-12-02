@@ -14,7 +14,7 @@
 {% endblock %}
 {% block mail_content %}
 <div class="mx-head">
-  <div><h1>Подтверждение рассылки</h1><p>Тема: <strong>{{ draft.subject }}</strong></p></div>
+  <div><h1>Подтверждение рассылки</h1><p>Тема: <strong>{{ draft.subject }}</strong></p>{% if draft.files %}<p>Вложения: <strong>{{ draft.files | map(attribute="name") | join(", ") }}</strong></p>{% endif %}</div>
   <a class="back-link" href="/pochta/drafts/{{ draft.id }}">← Назад к предпросмотру</a>
 </div>
 {% if problem == "count" %}<p class="problem" role="alert">Число не совпало — рассылка не отправлена. Введите ровно столько, сколько адресатов получат письмо.</p>{% endif %}

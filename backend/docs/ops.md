@@ -308,13 +308,21 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   Variables: `{{name}}` (the name from «Имя <адрес>», otherwise the default greeting), `{{email}}`;
   an unknown variable is an error. «Предпросмотр теста себе» goes only to the address the person
   saved on the section's main page and is open to «может отвечать» too.
-- **Limits** (`/pochta/settings`, owner): per person 20 an hour and 50 a day; one letter a day to
+- **Attachments** (`mail_files.py`): up to 5 files, PDF, DOCX, JPG or PNG by content (not by name),
+  10 MB together per letter; every recipient gets them in their own letter (Resend takes 40 MB after
+  Base64). They are saved with the draft in `$DATA_DIR/mail-out-files/` (table `mail_draft_files`,
+  the same 2 GB quota as inbound files), a test to self carries the same files, and a changed file
+  needs a new test. `mail_sent.attachments` keeps the file names of every letter that went out;
+  `/pochta/sent` and the draft page show them.
+- **Limits** (`/pochta/settings`, owner; the defaults hold until the owner saves the form): per
+  person 80 an hour and 80 a day, so a mailing to the 57-address press list fits; one letter a day to
   the same address (replies in a thread the person started are exempt — used by the inbox); the same
-  subject and text never twice to the same address; more than 5 recipients — owner
-  only; the whole service 90 a day (Resend free plan: 100). Over the global cap the
+  subject and text never twice to the same address; more than 5 recipients — «может рассылать»
+  and the owner; the whole service 90 a day (Resend free plan: 100). Over the global cap the
   send stops and the owner gets one Telegram message a day from the login bot (the owner must have
   pressed Start in it once). Only successful sends count. A second click on «Отправить» does
-  nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient.
+  nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient;
+  a 429 from Resend (10 requests a second) is retried once after its `retry-after`.
 - **Mass mail** (more than one address, whoever it goes to; a test to self is not mass mail, a
   reply goes to one address only).
   «Отправить» on the preview is replaced by «Отправить тест себе»: the same letter goes only to the

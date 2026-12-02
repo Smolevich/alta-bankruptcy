@@ -33,8 +33,8 @@
     </span>
   </summary>
   <div class="inner">
-    <table class="list"><thead><tr><th>Кому</th><th>Итог</th></tr></thead><tbody>
-    {% for row in item.deliveries %}<tr><td>{{ row.recipient }}</td><td>{% if row.ok %}<span class="pill ok">ушло</span>{% else %}<span class="pill bad">{{ row.error or "не ушло" }}</span>{% endif %}</td></tr>{% endfor %}
+    <table class="list"><thead><tr><th>Кому</th><th>Вложения</th><th>Итог</th></tr></thead><tbody>
+    {% for row in item.deliveries %}<tr><td>{{ row.recipient }}</td><td>{{ row.attachments | join(", ") or "—" }}</td><td>{% if row.ok %}<span class="pill ok">ушло</span>{% else %}<span class="pill bad">{{ row.error or "не ушло" }}</span>{% endif %}</td></tr>{% endfor %}
     </tbody></table>
     <div class="actions"><a class="btn ghost" href="/pochta/drafts/{{ item.draft_id }}">Открыть письмо</a></div>
   </div>
