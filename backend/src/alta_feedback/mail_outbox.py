@@ -344,8 +344,17 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         version = version_of(request, draft)
         incoming = mail.store.incoming(draft["inbound_id"]) if draft.get("inbound_id") else None
         headers = reply_headers(incoming) if incoming and not draft["test"] else {}
-        attachments = mail.store.attachments_of(draft)
-        names = [item.name for item in attachments]
+        names = [item["name"] for item in draft.get("files", [])]
+        try:
+            attachments = mail.store.attachments_of(draft)
+        except OSError:
+            # A file gone from disk fails the letter instead of leaving the draft «sending» for ever.
+            for recipient in allowed:
+                mail.store.record_sent(
+                    draft, recipient.email, digest, False, "", "вложение пропало с сервера",
+                    request.app.state.clock(), version, names,
+                )
+            return 0
         delivered = 0
         for recipient in allowed:
             letter = letter_for(draft["subject"], draft["body"], recipient, settings)

@@ -275,6 +275,14 @@ def test_attachments_over_the_size_cap_are_refused(sender) -> None:
     assert preview(sender, files=[("big.pdf", big)]).status_code == 400
 
 
+def test_file_missing_on_disk_fails_the_letter_instead_of_hanging(sender, resend) -> None:
+    path = draft_path(sender, files=[("press-release.pdf", PDF)])
+    for stored in sender.app.state.mail.store.outgoing_dir.iterdir():
+        stored.unlink()
+    send(sender, path)
+    assert (resend.sent, "Не отправилось" in sender.get(path).text) == ([], True)
+
+
 def test_test_to_self_carries_the_attachment(sender, resend) -> None:
     set_own_address(sender)
     send_test_to_self(sender, draft_path(sender, to=MANY, files=[("press-release.pdf", PDF)]))

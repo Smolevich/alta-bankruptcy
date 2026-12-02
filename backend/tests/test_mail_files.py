@@ -3,12 +3,22 @@ import json
 import urllib.request
 import zipfile
 
+from PIL import Image
+
 from alta_feedback import mail_send
 from alta_feedback.mail_files import TOTAL_MAX, Attachment, check_attachments, clean_name, kind_of
 from alta_feedback.mail_send import Outgoing, ResendSender
 
 PDF = b"%PDF-1.4\n%%EOF\n"
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+
+def image_bytes(fmt: str, **save) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(out, format=fmt, **save)
+    return out.getvalue()
+
+
+PNG = image_bytes("PNG")
 
 
 def docx_bytes() -> bytes:
@@ -39,6 +49,21 @@ def test_name_loses_its_path() -> None:
 
 def test_jpeg_extension_is_normalised() -> None:
     assert clean_name("scan.JPEG", "jpg") == "scan.jpg"
+
+
+def test_name_loses_bidi_controls() -> None:
+    assert "\u202e" not in clean_name("release\u202efdp.exe.pdf", "pdf")
+
+
+def test_photo_goes_out_without_exif() -> None:
+    exif = Image.Exif()
+    exif[0x010F] = "PhonemakerGPS"
+    [photo], _ = check_attachments([("p.jpg", image_bytes("JPEG", exif=exif.tobytes()))])
+    assert b"PhonemakerGPS" not in photo.data
+
+
+def test_broken_image_is_refused() -> None:
+    assert check_attachments([("p.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)])[1]
 
 
 def test_more_than_five_files_are_refused() -> None:
