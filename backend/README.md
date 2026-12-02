@@ -2,7 +2,7 @@
 
 The service behind https://alta.smolevich.com: it serves the site built from the repository root
 and handles the forms (corrections, «Where did you open an account» reports, material proposals,
-cases, queue marks on the Poštanska branch map), the public stats and JSON, the moderation API and
+cases, questions to AOD, queue marks on the Poštanska branch map), the public stats and JSON, the moderation API and
 the AOD PDF archive.
 
 The code is open so anyone can check what it stores: see [`docs/privacy.md`](../docs/privacy.md).

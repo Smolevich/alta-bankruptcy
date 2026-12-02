@@ -23,9 +23,9 @@ IP_SALT=dev ADMIN_TOKEN=dev uv run uvicorn --factory alta_feedback.main:create_a
   `mail_web.py` routes; `docs/ops.md`). It is the one part that
   stores who a person is (Telegram id and name) — see `docs/privacy.md`.
 - Forms: corrections `POST /`, account reports `/account` (stats `/account/stats`, JSON
-  `/api/accounts/public`), proposals and cases `/predlozheniya/`, queue marks `/api/queue`. What each
+  `/api/accounts/public`), proposals and cases `/predlozheniya/`, questions to AOD `/voprosy-aod/` (`aod_questions.py`), queue marks `/api/queue`. What each
   stores: `docs/privacy.md` at the repo root. Moderation API and Access setup: `docs/ops.md`.
-- Free text of account reports, queue marks and cases goes through `accounts.scrub_pii` (keep it on
+- Free text of account reports, queue marks, cases and questions to AOD goes through `accounts.scrub_pii` (keep it on
   any new field there); formatted text only through
   `richtext.sanitize`. Public output never includes `contact`, `ip_hash`, `user_agent_short` or
   `created_at`.
