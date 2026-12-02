@@ -97,7 +97,7 @@ jobs:
         run: uv export --frozen --no-hashes --no-emit-project -o /tmp/requirements.txt && uvx --from 'pip-audit==2.9.0' pip-audit --disable-pip --no-deps -r /tmp/requirements.txt
       - run: uv run --frozen ruff check src tests
       - run: uv run --frozen pytest -q
-      - run: node --test tests/js/filters.test.js
+      - run: node --test tests/js/*.test.js
       # The editor bundle is built from editor/ and committed; audit its lockfile too.
       - name: Dependency audit (editor)
         run: npm audit --audit-level=high --prefix editor

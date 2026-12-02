@@ -6,6 +6,13 @@
   .compose form.panel label:first-of-type { margin-top: 4px; }
   .compose textarea#body { min-height: 300px; }
   .to-fixed { padding: 12px 14px; border-radius: 6px; background: var(--paper-2); font-size: 15px; overflow-wrap: anywhere; }
+  .files { list-style: none; margin: 8px 0 0; padding: 0; }
+  .files:empty { display: none; }
+  .files li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
+  .files li span:first-child { flex: 1; min-width: 0; }
+  .files li button { min-height: 30px; padding: 0 10px; font-size: 13px; }
+  .files-note { margin: 6px 0 0; font-size: 13px; color: var(--danger); }
+  .files-note:empty { display: none; }
   .vars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
   .vars code { padding: 2px 8px; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 13px; }
   .sign-radio { position: absolute; opacity: 0; pointer-events: none; }
@@ -51,8 +58,10 @@
       <div class="seg">{% for code, title in signature_langs.items() %}<label for="signature-lang-{{ code }}">{{ code | upper }} · {{ title }}</label>{% endfor %}</div>
       {% for code, sign in signatures.items() %}<div class="sign-text" data-sign="{{ code }}" aria-live="polite">{{ sign.closing }}<br><strong>{{ sign.name }}</strong><br>{{ sign.about }}<br>{{ reply_to }}</div>{% endfor %}
     </div>
-    <label for="attachments">Вложения<span class="hint">PDF, DOCX, JPG или PNG, до {{ files_max }} файлов, вместе до {{ total_mb }} МБ. Каждый адресат получит их в своём письме.{% if errors %} Если файлы были выбраны, выберите их снова.{% endif %}</span></label>
-    <input type="file" id="attachments" name="attachments" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png">
+    <label for="attachments">Вложения<span class="hint">PDF, DOCX, JPG или PNG, до {{ files_max }} файлов, вместе до {{ total_mb }} МБ. Каждый адресат получит их в своём письме. Файлы можно добавлять по одному: выбранные копятся в списке ниже.{% if errors %} Если файлы были выбраны, выберите их снова.{% endif %}</span></label>
+    <input type="file" id="attachments" name="attachments" multiple data-collect data-max-files="{{ files_max }}" data-max-bytes="{{ total_mb * 1024 * 1024 }}" accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png">
+    <ul class="files" data-file-list aria-label="Выбранные вложения"></ul>
+    <p class="files-note" data-file-note role="status"></p>
     <div class="vars">Подстановки: {% for name, about in variables.items() %}<span><code>{{ "{{" ~ name ~ "}}" }}</code> {{ about }}</span>{% endfor %}</div>
     <div class="actions">
       <button type="submit" name="mode" value="send">Предпросмотр</button>
