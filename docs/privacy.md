@@ -62,7 +62,23 @@ reuse.
 
 Every page loads Cloudflare Web Analytics (`static.cloudflareinsights.com/beacon.min.js`, token in
 `astro.config.mjs` and `templates/base.html`). It sets no cookies and reports page views and
-performance to Cloudflare. There is no Google Analytics or other counter.
+performance to Cloudflare. There is no Google Analytics.
+
+The reference pages (the Astro build; not the backend forms, the admin pages or `/pochta/`) also
+run an own visit counter, the one the LaVioLab sites use for the analytics.smolevich.com dashboard
+(`src/scripts/site-counter.ts`, loaded from `src/components/Footer.astro`). Once per tab it posts to
+the same-origin `/api/arrival`, a Cloudflare Worker in Stas's account with its own D1 database:
+
+- the referrer, the landing page's `utm_source` and `utm_medium`, the landing path and the page
+  language; Cloudflare adds the country, the Worker the browser family and device type from the
+  User-Agent (the raw header is not stored);
+- clicks recognised by `src/lib/site-clicks.mjs`: a link to a form (`/account`, `/voprosy-aod/`,
+  `/predlozheniya/`), a PDF from `public/docs/`, a link to another site (its domain only); each
+  click carries where the visit in that tab began.
+
+No IP, no cookie and no identifier: two rows cannot be tied to one person. The browser keeps, in
+`sessionStorage` until the tab is closed, a note that the visit was counted and where it began. A
+browser opened once with `?team=1` is marked as ours in `localStorage` and counted apart.
 
 Cloudflare proxies all traffic and therefore sees visitors' IP addresses under its own terms; the
 site does not receive those logs.
