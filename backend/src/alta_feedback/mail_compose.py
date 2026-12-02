@@ -221,7 +221,7 @@ def draft_version(
         ",".join(sorted(VARIABLES)),
         *(f"{key}={settings[key]}" for key in TEXT_SETTINGS),
         *files,
-        f"signature_lang={lang}",
+        f"signature_lang={signature_lang(lang)}",
         *SIGNATURE_TEXTS[signature_lang(lang)].values(),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()

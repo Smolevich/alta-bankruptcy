@@ -252,6 +252,19 @@ def test_compose_form_offers_the_signature_language_with_serbian_chosen(sender) 
     assert checked == [("sr", " checked"), ("ru", ""), ("en", "")]
 
 
+def test_compose_form_shows_the_full_signature_of_each_language(sender) -> None:
+    page = sender.get("/pochta/compose").text
+    blocks = dict(re.findall(r'data-sign="([a-z]+)"[^>]*>(.*?)</div>', page))
+    assert (sorted(blocks), SERBIAN_SIGNATURE in blocks["sr"], SERBIAN_ABOUT in blocks["sr"]) == (
+        ["en", "ru", "sr"], True, True
+    )
+
+
+def test_draft_page_shows_the_signature_that_will_go_out(sender) -> None:
+    page = sender.get(draft_path(sender)).text
+    assert all(part in page for part in ("по-сербски", SERBIAN_SIGNATURE, SERBIAN_ABOUT))
+
+
 def test_live_preview_shows_the_chosen_signature(sender) -> None:
     data = {"subject": "Тема", "body": "Текст", "signature_lang": "en", "csrf": csrf(sender)}
     frame = sender.post("/pochta/compose/preview", data=data, headers=ORIGIN).text

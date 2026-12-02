@@ -8,6 +8,13 @@
   .to-fixed { padding: 12px 14px; border-radius: 6px; background: var(--paper-2); font-size: 15px; overflow-wrap: anywhere; }
   .vars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
   .vars code { padding: 2px 8px; border-radius: 4px; background: var(--paper-2); color: var(--ink); font-size: 13px; }
+  .sign-radio { position: absolute; opacity: 0; pointer-events: none; }
+  .sign-text { display: none; margin-top: 10px; padding: 12px 14px; border-radius: 6px; background: var(--paper-2); font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+  {% for code in signature_langs %}
+  #signature-lang-{{ code }}:checked ~ .seg label[for=signature-lang-{{ code }}] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(27, 36, 48, 0.18); }
+  #signature-lang-{{ code }}:focus-visible ~ .seg label[for=signature-lang-{{ code }}] { outline: 2px solid var(--accent); }
+  #signature-lang-{{ code }}:checked ~ .sign-text[data-sign={{ code }}] { display: block; }
+  {% endfor %}
   .live { position: sticky; top: 76px; }
   .live-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
   .live-head h2 { margin: 0; font-size: 20px; }
@@ -39,8 +46,10 @@
     <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>
     <textarea id="body" name="body" rows="12">{{ values.body or "" }}</textarea>
     <label id="signature-lang-label">Язык подписи<span class="hint">«С уважением», название группы и подписи ссылок внизу письма. Подпись та же, что в письмах группы в AOD.</span></label>
-    <div class="seg" role="radiogroup" aria-labelledby="signature-lang-label">
-      {% for code, title in signature_langs.items() %}<input type="radio" id="signature-lang-{{ code }}" name="signature_lang" value="{{ code }}"{% if code == signature_lang %} checked{% endif %}><label for="signature-lang-{{ code }}">{{ code | upper }} · {{ title }}</label>{% endfor %}
+    <div class="sign-pick" role="radiogroup" aria-labelledby="signature-lang-label">
+      {% for code in signature_langs %}<input class="sign-radio" type="radio" id="signature-lang-{{ code }}" name="signature_lang" value="{{ code }}"{% if code == signature_lang %} checked{% endif %}>{% endfor %}
+      <div class="seg">{% for code, title in signature_langs.items() %}<label for="signature-lang-{{ code }}">{{ code | upper }} · {{ title }}</label>{% endfor %}</div>
+      {% for code, sign in signatures.items() %}<div class="sign-text" data-sign="{{ code }}" aria-live="polite">{{ sign.closing }}<br><strong>{{ sign.name }}</strong><br>{{ sign.about }}<br>{{ reply_to }}</div>{% endfor %}
     </div>
     <label for="attachments">Вложения<span class="hint">PDF, DOCX, JPG или PNG, до {{ files_max }} файлов, вместе до {{ total_mb }} МБ. Каждый адресат получит их в своём письме.{% if errors %} Если файлы были выбраны, выберите их снова.{% endif %}</span></label>
     <input type="file" id="attachments" name="attachments" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png">
