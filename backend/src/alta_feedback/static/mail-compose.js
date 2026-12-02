@@ -10,8 +10,11 @@
 
   async function redraw() {
     const ticket = ++asked;
-    const data = new URLSearchParams(new FormData(form));
-    data.delete("mode");
+    const fields = new FormData(form);
+    // Files go up only with «Предпросмотр», not on every keystroke.
+    fields.delete("attachments");
+    fields.delete("mode");
+    const data = new URLSearchParams(fields);
     if (state) state.textContent = "Обновляется…";
     try {
       const response = await fetch(form.dataset.livePreview, {

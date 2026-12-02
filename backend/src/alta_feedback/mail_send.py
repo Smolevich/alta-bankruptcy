@@ -1,14 +1,19 @@
 """Network edges of the «Почта» section: Resend for email, the bot for a notice to the owner."""
 
+import base64
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from alta_feedback.mail_files import Attachment
+
 RESEND_URL = "https://api.resend.com/emails"
+RETRY_WAIT_MAX = 5.0
 DEFAULT_FROM = "contact@alta.smolevich.com"
 
 
@@ -21,6 +26,7 @@ class Outgoing:
     text: str
     idempotency_key: str
     headers: dict[str, str] = field(default_factory=dict)
+    attachments: tuple[Attachment, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -44,7 +50,7 @@ def from_address(name: str, address: str) -> str:
 
 
 class ResendSender:
-    def __init__(self, api_key: str, address: str = DEFAULT_FROM, timeout: float = 15.0) -> None:
+    def __init__(self, api_key: str, address: str = DEFAULT_FROM, timeout: float = 30.0) -> None:
         self.api_key = api_key
         self.address = address
         self.timeout = timeout
@@ -65,6 +71,7 @@ class ResendSender:
                 "html": mail.html,
                 "text": mail.text,
                 **({"headers": mail.headers} if mail.headers else {}),
+                **({"attachments": resend_attachments(mail.attachments)} if mail.attachments else {}),
             }
         ).encode()
         request = urllib.request.Request(
@@ -79,13 +86,41 @@ class ResendSender:
                 "User-Agent": "alta-mail/1",
             },
         )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                return SendResult(True, provider_id=str(json.load(response).get("id", "")))
-        except urllib.error.HTTPError as error:
-            return SendResult(False, error=f"Resend {error.code}: {provider_message(error)}")
-        except (urllib.error.URLError, TimeoutError, ValueError) as error:
-            return SendResult(False, error=f"нет связи с Resend: {type(error).__name__}")
+        result = SendResult(False, error="Resend 429")
+        for attempt in range(2):
+            try:
+                return self.post(request)
+            except urllib.error.HTTPError as error:
+                result = SendResult(False, error=f"Resend {error.code}: {provider_message(error)}")
+                if error.code != 429 or attempt:
+                    return result
+                # Over the per-second rate a mass send waits once; the Idempotency-Key keeps it from doubling.
+                time.sleep(retry_wait(error.headers.get("retry-after", "")))
+            except (urllib.error.URLError, TimeoutError, ValueError) as error:
+                return SendResult(False, error=f"нет связи с Resend: {type(error).__name__}")
+        return result
+
+    def post(self, request: urllib.request.Request) -> SendResult:
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            return SendResult(True, provider_id=str(json.load(response).get("id", "")))
+
+
+def resend_attachments(files: tuple[Attachment, ...]) -> list[dict[str, str]]:
+    return [
+        {
+            "filename": item.name,
+            "content": base64.b64encode(item.data).decode(),
+            "content_type": item.content_type,
+        }
+        for item in files
+    ]
+
+
+def retry_wait(raw: str) -> float:
+    try:
+        return min(max(float(raw), 0.0), RETRY_WAIT_MAX)
+    except ValueError:
+        return 1.0
 
 
 def provider_message(error: urllib.error.HTTPError) -> str:

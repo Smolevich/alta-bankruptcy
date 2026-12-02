@@ -44,6 +44,7 @@
     <dl class="facts">
       <dt>Тема</dt><dd><strong>{{ previews[0].letter.subject if previews else draft.subject }}</strong></dd>
       <dt>Адресатов</dt><dd>{{ draft.recipients | length }}</dd>
+      <dt>Вложения</dt><dd>{% if draft.files %}{% for file in draft.files %}{{ file.name }} ({{ (file.bytes / 1024) | round(0, "ceil") | int }} КБ){% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}нет{% endif %}</dd>
     </dl>
     {% if draft.status == "ready" %}
       {% if verdict.blocked %}
@@ -92,7 +93,7 @@
       <p class="note" role="status">{% if draft.status == "sent" %}Отправлено.{% elif draft.status == "failed" %}Не отправилось.{% else %}Отправляется…{% endif %}</p>
       {% if sent %}
       <ul class="went">
-      {% for item in sent %}<li><span>{{ item.recipient }}</span>{% if item.ok %}<span class="pill ok">ушло</span>{% else %}<span class="pill bad">{{ item.error }}</span>{% endif %}</li>{% endfor %}
+      {% for item in sent %}<li><span>{{ item.recipient }}{% if item.attachments %}<br><small class="muted">вложения: {{ item.attachments | join(", ") }}</small>{% endif %}</span>{% if item.ok %}<span class="pill ok">ушло</span>{% else %}<span class="pill bad">{{ item.error }}</span>{% endif %}</li>{% endfor %}
       </ul>
       {% endif %}
       <div class="actions"><a class="btn ghost" href="/pochta/">Во входящие</a>{% if viewer.can("sender") %}<a class="btn ghost" href="/pochta/compose">Новое письмо</a>{% endif %}</div>
