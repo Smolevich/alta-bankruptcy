@@ -762,3 +762,26 @@ def test_sent_letter_greets_once_when_the_body_starts_with_a_greeting(sender, re
 def test_preview_says_the_typed_greeting_was_removed(sender) -> None:
     page = sender.get(draft_path(sender, body="Здравствуйте, {{name}}.\n\nНовости.")).text
     assert "Текст начинался с приветствия" in page
+
+
+OTHER_PDF = b"%PDF-1.4\n% second\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+TWO_FILES = [("press-release.pdf", PDF), ("decision.pdf", OTHER_PDF)]
+
+
+def test_two_attachments_both_go_out_with_the_letter(sender, resend) -> None:
+    send(sender, draft_path(sender, files=TWO_FILES))
+    assert [item.name for item in resend.sent[0].attachments] == ["press-release.pdf", "decision.pdf"]
+
+
+def test_test_to_self_carries_every_attachment(sender, resend) -> None:
+    set_own_address(sender)
+    send_test_to_self(sender, draft_path(sender, to=MANY, files=TWO_FILES))
+    assert [item.name for item in resend.sent[-1].attachments] == ["press-release.pdf", "decision.pdf"]
+
+
+def test_mass_send_carries_every_attachment(sender, resend) -> None:
+    send(sender, draft_after_test(sender, to=MANY, files=TWO_FILES), count="6")
+    letters = [mail for mail in resend.sent if mail.to != OWN]
+    assert {tuple(item.name for item in mail.attachments) for mail in letters} == {
+        ("press-release.pdf", "decision.pdf")
+    }
