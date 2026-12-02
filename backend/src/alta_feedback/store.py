@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from alta_feedback.accounts import AccountReport
+from alta_feedback.aod_questions import AodQuestion
 from alta_feedback.casebook import CaseReport
 from alta_feedback.proposals import PUBLIC_STATUSES, Proposal
 from alta_feedback.queues import HIDDEN_STATUSES, QueueReport, Vote
@@ -116,6 +117,22 @@ CREATE TABLE IF NOT EXISTS queue_reports (
 CREATE INDEX IF NOT EXISTS queue_reports_time ON queue_reports (created_at);
 CREATE INDEX IF NOT EXISTS queue_reports_ip_time ON queue_reports (ip_hash, created_at);
 
+CREATE TABLE IF NOT EXISTS aod_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    question TEXT NOT NULL,
+    email TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    ip_hash TEXT NOT NULL,
+    user_agent_short TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    comment TEXT NOT NULL DEFAULT '',
+    updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS aod_questions_ip_time ON aod_questions (ip_hash, created_at);
+CREATE INDEX IF NOT EXISTS aod_questions_time ON aod_questions (created_at);
+
 CREATE TABLE IF NOT EXISTS pow_used (
     challenge TEXT PRIMARY KEY,
     expires_at INTEGER NOT NULL
@@ -160,6 +177,10 @@ COLUMNS = {
         "id", "created_at", "category", "summary", "filed", "result", "event_date", "sources", "own_url",
         "contact", "ip_hash", "user_agent_short", "status", "published", "files_published", "comment",
         "updated_at",
+    ),
+    "aod_questions": (
+        "id", "created_at", "topic", "question", "email", "lang", "ip_hash", "user_agent_short", "status",
+        "comment", "updated_at",
     ),
 }
 CASE_FILE_COLUMNS = ("case_id", "name", "kind", "bytes")
@@ -365,6 +386,29 @@ class Store:
             if db.execute("DELETE FROM case_stories WHERE id = ?", (item_id,)).rowcount != 1:
                 return None
             return names
+
+    def add_aod_question(self, item: AodQuestion, ip_hash: str, user_agent: str, now: datetime) -> int:
+        with self.connect() as db:
+            cur = db.execute(
+                "INSERT INTO aod_questions (created_at, topic, question, email, lang, ip_hash,"
+                " user_agent_short) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (iso(now), item.topic, item.question, item.email, item.lang, ip_hash, user_agent),
+            )
+            return int(cur.lastrowid or 0)
+
+    def update_aod_question(self, item_id: int, changes: dict[str, str], now: datetime) -> bool:
+        """changes: already validated fields (aod_questions.EDITOR_FIELDS)."""
+        assignments = ", ".join(f"{column} = ?" for column in changes)
+        with self.connect() as db:
+            cur = db.execute(
+                f"UPDATE aod_questions SET {assignments}, updated_at = ? WHERE id = ?",
+                (*changes.values(), iso(now), item_id),
+            )
+            return cur.rowcount == 1
+
+    def delete_aod_question(self, item_id: int) -> bool:
+        with self.connect() as db:
+            return db.execute("DELETE FROM aod_questions WHERE id = ?", (item_id,)).rowcount == 1
 
     def recent_from(
         self, ip_hash: str, now: datetime, window: timedelta, table: str = "suggestions"

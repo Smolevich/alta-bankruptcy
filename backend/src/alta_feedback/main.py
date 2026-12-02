@@ -30,7 +30,7 @@ from starlette.responses import (
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from alta_feedback import casebook, proposals, queues, uploads
+from alta_feedback import aod_questions, casebook, proposals, queues, uploads
 from alta_feedback.accounts import (
     ACCOUNT_STATUSES,
     ACCOUNT_TYPES,
@@ -903,6 +903,103 @@ def to_slash(path: str) -> Callable[[Request], Awaitable[Response]]:
     return handler
 
 
+def aod_page(
+    request: Request, lang: str, values: dict, errors: list[str], status_code: int = 200,
+) -> HTMLResponse:
+    t = aod_questions.TEXTS[lang]
+    return render(
+        "aod_questions.html", status_code=status_code, headers=PROPOSALS_PAGE_HEADERS, t=t,
+        c=casebook.TEXTS[lang], html_lang=t["html_lang"], action=aod_questions.page_path(lang),
+        faq=aod_questions.faq_path(lang), home=aod_questions.site_home(lang), topics=aod_questions.TOPICS,
+        question_max=aod_questions.QUESTION_MAX, email_max=aod_questions.EMAIL_MAX, values=values,
+        errors=errors, sent=number_param(request, "sent"),
+        pow=new_challenge(request), pow_ttl=int(CHALLENGE_TTL.total_seconds()),
+    )
+
+
+def aod_view(lang: str) -> Callable[[Request], Awaitable[HTMLResponse]]:
+    async def handler(request: Request) -> HTMLResponse:
+        return aod_page(request, lang, {}, [])
+
+    return handler
+
+
+def aod_submit(lang: str) -> Callable[[Request], Awaitable[Response]]:
+    """Same protection as the proposal form: honeypot, bot check, five an hour per IP hash."""
+    async def handler(request: Request) -> Response:
+        form = {key: str(value) for key, value in (await request.form()).items()}
+        path = aod_questions.page_path(lang)
+        if is_bot(form):
+            return RedirectResponse(path, status_code=303)
+        question, errors = aod_questions.parse_question(form, lang)
+        now = datetime.now(UTC)
+        pow_error = casebook.TEXTS[lang]["errors"]["pow"]
+        solved = verify_payload(request.app.state.pow_key, form.get("altcha", ""), now)
+        if solved is None:
+            errors.append(pow_error)
+        if errors:
+            return aod_page(request, lang, form, errors, status_code=400)
+        store: Store = request.app.state.store
+        ip_hash = ip_hash_of(request)
+        if store.recent_from(ip_hash, now, RATE_WINDOW, table="aod_questions") >= RATE_LIMIT:
+            text = aod_questions.TEXTS[lang]
+            return render(
+                "limit.html", status_code=429, headers=NOINDEX, html_lang=text["html_lang"],
+                limit_title=text["limit_title"], limit_text=text["limit"], return_url=path, back=text["back"],
+            )
+        if not store.claim_challenge(solved.challenge, solved.expires_at, now):
+            return aod_page(request, lang, form, [pow_error], status_code=400)
+        user_agent = request.headers.get("user-agent", "")[:UA_MAX]
+        item_id = store.add_aod_question(question, ip_hash, user_agent, now)
+        store.forget_old_traces(now - TRACE_TTL)
+        return RedirectResponse(f"{path}?sent={item_id}", status_code=303)
+
+    return handler
+
+
+async def admin_update_aod_question(request: Request) -> JSONResponse:
+    if not await authorized(request, via_access=True):
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    changes, error = aod_questions.parse_editor_update(body)
+    if error:
+        return JSONResponse({"error": error}, status_code=400)
+    item_id = int(request.path_params["id"])
+    if not request.app.state.store.update_aod_question(item_id, changes, datetime.now(UTC)):
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return JSONResponse({"id": item_id, **changes})
+
+
+async def admin_delete_aod_question(request: Request) -> JSONResponse:
+    if not await authorized(request, via_access=True):
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    item_id = int(request.path_params["id"])
+    if not request.app.state.store.delete_aod_question(item_id):
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return JSONResponse({"id": item_id, "deleted": True})
+
+
+def aod_routes() -> list[Route]:
+    routes: list[Route] = []
+    for lang in aod_questions.LANGS:
+        path = aod_questions.page_path(lang)
+        routes += [
+            Route(path, aod_view(lang), methods=["GET"]),
+            Route(path, aod_submit(lang), methods=["POST"]),
+            Route(path.rstrip("/"), to_slash(path), methods=["GET"]),
+        ]
+    statuses = frozenset(aod_questions.STATUSES)
+    # Under /admin/proposals: that prefix is what Cloudflare Access protects.
+    return routes + [
+        Route("/admin/proposals/aod", admin_list("aod_questions", statuses, True), methods=["GET"]),
+        Route("/admin/proposals/aod/{id:int}", admin_update_aod_question, methods=["POST"]),
+        Route("/admin/proposals/aod/{id:int}", admin_delete_aod_question, methods=["DELETE"]),
+    ]
+
+
 async def proposals_admin_page(request: Request) -> HTMLResponse:
     """Shell without data: the script takes proposals from /admin/proposals, login is Cloudflare Access."""
     return render(
@@ -910,6 +1007,8 @@ async def proposals_admin_page(request: Request) -> HTMLResponse:
         c=casebook.TEXTS["ru"], case_statuses=casebook.STATUSES, case_status_labels=casebook.ADMIN_STATUSES,
         statuses=proposals.STATUSES, targets=proposals.TARGETS, url_max=proposals.URL_MAX,
         comment_max=proposals.COMMENT_MAX, access_on=request.app.state.access is not None,
+        aod_statuses=aod_questions.STATUSES, aod_status_labels=aod_questions.ADMIN_STATUSES,
+        aod_topics=aod_questions.TEXTS["ru"]["topics"],
     )
 
 
@@ -1044,6 +1143,7 @@ def create_app(
             *page_routes,
             *slash_twins(page_routes),
             *proposal_routes(),
+            *aod_routes(),
             *mail_routes(templates),
             Mount("/docs/aod", app=ArchiveFiles(aod_public, load_manifest()), name="aod"),
             # Last: anything not among the routes above is looked up in the built reference.

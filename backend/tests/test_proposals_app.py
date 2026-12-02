@@ -244,7 +244,7 @@ def test_admin_script_is_served(client) -> None:
 def test_admin_selects_get_the_site_dropdown(client) -> None:
     page = client.get("/predlozheniya/admin/").text
     assert '<script src="/static/select-combo.js"></script>' in page
-    assert '<select name="status">' not in page and page.count('<select name="status" data-combo>') == 2
+    assert '<select name="status">' not in page and page.count('<select name="status" data-combo>') == 3
 
 
 @pytest.mark.parametrize(
