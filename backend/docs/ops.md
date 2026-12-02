@@ -318,7 +318,8 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
 - **Signature** (`mail_compose.SIGNATURE_TEXTS`): the same two lines as the group's letters to AOD
   («Група поверилаца ALTA BANKE A.D. BEOGRAD – U STEČAJU» and what the group is), in the language picked
   on the compose form: SR (default), RU or EN. The language also sets «С уважением», the sender name and
-  the footer link labels; the reply address and links stay. The choice is stored in
+  the footer link labels; the reply address and links stay. The form shows the full signature under
+  the switch, and the draft page repeats it. The choice is stored in
   `mail_drafts.signature_lang` and `mail_sent.signature_lang` (NULL = a letter from before, Russian),
   a test to self is signed the same way, and a test in another language does not clear a mailing.
 - **Limits** (`/pochta/settings`, owner; the defaults hold until the owner saves the form): per

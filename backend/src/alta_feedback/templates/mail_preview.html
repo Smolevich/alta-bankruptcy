@@ -44,7 +44,7 @@
     <dl class="facts">
       <dt>Тема</dt><dd><strong>{{ previews[0].letter.subject if previews else draft.subject }}</strong></dd>
       <dt>Адресатов</dt><dd>{{ draft.recipients | length }}</dd>
-      <dt>Подпись</dt><dd>{{ signature_langs[draft.signature_lang] }}</dd>
+      <dt>Подпись</dt><dd>{{ signature_langs[draft.signature_lang] }}:<br>{{ signature.closing }}<br><strong>{{ signature.name }}</strong><br>{{ signature.about }}</dd>
       <dt>Вложения</dt><dd>{% if draft.files %}{% for file in draft.files %}{{ file.name }} ({{ (file.bytes / 1024) | round(0, "ceil") | int }} КБ){% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}нет{% endif %}</dd>
     </dl>
     {% if draft.status == "ready" %}
