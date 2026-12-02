@@ -184,9 +184,16 @@ Depositors send questions to AOD (Agencija za osiguranje depozita) at
 Protection as on the proposal form: honeypot, the proof-of-work checkbox, 5 an hour per IP hash. Nothing
 is public; the page is `noindex`.
 
-Weekly cycle: remove duplicates (`duplicate`), mark what AOD has already answered (`answered`), send the
-rest to AOD as one list and mark it `sent`. Statuses: `new`, `in_review`, `duplicate`, `answered`, `sent`,
-`rejected`, `test`, `spam`; a private comment per question (e.g. «как №12» or a link to AOD's answer).
+Nothing is sent to AOD automatically: a person writes and sends the letter. Weekly cycle: remove
+duplicates (`duplicate`), mark what AOD has already answered (`answered`, needs `answer_url`), put the
+rest into the letter and mark each `sent` with its number in the letter (`letter_item`) and the letter date
+(`letter_date`, `YYYY-MM-DD`); junk is `spam` («мусор»). Statuses: `new`, `in_review`, `duplicate`,
+`answered`, `sent`, `rejected`, `test`, `spam`; plus a private comment.
+
+Export for the working group: the «Выгрузить CSV для РГ» button on the admin page, or
+`GET /admin/proposals/aod/export` (CSV with a BOM; `?format=json` for JSON). Every question with topic,
+text, status and the mark in words («вошёл в вопрос № 3 письма от 09.12.2026», «уже был ответ: <link>»,
+«мусор»); no e-mail, IP hash or browser.
 
 Admin page: `/predlozheniya/admin/?type=aod` (or «Тип» → «Вопросы в AOD»), same Access sign-in. From the
 terminal (token as above, the API is behind Access):
@@ -195,7 +202,7 @@ terminal (token as above, the API is behind Access):
 printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
   'curl -fsS -H @- "http://127.0.0.1:8102/admin/proposals/aod?status=new"' | jq
 printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
-  'curl -fsS -H @- -H "Content-Type: application/json" -d "{\"status\":\"sent\"}" \
+  'curl -fsS -H @- -H "Content-Type: application/json" -d "{\"status\":\"sent\",\"letter_item\":\"3\",\"letter_date\":\"2026-12-09\"}" \
      http://127.0.0.1:8102/admin/proposals/aod/12'
 # remove for good (test entries)
 printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=yes bot-server \
@@ -203,7 +210,8 @@ printf 'Authorization: Bearer %s\n' "$ADMIN_TOKEN" | ssh -o ClearAllForwardings=
 ```
 
 An item: `{id, created_at, topic, question, email, lang, ip_hash, user_agent_short, status, comment,
-updated_at}`. The POST takes `status` and/or `comment`.
+updated_at, letter_item, letter_date, answer_url}`. The POST takes any subset of `status`, `comment`,
+`letter_item`, `letter_date`, `answer_url`; `sent` and `answered` are refused without their fields.
 
 ## Public JSON
 

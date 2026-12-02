@@ -234,9 +234,10 @@
     f("meta").textContent = `№${item.id} · ${day(item.created_at)} · язык формы: ${item.lang}`;
     f("email").textContent = item.email || "—";
     f("question").textContent = item.question;
+    f("mark").textContent = aodMark(item);
     const form = row.querySelector("form");
     form.elements.status.value = item.status;
-    form.elements.comment.value = item.comment || "";
+    for (const name of AOD_FIELDS) form.elements[name].value = item[name] || "";
     row.classList.toggle("is-new", item.status === "new");
     form.addEventListener("submit", (event) => saveAod(event, item, row));
     f("delete").addEventListener("click", () => removeAod(item, row));
@@ -246,7 +247,8 @@
     event.preventDefault();
     const form = event.target;
     const note = row.querySelector('[data-f="saved"]');
-    const changes = { status: form.elements.status.value, comment: form.elements.comment.value.trim() };
+    const changes = { status: form.elements.status.value };
+    for (const name of AOD_FIELDS) changes[name] = form.elements[name].value.trim();
     note.className = "saved"; note.textContent = "Сохраняю…";
     try {
       await api(`/admin/proposals/aod/${item.id}`, {
@@ -254,10 +256,38 @@
       });
       Object.assign(item, changes);
       row.classList.toggle("is-new", item.status === "new");
+      row.querySelector('[data-f="mark"]').textContent = aodMark(item);
       note.textContent = "Сохранено";
       counts();
     } catch (error) {
       note.className = "saved err"; note.textContent = error.message;
+    }
+  }
+
+  // Same wording as aod_questions.mark on the server, which the CSV export uses.
+  function aodMark(item) {
+    if (item.status === "sent" && item.letter_item && item.letter_date) {
+      const [y, m, d] = item.letter_date.split("-");
+      return `Пометка: вошёл в вопрос № ${item.letter_item} письма от ${d}.${m}.${y}`;
+    }
+    if (item.status === "answered" && item.answer_url) return `Пометка: уже был ответ: ${item.answer_url}`;
+    return `Пометка: ${labels.aod_statuses[item.status] || item.status}`;
+  }
+
+  // The CSV goes through the same authenticated request as the list, then is saved from a blob.
+  async function exportAod() {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    try {
+      const response = await fetch("/admin/proposals/aod/export", { headers, cache: "no-store", redirect: "manual" });
+      if (!response.ok) throw new Error(response.type === "opaqueredirect" ? RELOGIN : `HTTP ${response.status}`);
+      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await response.blob());
+      a.download = name ? name[1] : "aod-questions.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch (error) {
+      say(error.message, true);
     }
   }
 
@@ -272,6 +302,8 @@
       row.querySelector('[data-f="saved"]').textContent = error.message;
     }
   }
+
+  const AOD_FIELDS = ["letter_item", "letter_date", "answer_url", "comment"];
 
   // Each kind: its list endpoint, status filter, row template, filler and heading.
   const KINDS = {
@@ -321,7 +353,9 @@
     kind = KINDS[$("kind").value] ? $("kind").value : "material";
     for (const [name, spec] of Object.entries(KINDS)) $(spec.filter).hidden = name !== kind;
     $("heading").textContent = KINDS[kind].heading;
+    $("aod-export").hidden = kind !== "aod";
   }
+  $("aod-export").addEventListener("click", exportAod);
   $("kind").addEventListener("change", () => { chooseKind(); items = []; load(); });
   // ?type=case or ?type=aod opens that list straight away: handy to keep the link in bookmarks.
   const wanted = new URLSearchParams(window.location.search).get("type");
