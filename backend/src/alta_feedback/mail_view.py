@@ -182,6 +182,7 @@ class Mailing:
     author: str
     at: str
     test: bool
+    signature_lang: str = "ru"
     deliveries: list[Delivery] = field(default_factory=list)
 
     @property
@@ -199,7 +200,10 @@ def mailings(rows: list[dict]) -> list[Mailing]:
     for row in rows:
         author = row.get("name") or str(row["tg_id"])
         item = found.setdefault(
-            row["draft_id"], Mailing(row["draft_id"], row["subject"], author, row["at"], bool(row["test"])),
+            row["draft_id"], Mailing(
+                row["draft_id"], row["subject"], author, row["at"], bool(row["test"]),
+                row.get("signature_lang") or "ru",
+            ),
         )
         item.deliveries.append(
             Delivery(

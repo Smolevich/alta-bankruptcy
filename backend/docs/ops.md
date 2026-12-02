@@ -315,6 +315,11 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   files, and a changed file needs a new test. Photos are saved again without EXIF; a file missing
   from disk at send time fails the letter. `mail_sent.attachments` keeps the file names of every letter that went out;
   `/pochta/sent` and the draft page show them.
+- **Signature language** (`mail_compose.SIGNATURE_TEXTS`): the compose form picks SR (default), RU or
+  EN for «С уважением», the group name, the sender name and the footer link labels; the reply address
+  and links stay. RU uses the «Подпись» setting, SR and EN are fixed texts. The choice is stored in
+  `mail_drafts.signature_lang` and `mail_sent.signature_lang` (NULL = a letter from before, Russian),
+  a test to self is signed the same way, and a test in another language does not clear a mailing.
 - **Limits** (`/pochta/settings`, owner; the defaults hold until the owner saves the form): per
   person 80 an hour and 80 a day, so a mailing to the 57-address press list fits; one letter a day to
   the same address (replies in a thread the person started are exempt — used by the inbox); the same
