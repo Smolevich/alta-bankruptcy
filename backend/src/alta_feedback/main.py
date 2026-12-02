@@ -187,6 +187,7 @@ CASE_FILE_HEADERS = {
 }
 CASE_BODY_MAX = uploads.TOTAL_MAX + 2 * 1024 * 1024
 CASES_SHOWN = 500
+AOD_EXPORT_MAX = 20_000
 TOO_LARGE = "Слишком большой запрос"
 
 templates = Environment(
@@ -973,6 +974,21 @@ async def admin_update_aod_question(request: Request) -> JSONResponse:
     return JSONResponse({"id": item_id, **changes})
 
 
+async def admin_export_aod_questions(request: Request) -> Response:
+    """The whole list with triage marks for the working group, without e-mails: CSV (default) or JSON."""
+    if not await authorized(request, via_access=True):
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    items = request.app.state.store.since("0000", None, AOD_EXPORT_MAX, table="aod_questions")
+    rows = aod_questions.export_rows(items)
+    if request.query_params.get("format") == "json":
+        return JSONResponse({"count": len(rows), "items": rows}, headers={"Cache-Control": "no-store"})
+    name = f"aod-questions-{today_local().date().isoformat()}.csv"
+    return Response(
+        aod_questions.to_csv(rows), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+    )
+
+
 async def admin_delete_aod_question(request: Request) -> JSONResponse:
     if not await authorized(request, via_access=True):
         return JSONResponse({"error": "unauthorized"}, status_code=401)
@@ -995,6 +1011,7 @@ def aod_routes() -> list[Route]:
     # Under /admin/proposals: that prefix is what Cloudflare Access protects.
     return routes + [
         Route("/admin/proposals/aod", admin_list("aod_questions", statuses, True), methods=["GET"]),
+        Route("/admin/proposals/aod/export", admin_export_aod_questions, methods=["GET"]),
         Route("/admin/proposals/aod/{id:int}", admin_update_aod_question, methods=["POST"]),
         Route("/admin/proposals/aod/{id:int}", admin_delete_aod_question, methods=["DELETE"]),
     ]
