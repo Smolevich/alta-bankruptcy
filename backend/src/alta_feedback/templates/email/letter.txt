@@ -2,10 +2,10 @@
 
 {{ letter.body_text }}
 
-С уважением,
-{{ settings.signature_name }}
+{{ sign.closing }}
+{{ sign.name }}
 {{ reply_to }}
 
-Канал: {{ settings.link_channel }}
-Группа: {{ settings.link_group }}
-Сайт: {{ settings.link_site }}
+{{ sign.channel }}: {{ settings.link_channel }}
+{{ sign.group }}: {{ settings.link_group }}
+{{ sign.site }}: {{ settings.link_site }}

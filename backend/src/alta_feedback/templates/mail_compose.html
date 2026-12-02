@@ -38,6 +38,10 @@
     <input type="text" id="subject" name="subject" maxlength="200" value="{{ values.subject or '' }}">
     <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>
     <textarea id="body" name="body" rows="12">{{ values.body or "" }}</textarea>
+    <label id="signature-lang-label">Язык подписи<span class="hint">«С уважением», название группы и подписи ссылок внизу письма. По-русски — подпись из настроек раздела.</span></label>
+    <div class="seg" role="radiogroup" aria-labelledby="signature-lang-label">
+      {% for code, title in signature_langs.items() %}<input type="radio" id="signature-lang-{{ code }}" name="signature_lang" value="{{ code }}"{% if code == signature_lang %} checked{% endif %}><label for="signature-lang-{{ code }}">{{ code | upper }} · {{ title }}</label>{% endfor %}
+    </div>
     <label for="attachments">Вложения<span class="hint">PDF, DOCX, JPG или PNG, до {{ files_max }} файлов, вместе до {{ total_mb }} МБ. Каждый адресат получит их в своём письме.{% if errors %} Если файлы были выбраны, выберите их снова.{% endif %}</span></label>
     <input type="file" id="attachments" name="attachments" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png">
     <div class="vars">Подстановки: {% for name, about in variables.items() %}<span><code>{{ "{{" ~ name ~ "}}" }}</code> {{ about }}</span>{% endfor %}</div>

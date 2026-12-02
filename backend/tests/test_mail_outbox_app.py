@@ -202,10 +202,73 @@ def test_send_from_preview_delivers_one_letter_per_recipient(sender, resend) -> 
     assert sorted(real_letters(resend)) == ["a@example.com", "b@example.com"]
 
 
-def test_letter_carries_the_signature_and_links(sender, resend) -> None:
-    send(sender, draft_path(sender))
+def test_russian_signature_comes_from_the_settings(sender, resend) -> None:
+    send(sender, draft_path(sender, signature_lang="ru"))
     html = resend.sent[0].html
     assert all(part in html for part in ("Инициативная группа вкладчиков ALTA", "https://t.me/altabank_closed"))
+
+
+SERBIAN_SIGNATURE = "Inicijativna grupa deponenata ALTA banke"
+
+
+def test_letter_is_signed_in_serbian_by_default(sender, resend) -> None:
+    """Regression: a press release to Serbian media went out signed only in Russian."""
+    send(sender, draft_path(sender))
+    letter = resend.sent[0]
+    signed = [part in letter.text for part in ("S poštovanjem,", SERBIAN_SIGNATURE, "Sajt: https://")]
+    assert (signed, "Инициативная группа" in letter.html + letter.text) == ([True] * 3, False)
+
+
+def test_serbian_signature_keeps_the_reply_address_and_links(sender, resend) -> None:
+    send(sender, draft_path(sender))
+    html = resend.sent[0].html
+    assert all(part in html for part in ("mailto:contact@", "https://t.me/altabank_closed", ">Kanal</a>"))
+
+
+def test_letter_is_sent_under_the_name_in_the_chosen_language(sender, resend) -> None:
+    send(sender, draft_path(sender, signature_lang="en"))
+    assert resend.sent[0].sender_name == "ALTA Bank Depositors' Initiative Group"
+
+
+def test_english_signature(sender, resend) -> None:
+    send(sender, draft_path(sender, signature_lang="en"))
+    assert "Kind regards,\nALTA Bank Depositors' Initiative Group" in resend.sent[0].text
+
+
+def test_unknown_signature_language_falls_back_to_serbian(sender, resend) -> None:
+    send(sender, draft_path(sender, signature_lang="xx"))
+    assert SERBIAN_SIGNATURE in resend.sent[0].text
+
+
+def test_compose_form_offers_the_signature_language_with_serbian_chosen(sender) -> None:
+    page = sender.get("/pochta/compose").text
+    checked = re.findall(r'name="signature_lang" value="([a-z]+)"( checked)?', page)
+    assert checked == [("sr", " checked"), ("ru", ""), ("en", "")]
+
+
+def test_live_preview_shows_the_chosen_signature(sender) -> None:
+    data = {"subject": "Тема", "body": "Текст", "signature_lang": "en", "csrf": csrf(sender)}
+    frame = sender.post("/pochta/compose/preview", data=data, headers=ORIGIN).text
+    assert "ALTA Bank Depositors&#39; Initiative Group" in frame
+
+
+def test_test_to_self_carries_the_same_signature(sender, resend) -> None:
+    set_own_address(sender)
+    send_test_to_self(sender, draft_path(sender, to=MANY, signature_lang="en"))
+    assert "Kind regards," in resend.sent[-1].text
+
+
+def test_test_signed_in_another_language_does_not_clear_the_mailing(sender, resend) -> None:
+    draft_after_test(sender, to=MANY, signature_lang="ru")
+    send(sender, draft_path(sender, to=MANY), count="6")
+    assert real_letters(resend) == []
+
+
+def test_history_keeps_the_signature_language(owner, resend) -> None:
+    path = draft_path(owner, signature_lang="en")
+    send(owner, path)
+    pages = (owner.get(path).text, owner.get("/pochta/sent").text)
+    assert ("по-английски" in pages[0], "подпись EN" in pages[1]) == (True, True)
 
 
 def test_second_click_on_send_does_not_send_again(sender, resend) -> None:
@@ -568,7 +631,7 @@ def test_settings_change_the_signature(owner, resend) -> None:
     page = owner.get("/pochta/settings").text
     fields = dict(re.findall(r'name="([a-z_]+)"[^>]*value="([^"]*)"', page))
     owner.post("/pochta/settings", data={**fields, "signature_name": "Группа ALTA"}, headers=ORIGIN)
-    send(owner, draft_path(owner))
+    send(owner, draft_path(owner, signature_lang="ru"))
     assert "<strong>Группа ALTA</strong>" in resend.sent[0].html
 
 

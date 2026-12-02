@@ -29,6 +29,7 @@
     <span class="by">{{ item.author }} · {{ item.at | when }} · адресатов: {{ item.deliveries | length }}</span>
     <span class="res">
       {% if item.test %}<span class="pill test">тест себе</span>{% endif %}
+      <span class="pill">подпись {{ item.signature_lang | upper }}</span>
       {% if item.failed %}<span class="pill bad">ушло {{ item.good }} из {{ item.deliveries | length }}</span>{% else %}<span class="pill ok">{% if item.deliveries | length == 1 %}ушло{% else %}ушло все {{ item.good }}{% endif %}</span>{% endif %}
     </span>
   </summary>

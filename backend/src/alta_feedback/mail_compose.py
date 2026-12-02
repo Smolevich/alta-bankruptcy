@@ -37,6 +37,30 @@ VARIABLES = {
     "email": "адрес получателя",
 }
 
+# Russian keeps the owner's «Подпись» setting; the other languages are fixed so a press release to the
+# Serbian media cannot go out signed in Russian.
+SIGNATURE_LANGS = {"sr": "по-сербски", "ru": "по-русски", "en": "по-английски"}
+DEFAULT_SIGNATURE_LANG = "sr"
+# Drafts made before the choice existed went out with the Russian signature.
+LEGACY_SIGNATURE_LANG = "ru"
+SIGNATURE_TEXTS = {
+    "sr": {
+        "name": "Inicijativna grupa deponenata ALTA banke",
+        "closing": "S poštovanjem,",
+        "channel": "Kanal",
+        "group": "Grupa",
+        "site": "Sajt",
+    },
+    "ru": {"closing": "С уважением,", "channel": "Канал", "group": "Группа", "site": "Сайт"},
+    "en": {
+        "name": "ALTA Bank Depositors' Initiative Group",
+        "closing": "Kind regards,",
+        "channel": "Channel",
+        "group": "Group",
+        "site": "Website",
+    },
+}
+
 EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 NAMED = re.compile(r"\s*(?P<name>[^<>]*?)\s*<(?P<email>[^<>]+)>\s*")
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_]+)\s*\}\}")
@@ -101,6 +125,30 @@ def body_html(text: str) -> Markup:
 
 
 @dataclass(frozen=True)
+class Signature:
+    """The closing block and footer link labels of a letter in one language."""
+
+    lang: str
+    name: str
+    closing: str
+    channel: str
+    group: str
+    site: str
+
+
+def signature_lang(raw: str | None) -> str:
+    return raw if raw in SIGNATURE_LANGS else DEFAULT_SIGNATURE_LANG
+
+
+def signature_for(lang: str, settings: dict) -> Signature:
+    texts = SIGNATURE_TEXTS[signature_lang(lang)]
+    name = texts.get("name") or str(settings["signature_name"])
+    return Signature(
+        signature_lang(lang), name, texts["closing"], texts["channel"], texts["group"], texts["site"]
+    )
+
+
+@dataclass(frozen=True)
 class Letter:
     subject: str
     greeting: str
@@ -149,11 +197,17 @@ TEST_VALID = timedelta(hours=24)
 
 
 def draft_version(
-    subject: str, body: str, template_source: str, settings: dict, files: tuple[str, ...] = ()
+    subject: str,
+    body: str,
+    template_source: str,
+    settings: dict,
+    files: tuple[str, ...] = (),
+    lang: str = LEGACY_SIGNATURE_LANG,
 ) -> str:
     """Everything that shapes the letter apart from the recipient: a change to any of it needs a new test.
 
-    `files` are the attachments' names and hashes, so a swapped file needs a new test too.
+    `files` are the attachments' names and hashes, so a swapped file needs a new test too; a test signed
+    in one language does not clear a mailing signed in another.
     """
     parts = [
         subject,
@@ -162,6 +216,8 @@ def draft_version(
         ",".join(sorted(VARIABLES)),
         *(f"{key}={settings[key]}" for key in TEXT_SETTINGS),
         *files,
+        # Left out for Russian, so tests approved before the choice existed still count.
+        *([f"signature_lang={lang}"] if lang != LEGACY_SIGNATURE_LANG else []),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
