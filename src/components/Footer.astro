@@ -49,3 +49,8 @@ const fmt = (d: Date) => formatDate(d, lang);
 }
 <PdfDialog lang={lang} />
 <Default><slot /></Default>
+
+<script>
+	// The own visit counter on every page with this footer: src/scripts/site-counter.ts.
+	import '../scripts/site-counter';
+</script>
