@@ -16,14 +16,16 @@ All forms are served by the backend and write to one SQLite database, `feedback.
 | Account report | `/account` | bank, city, branch, account type, result, visit date, residency, documents, comment | accepted reports on `/account/stats` and `/api/accounts/public`; a branch only from two reports up |
 | Material proposal | `/predlozheniya/` | title, text, document link, sources, target, optional `contact` | everything except `contact`, on the unindexed `/predlozheniya/` page |
 | Case | `/predlozheniya/?type=case` | category, summary, what was filed, result, date, sources, own link, optional `contact`, up to 10 files (JPG/PNG/HEIC/PDF) | accepted and published cases in `/api/cases/public`; files only when the moderator also publishes them |
+| Question to AOD | `/voprosy-aod/` | topic, question, form language, optional `email` for the answer | nothing; moderators send questions to AOD in a weekly batch without the e-mail |
 | Queue mark | Poštanska branch map (`/api/queue`) | branch, one of four states, comment, «near the branch» yes/no | aggregated counts per branch |
 
-Free-text fields of account reports, queue marks and cases pass through `scrub_pii`
+Free-text fields of account reports, queue marks, cases and questions to AOD pass through `scrub_pii`
 (`accounts.py`): anything that looks like an email, phone, JMBG, account or passport number is
 replaced with «[скрыто]» before it is saved. Correction and proposal texts are stored as typed.
 
 `contact` is an optional free-text field («name or handle for contact»). It is never published and
-is shown only to moderators.
+is shown only to moderators. The same goes for the optional `email` of a question to AOD: it is only
+for telling the person that an answer arrived and is not passed to AOD.
 
 Case files: images are decoded and re-encoded (EXIF and trailing data dropped, HEIC → JPEG); PDFs are
 kept as they are. Files live in `$DATA_DIR/case-files/` and are served publicly only after the
@@ -91,7 +93,7 @@ needs to know who did it. Nothing from it is public; only the owner sees the mem
 ## Who has access
 
 - Moderators: the admin API with `ADMIN_TOKEN` (corrections, account reports, queue marks) and the
-  admin pages behind Cloudflare Access for addresses in `ADMIN_EMAILS` (proposals, cases). They see
+  admin pages behind Cloudflare Access for addresses in `ADMIN_EMAILS` (proposals, cases, questions to AOD). They see
   `contact`, `ip_hash` and `user_agent_short`.
 - Server administrators: the database on the server and its backups. `feedback.db` is in the nightly
   bot backup to R2; case files and the AOD archive have their own tar backups
@@ -107,7 +109,7 @@ ličnosti, modelled on GDPR) and, for visitors from the EU, GDPR. In plain terms
   for the stated purpose.
 - The IP hash is pseudonymous data, not anonymous: with the salt it can be matched to a known IP.
   It is kept only for spam protection and counting people, and wiped after 30 days.
-- A person can ask for their submission to be deleted; moderators can delete proposals and cases
+- A person can ask for their submission to be deleted; moderators can delete proposals, cases and questions to AOD
   through the admin API, and set any entry to `spam` or `rejected`.
 
 This file describes what the code does. It is not a legal opinion, and the site makes no promises

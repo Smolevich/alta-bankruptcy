@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ t.title }}{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block head %}
+<style>
+  main.aod-main { max-width: 640px; }
+  .aod-main a { color: var(--accent); overflow-wrap: anywhere; }
+  .steps { list-style: none; counter-reset: step; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 10px; font-size: 15px; line-height: 1.4; }
+  .steps li::before {
+    content: counter(step); width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
+    color: var(--accent-ink); font-weight: 700; font-size: 14px; display: grid; place-items: center;
+  }
+  .faq { font-size: 14px; background: var(--nav); border-radius: 4px; padding: 9px 12px; margin: 0 0 4px; }
+  .sent { background: var(--ok-bg); color: var(--ok); border-radius: 4px; padding: 10px 12px; margin: 0 0 14px; font-weight: 600; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { font-weight: 600; font-size: 15px; margin: 18px 0 6px; padding: 0; }
+  .choice { display: flex; flex-direction: column; gap: 6px; }
+  .choice label { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 4px; padding: 9px 12px; cursor: pointer; background: #fff; }
+  .choice input { margin: 0; flex: none; accent-color: var(--accent); }
+  input[type=email] {
+    width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #fff;
+    border: 1px solid var(--field); border-radius: 4px; padding: 11px 12px;
+  }
+  .privacy { font-size: 14px; background: #fdf1d8; color: #6b4700; border-radius: 4px; padding: 9px 12px; margin: 8px 0 0; }
+  .pow { margin-top: 14px; }
+  .pow-box {
+    display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px;
+    background: var(--surface); border: 1px solid var(--field); border-radius: 4px; cursor: pointer;
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .pow-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pow-mark { flex: none; position: relative; width: 26px; height: 26px; border-radius: 5px; background: #fff; border: 2px solid #9c998f; }
+  .pow-text { flex: 1 1 auto; font-size: 16px; font-weight: 500; }
+  .pow-note { flex: none; font-size: 11px; line-height: 1.25; color: var(--muted); text-align: right; }
+  .pow-hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+  .pow-hint:empty { display: none; }
+  .pow[data-state=working] .pow-box { cursor: progress; }
+  .pow[data-state=working] .pow-mark { border-radius: 50%; border-color: var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  .pow[data-state=done] .pow-box { cursor: default; }
+  .pow[data-state=done] .pow-text { color: var(--ok); }
+  .pow[data-state=done] .pow-mark { background: var(--ok); border-color: var(--ok); }
+  .pow[data-state=done] .pow-mark::after { content: ""; position: absolute; left: 7px; top: 2px; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+  .pow[data-state=error] .pow-hint, .pow[data-attention] .pow-hint { color: var(--danger); }
+  .pow[data-attention] .pow-box { border-color: var(--danger); background: var(--danger-bg); }
+  .pow[data-attention] .pow-mark { border-color: var(--danger); }
+  button[type=submit][aria-disabled=true] { opacity: .55; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+{% endblock %}
+{% block main_class %}aod-main{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ t.title }}</h1>
+  <p class="lead">{{ t.lead }}</p>
+  {% if sent %}<p class="sent" role="status">{{ t.sent.format(sent) }}</p>{% endif %}
+  <ol class="steps" aria-label="{{ t.how_title }}">
+    {% for step in t.how %}<li>{{ step }}</li>{% endfor %}
+  </ol>
+  <p class="faq">{{ t.faq }} <a href="{{ faq }}">{{ t.faq_link }} →</a></p>
+
+  {% if errors %}
+  <div class="errors" role="alert" style="margin-top: 14px">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>
+  {% endif %}
+  <form method="post" action="{{ action }}">
+    <fieldset>
+      <legend>{{ t.f_topic }}</legend>
+      <div class="choice">
+        {% for code in topics %}
+        <label><input type="radio" name="topic" value="{{ code }}" required{% if values.topic == code %} checked{% endif %}> {{ t.topics[code] }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <label for="question">{{ t.f_question }}<span class="hint">{{ t.f_question_hint.format(question_max) }}</span></label>
+    <textarea id="question" name="question" maxlength="{{ question_max }}" required>{{ values.question or '' }}</textarea>
+    <p class="privacy">{{ t.privacy }}</p>
+
+    <label for="email">{{ t.f_email }}<span class="hint">{{ t.f_email_hint }}</span></label>
+    <input type="email" id="email" name="email" maxlength="{{ email_max }}" autocomplete="email" value="{{ values.email or '' }}">
+
+    <div class="trap" aria-hidden="true">
+      <label for="website">{{ t.trap }}</label>
+      <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+    </div>
+
+    {% include "pow_box.html" %}
+
+    <button type="submit">{{ t.submit }}</button>
+  </form>
+</div>
+<a class="back" href="{{ home }}">{{ t.back }}</a>
+<script src="/static/pow.js" defer></script>
+{% endblock %}
