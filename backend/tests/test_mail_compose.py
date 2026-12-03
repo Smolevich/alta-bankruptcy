@@ -277,6 +277,8 @@ def test_english_letter_greets_in_english() -> None:
         "Добрый день! Новости.",
         "Dear depositors,\nnews.",
         "  Hello all,\nnews.",
+        "Драги депоненти,\nновости.",
+        "Доброго дня! Новости.",
     ],
 )
 def test_text_with_its_own_salutation_gets_no_second_greeting(body: str) -> None:
@@ -292,8 +294,11 @@ def test_salutation_in_the_middle_of_the_text_does_not_cancel_the_greeting() -> 
     assert letter_for("Тема", body, IVAN, SETTINGS, "ru").greeting == "Здравствуйте, Ivan Testov!"
 
 
-def test_word_starting_like_a_salutation_is_not_one() -> None:
-    assert letter_for("Subject", "History of the case.", IVAN, SETTINGS, "en").greeting == "Dear Ivan Testov,"
+@pytest.mark.parametrize(
+    "body", ["History of the case.", "Hi-tech scanners.", "Дорога к выплате.", "Pozdravljamo odluku suda."]
+)
+def test_word_starting_like_a_salutation_is_not_one(body: str) -> None:
+    assert letter_for("Subject", body, IVAN, SETTINGS, "en").greeting == "Dear Ivan Testov,"
 
 
 def test_greeting_can_be_switched_off() -> None:
