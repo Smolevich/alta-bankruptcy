@@ -66,3 +66,16 @@ Code rules and tests: `docs/coding-standards.md`. Deploy: `docs/deploy.md`. Data
   `build`, `backend`, `pr-description`. Paths in `.github/CODEOWNERS` (`.github/`, `scripts/`,
   `package*.json`, `astro.config.mjs`, `src/data/trusted-domains.yaml`, `backend/deploy/`,
   `backend/src/`, `backend/mail-worker/`, `backend/editor/`, `backend/pyproject.toml`, `backend/uv.lock`) need a code owner's review. Merge with squash.
+- When only `require_code_owner_review` blocks a merge there is no second reviewer to wait for:
+  an independent review of the diff by a separate agent (correctness, secrets, CODEOWNERS paths,
+  deploy), findings fixed, CI green, then `gh pr merge N --squash --body-file <What/Why/Checks> --admin`,
+  then deploy and check production.
+- The repo is public, so history is read by outsiders: ship changes as a few thematic PRs (3-5, not
+  dozens) with tidy English commit messages, no "fix fix fix" streams.
+- A UI change is not merged without a table "element -> works / does not" covering every button and
+  interactive item of the touched screen, on mobile and desktop, in different states (mocked time or
+  data), with the flow taken to the last step without a real submit. Checking that the text is in
+  place is not enough.
+- The statistics video of the site is always built from one fixed block canon: every block is always
+  present (no data means `0` or "no data"); the only exception is the "mentions" scene, dropped
+  when there are no new mentions.
