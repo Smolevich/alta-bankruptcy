@@ -304,8 +304,12 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   owner notice). «Написать» (role «может рассылать» and up) → «Предпросмотр» saves a draft and
   shows every letter as its recipient will get it (sandboxed frame, «Компьютер» / «Телефон»);
   «Отправить» exists only there. One letter per recipient, from `contact@alta.smolevich.com`
-  (`MAIL_FROM`), Reply-To the same address, signature in the chosen language, footer links from the settings.
-  Variables: `{{name}}` (the name from «Имя <адрес>», otherwise the default greeting), `{{email}}`;
+  (`MAIL_FROM`), Reply-To the same address, footer links from the settings. «Язык письма» (sr/ru/en)
+  sets the header, the greeting and the signature, so a Serbian letter has no Russian line. The greeting
+  is skipped when the text opens with its own salutation («Poštovani…», «Уважаемые…», «Dear…») or the
+  author ticks «Без приветствия» (`mail_drafts.no_greeting`).
+  Variables: `{{name}}` (the name from «Имя <адрес>», otherwise the default for the letter's language;
+  in Russian the «Обращение» setting), `{{email}}`;
   an unknown variable is an error. «Предпросмотр теста себе» goes only to the address the person
   saved on the section's main page and is open to «может отвечать» too.
 - **Attachments** (`mail_files.py`): up to 5 files, PDF, DOCX, JPG or PNG by content (not by name),

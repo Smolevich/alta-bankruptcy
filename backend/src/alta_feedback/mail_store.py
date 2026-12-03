@@ -146,6 +146,8 @@ ADDED_COLUMNS = (
     # sr / ru / en; NULL is a letter from before the choice, signed in Russian.
     ("mail_drafts", "signature_lang", "TEXT"),
     ("mail_sent", "signature_lang", "TEXT"),
+    # 1: the author switched the template's greeting off; NULL is a letter from before the switch.
+    ("mail_drafts", "no_greeting", "INTEGER"),
 )
 
 
@@ -352,14 +354,18 @@ class MailStore:
         now: datetime,
         inbound_id: int | None = None,
         signature_lang: str = DEFAULT_SIGNATURE_LANG,
+        no_greeting: bool = False,
     ) -> int:
         packed = json.dumps([[item.email, item.name] for item in recipients], ensure_ascii=False)
         with self.store.connect() as db:
             cur = db.execute(
                 "INSERT INTO mail_drafts"
-                " (tg_id, created_at, recipients, subject, body, test, inbound_id, signature_lang)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (tg_id, iso(now), packed, subject, body, int(test), inbound_id, signature_lang),
+                " (tg_id, created_at, recipients, subject, body, test, inbound_id, signature_lang,"
+                " no_greeting) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    tg_id, iso(now), packed, subject, body, int(test), inbound_id, signature_lang,
+                    int(no_greeting),
+                ),
             )
             return int(cur.lastrowid or 0)
 
@@ -374,6 +380,7 @@ class MailStore:
             "recipients": recipients,
             "files": self.draft_files(draft_id),
             "signature_lang": row["signature_lang"] or LEGACY_SIGNATURE_LANG,
+            "no_greeting": bool(row["no_greeting"]),
         }
 
     @property

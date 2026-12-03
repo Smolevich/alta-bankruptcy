@@ -184,8 +184,8 @@ def test_preview_sends_nothing(sender, resend) -> None:
 
 
 def test_preview_shows_the_letter_with_the_recipients_name(sender) -> None:
-    page = sender.get(draft_path(sender)).text
-    assert "Здравствуйте, Ivan Testov!" in page
+    page = sender.get(draft_path(sender, body="Novosti.")).text
+    assert "Dobar dan, Ivan Testov," in page
 
 
 def test_preview_frame_is_sandboxed(sender) -> None:
@@ -675,12 +675,20 @@ def live(client: TestClient, **fields):
 
 
 def test_live_preview_greets_the_first_recipient(sender) -> None:
-    assert "Здравствуйте, Ivan Testov!" in live(sender).text
+    assert "Здравствуйте, Ivan Testov!" in live(sender, signature_lang="ru").text
 
 
 def test_live_preview_without_recipients_uses_the_default_greeting(sender) -> None:
     default = sender.app.state.mail.store.settings()["greeting_default"]
-    assert f"Здравствуйте, {default}!" in live(sender, to="").text
+    assert f"Здравствуйте, {default}!" in live(sender, to="", signature_lang="ru").text
+
+
+def test_live_preview_of_a_serbian_letter_has_no_russian_header(sender) -> None:
+    assert "вкладчики" not in live(sender, signature_lang="sr").text
+
+
+def test_live_preview_without_greeting_starts_with_the_text(sender) -> None:
+    assert "Dobar dan" not in live(sender, signature_lang="sr", no_greeting="1").text
 
 
 def test_live_preview_sends_and_saves_nothing(sender, resend) -> None:
@@ -755,13 +763,37 @@ def test_someone_elses_draft_cannot_be_sent(client, clock, resend) -> None:
 
 
 def test_sent_letter_greets_once_when_the_body_starts_with_a_greeting(sender, resend) -> None:
-    send(sender, draft_path(sender, body="Здравствуйте, {{name}}.\n\nНовости по выплате."))
+    body = "Здравствуйте, {{name}}.\n\nНовости по выплате."
+    send(sender, draft_path(sender, body=body, signature_lang="ru"))
     assert resend.sent[0].text.count("Здравствуйте") == 1
 
 
-def test_preview_says_the_typed_greeting_was_removed(sender) -> None:
-    page = sender.get(draft_path(sender, body="Здравствуйте, {{name}}.\n\nНовости.")).text
-    assert "Текст начинался с приветствия" in page
+SERBIAN_LETTER = "Poštovani članovi Studentske liste!\n\nNovosti o isplati."
+
+
+def test_sent_serbian_letter_has_no_russian_greeting(sender, resend) -> None:
+    send(sender, draft_path(sender, body="Novosti o isplati.", signature_lang="sr"))
+    assert "Здравствуйте" not in resend.sent[0].html
+
+
+def test_sent_serbian_letter_has_no_russian_header(sender, resend) -> None:
+    send(sender, draft_path(sender, body="Novosti o isplati.", signature_lang="sr"))
+    assert "вкладчики" not in resend.sent[0].html
+
+
+def test_sent_letter_with_its_own_salutation_is_not_greeted_twice(sender, resend) -> None:
+    send(sender, draft_path(sender, body=SERBIAN_LETTER, signature_lang="sr"))
+    assert "Dobar dan" not in resend.sent[0].text
+
+
+def test_sent_letter_with_the_greeting_switched_off_has_none(sender, resend) -> None:
+    send(sender, draft_path(sender, body="Novosti o isplati.", signature_lang="sr", no_greeting="1"))
+    assert resend.sent[0].text.startswith("Novosti o isplati.")
+
+
+def test_preview_says_the_own_salutation_replaces_the_greeting(sender) -> None:
+    page = sender.get(draft_path(sender, body=SERBIAN_LETTER)).text
+    assert "Текст начинается с вашего обращения" in page
 
 
 def owners_sent_letter(client: TestClient, clock: Clock) -> str:

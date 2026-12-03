@@ -20,7 +20,6 @@ from alta_feedback.mail_compose import (
     parse_settings,
     self_test_passed,
     signature_for,
-    without_greeting,
 )
 from alta_feedback.mail_send import from_address
 
@@ -49,8 +48,8 @@ def test_unknown_variable_is_an_error() -> None:
     assert any("{{phone}}" in error for error in draft_errors("Тема", "Ваш телефон {{phone}}"))
 
 
-def test_name_falls_back_to_default_greeting() -> None:
-    assert letter_for("Тема", "Текст", PETR, SETTINGS).greeting == "уважаемый вкладчик"
+def test_russian_letter_without_a_name_uses_the_default_greeting() -> None:
+    assert letter_for("Тема", "Текст", PETR, SETTINGS, "ru").greeting == "Здравствуйте, уважаемый вкладчик!"
 
 
 def test_variables_are_filled_per_recipient() -> None:
@@ -245,36 +244,67 @@ def test_headroom_never_goes_below_zero() -> None:
     assert (room.author_day, room.global_day) == (0, 80)
 
 
-def rendered(body: str, recipient: Recipient = IVAN) -> str:
-    letter = letter_for("Тема", body, recipient, SETTINGS)
-    return f"Здравствуйте, {letter.greeting}!\n{letter.body_text}"
+SERBIAN_BODY = "Poštovani članovi Studentske liste!\n\nŠaljemo vam novosti o isplati."
+
+
+def test_serbian_letter_has_no_russian_greeting() -> None:
+    assert "Здравствуйте" not in letter_for("Tema", "Novosti o isplati.", PETR, SETTINGS, "sr").greeting
+
+
+def test_serbian_letter_greets_in_serbian() -> None:
+    assert letter_for("Tema", "Novosti o isplati.", PETR, SETTINGS, "sr").greeting == "Poštovani,"
+
+
+def test_serbian_letter_header_is_serbian() -> None:
+    assert signature_for("sr").header == "ALTA — štediše"
+
+
+def test_serbian_name_variable_does_not_fall_back_to_russian() -> None:
+    assert letter_for("Tema", "Poštovani {{name}},", PETR, SETTINGS, "sr").body_text == "Poštovani deponente,"
+
+
+def test_english_letter_greets_in_english() -> None:
+    assert letter_for("Subject", "News.", IVAN, SETTINGS, "en").greeting == "Dear Ivan Testov,"
 
 
 @pytest.mark.parametrize(
     "body",
     [
+        SERBIAN_BODY,
+        "Uvaženi deponenti,\nnovosti.",
+        "Уважаемые вкладчики!\nНовости.",
         "Здравствуйте, {{name}}.\n\nНовости по выплате.",
-        "здравствуйте!\nНовости по выплате.",
-        "Добрый день, {{name}}! Новости по выплате.",
-        "Новости по выплате.",
+        "Добрый день! Новости.",
+        "Dear depositors,\nnews.",
+        "  Hello all,\nnews.",
+        "Драги депоненти,\nновости.",
+        "Доброго дня! Новости.",
     ],
 )
-def test_letter_greets_exactly_once(body: str) -> None:
-    assert rendered(body).lower().count("здравствуйте") == 1
+def test_text_with_its_own_salutation_gets_no_second_greeting(body: str) -> None:
+    assert letter_for("Тема", body, IVAN, SETTINGS, "sr").greeting == ""
 
 
-def test_letter_without_a_name_greets_once(body: str = "Здравствуйте!\nНовости.") -> None:
-    assert rendered(body, PETR).count("Здравствуйте") == 1
+def test_own_salutation_is_kept_as_typed() -> None:
+    assert letter_for("Tema", SERBIAN_BODY, IVAN, SETTINGS, "sr").body_text == SERBIAN_BODY
 
 
-def test_greeting_in_the_middle_of_the_text_stays() -> None:
+def test_salutation_in_the_middle_of_the_text_does_not_cancel_the_greeting() -> None:
     body = "Новости.\n\nЗдравствуйте — так начинается письмо банка."
-    assert without_greeting(body) == body
+    assert letter_for("Тема", body, IVAN, SETTINGS, "ru").greeting == "Здравствуйте, Ivan Testov!"
 
 
-def test_text_after_a_greeting_on_the_same_line_stays() -> None:
-    assert without_greeting("Добрый день, {{name}}! Новости по выплате.") == "Новости по выплате."
+@pytest.mark.parametrize(
+    "body", ["History of the case.", "Hi-tech scanners.", "Дорога к выплате.", "Pozdravljamo odluku suda."]
+)
+def test_word_starting_like_a_salutation_is_not_one(body: str) -> None:
+    assert letter_for("Subject", body, IVAN, SETTINGS, "en").greeting == "Dear Ivan Testov,"
 
 
-def test_removed_greeting_leaves_no_blank_lines_from_a_browser_form() -> None:
-    assert without_greeting("Здравствуйте!\r\n\r\nНовости.") == "Новости."
+def test_greeting_can_be_switched_off() -> None:
+    assert letter_for("Tema", "Novosti.", IVAN, SETTINGS, "sr", no_greeting=True).greeting == ""
+
+
+def test_version_changes_with_the_greeting_switch() -> None:
+    on = draft_version("Тема", "Текст", "tpl", SETTINGS, lang="sr")
+    assert on != draft_version("Тема", "Текст", "tpl", SETTINGS, lang="sr", no_greeting=True)

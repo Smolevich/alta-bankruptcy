@@ -36,7 +36,7 @@
 </div>
 <div class="review">
   <aside class="panel">
-    {% if own_greeting %}<p class="note" role="status">Текст начинался с приветствия — его убрали: «Здравствуйте, …!» письмо добавляет само, иначе оно было бы дважды.</p>{% endif %}
+    {% if own_greeting %}<p class="note" role="status">Текст начинается с вашего обращения — своё приветствие письмо не добавляет, чтобы не было двух.</p>{% endif %}
     {% if problem == "taken" %}<p class="problem" role="alert">Это письмо уже отправляется или отправлено.</p>{% endif %}
     {% if problem == "untested" %}<p class="problem" role="alert">Письмо на несколько адресов можно отправить только после теста себе этой же версии письма за последние 24 часа и вашего подтверждения, что тест в порядке.</p>{% endif %}
     {% if problem == "no_test_email" %}<p class="problem" role="alert">Сначала укажите свой адрес для тестов в <a href="/pochta/settings">настройках</a>.</p>{% endif %}
@@ -44,6 +44,7 @@
     <dl class="facts">
       <dt>Тема</dt><dd><strong>{{ previews[0].letter.subject if previews else draft.subject }}</strong></dd>
       <dt>Адресатов</dt><dd>{{ draft.recipients | length }}</dd>
+      <dt>Приветствие</dt><dd>{% if previews and previews[0].letter.greeting %}{{ previews[0].letter.greeting }}{% else %}нет{% endif %}</dd>
       <dt>Подпись</dt><dd>{{ signature_langs[draft.signature_lang] }}:<br>{{ signature.closing }}<br><strong>{{ signature.name }}</strong><br>{{ signature.about }}</dd>
       <dt>Вложения</dt><dd>{% if draft.files %}{% for file in draft.files %}{{ file.name }} ({{ (file.bytes / 1024) | round(0, "ceil") | int }} КБ){% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}нет{% endif %}</dd>
     </dl>

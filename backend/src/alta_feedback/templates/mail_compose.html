@@ -50,14 +50,15 @@
     {% endif %}
     <label for="subject">Тема</label>
     <input type="text" id="subject" name="subject" maxlength="200" value="{{ values.subject or '' }}">
-    <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. «Здравствуйте, …!», подпись и ссылки добавятся сами.</span></label>
+    <label for="body">Текст<span class="hint">Пустая строка — новый абзац. Ссылки https:// станут кликабельными. Приветствие на языке письма, подпись и ссылки добавятся сами; если текст уже начинается с обращения («Poštovani…», «Уважаемые…», «Dear…»), своего приветствия письмо не добавит.</span></label>
     <textarea id="body" name="body" rows="12">{{ values.body or "" }}</textarea>
-    <label id="signature-lang-label">Язык подписи<span class="hint">«С уважением», название группы и подписи ссылок внизу письма. Подпись та же, что в письмах группы в AOD.</span></label>
+    <label id="signature-lang-label">Язык письма<span class="hint">Шапка, приветствие, «С уважением», название группы и подписи ссылок внизу письма. Подпись та же, что в письмах группы в AOD.</span></label>
     <div class="sign-pick" role="radiogroup" aria-labelledby="signature-lang-label">
       {% for code in signature_langs %}<input class="sign-radio" type="radio" id="signature-lang-{{ code }}" name="signature_lang" value="{{ code }}"{% if code == signature_lang %} checked{% endif %}>{% endfor %}
       <div class="seg">{% for code, title in signature_langs.items() %}<label for="signature-lang-{{ code }}">{{ code | upper }} · {{ title }}</label>{% endfor %}</div>
       {% for code, sign in signatures.items() %}<div class="sign-text" data-sign="{{ code }}" aria-live="polite">{{ sign.closing }}<br><strong>{{ sign.name }}</strong><br>{{ sign.about }}<br>{{ reply_to }}</div>{% endfor %}
     </div>
+    <label class="check" style="margin-top:14px"><input type="checkbox" name="no_greeting" value="1"{% if values.no_greeting %} checked{% endif %}><span>Без приветствия: письмо начнётся сразу с вашего текста</span></label>
     <label for="attachments">Вложения<span class="hint">PDF, DOCX, JPG или PNG, до {{ files_max }} файлов, вместе до {{ total_mb }} МБ. Каждый адресат получит их в своём письме. Файлы можно добавлять по одному: выбранные копятся в списке ниже.{% if errors %} Если файлы были выбраны, выберите их снова.{% endif %}</span></label>
     <input type="file" id="attachments" name="attachments" multiple data-collect data-max-files="{{ files_max }}" data-max-bytes="{{ total_mb * 1024 * 1024 }}" accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png">
     <ul class="files" data-file-list aria-label="Выбранные вложения"></ul>
