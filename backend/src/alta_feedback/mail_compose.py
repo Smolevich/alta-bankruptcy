@@ -90,11 +90,12 @@ URL = re.compile(r"https://[^\s<>\"']+[^\s<>\"'.,;:!?)]")
 # A text that opens with its own salutation gets no greeting from the template, or the reader sees two.
 OWN_GREETING = re.compile(
     r"\A\s*("
-    r"здравствуй\w*|добр\w+\s+(день|вечер|утро)|привет\w*|уважаем\w*|дорог\w*"
-    r"|poštovan\w*|postovan\w*|uvažen\w*|uvazen\w*|drag[aie]\b|dobar\s+dan|dobro\s+(jutro|veče|vece)"
-    r"|zdravo|pozdrav\w*|поштован\w*|уважен\w*|добар\s+дан|здраво"
-    r"|dear|hello|hi|good\s+(morning|afternoon|evening)"
-    r")\b",
+    r"здравствуй\w*|добр\w+\s+(день|дня|вечер|утро)|привет(ствую|ствуем)?|уважаем\w*|дорог(ой|ая|ие)"
+    r"|poštovan\w*|postovan\w*|uvažen\w*|uvazen\w*|drag[aie]|dobar\s+dan|dobro\s+(jutro|veče|vece)"
+    r"|zdravo|pozdrav|pozdravljam\w*\s+(vas|sve)|поштован\w*|уважен\w*|драг[аие]|добар\s+дан"
+    r"|добро\s+(јутро|вече)|здраво"
+    r"|dear|hello|hey|hi|greetings|good\s+(morning|afternoon|evening|day)"
+    r")\b(?!-)",
     re.IGNORECASE,
 )
 
