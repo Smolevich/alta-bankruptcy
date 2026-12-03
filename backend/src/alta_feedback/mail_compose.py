@@ -32,11 +32,12 @@ DEFAULT_SETTINGS: dict[str, str | int] = {
 TEXT_SETTINGS = ("greeting_default", "link_channel", "link_group", "link_site")
 NUMBER_SETTINGS = ("per_user_hour", "per_user_day", "per_recipient_day", "confirm_over", "global_day")
 VARIABLES = {
-    "name": "имя получателя, а если его нет — обращение по умолчанию",
+    "name": "имя получателя, а если его нет — обращение по умолчанию на языке письма",
     "email": "адрес получателя",
 }
 
-# The same two-line signature as the group's letters to AOD, in the letter's language.
+# The letter's language sets its header, greeting and the same two-line signature as the group's
+# letters to AOD: a letter to Serbs carries no Russian line.
 SIGNATURE_LANGS = {"sr": "по-сербски", "ru": "по-русски", "en": "по-английски"}
 DEFAULT_SIGNATURE_LANG = "sr"
 # Drafts made before the choice existed went out with the Russian signature.
@@ -45,6 +46,11 @@ SIGNATURE_TEXTS = {
     "sr": {
         "name": "Група поверилаца ALTA BANKE A.D. BEOGRAD – U STEČAJU",
         "about": "Група поверилаца која међусобно сарађује у вези са питањима стечајног поступка ALTA банке.",
+        "header": "ALTA — štediše",
+        # Serbian puts names in the vocative, which a template cannot do: this greeting keeps the name as is.
+        "greeting_named": "Dobar dan, {name},",
+        "greeting_anonymous": "Poštovani,",
+        "name_default": "deponente",
         "closing": "S poštovanjem,",
         "channel": "Kanal",
         "group": "Grupa",
@@ -53,6 +59,11 @@ SIGNATURE_TEXTS = {
     "ru": {
         "name": "Группа кредиторов ALTA BANKA A.D. BEOGRAD – U STEČAJU",
         "about": "Группа кредиторов, совместно работающих по вопросам процедуры банкротства ALTA банка.",
+        "header": "ALTA — вкладчики",
+        "greeting_named": "Здравствуйте, {name}!",
+        "greeting_anonymous": "Здравствуйте, {name}!",
+        # Russian letters keep the editable «Обращение, если имени нет» from the settings.
+        "name_default": "",
         "closing": "С уважением,",
         "channel": "Канал",
         "group": "Группа",
@@ -61,6 +72,10 @@ SIGNATURE_TEXTS = {
     "en": {
         "name": "Group of creditors of ALTA BANKA A.D. BEOGRAD – U STEČAJU",
         "about": "A group of creditors cooperating on matters of the ALTA Bank bankruptcy proceedings.",
+        "header": "ALTA — depositors",
+        "greeting_named": "Dear {name},",
+        "greeting_anonymous": "Dear depositor,",
+        "name_default": "depositor",
         "closing": "Kind regards,",
         "channel": "Channel",
         "group": "Group",
@@ -72,9 +87,14 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z
 NAMED = re.compile(r"\s*(?P<name>[^<>]*?)\s*<(?P<email>[^<>]+)>\s*")
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_]+)\s*\}\}")
 URL = re.compile(r"https://[^\s<>\"']+[^\s<>\"'.,;:!?)]")
-# The letter template greets the recipient itself; a greeting typed atop the body would be a second one.
+# A text that opens with its own salutation gets no greeting from the template, or the reader sees two.
 OWN_GREETING = re.compile(
-    r"\A\s*(здравствуйте|добрый\s+(день|вечер)|доброе\s+утро|привет(ствуем)?)\b[^.!\n]*[.!]*\s*",
+    r"\A\s*("
+    r"здравствуй\w*|добр\w+\s+(день|вечер|утро)|привет\w*|уважаем\w*|дорог\w*"
+    r"|poštovan\w*|postovan\w*|uvažen\w*|uvazen\w*|drag[aie]\b|dobar\s+dan|dobro\s+(jutro|veče|vece)"
+    r"|zdravo|pozdrav\w*|поштован\w*|уважен\w*|добар\s+дан|здраво"
+    r"|dear|hello|hi|good\s+(morning|afternoon|evening)"
+    r")\b",
     re.IGNORECASE,
 )
 
@@ -114,8 +134,9 @@ def fill(text: str, values: dict[str, str]) -> str:
     return PLACEHOLDER.sub(lambda match: values.get(match[1], match[0]), text)
 
 
-def values_for(recipient: Recipient, settings: dict) -> dict[str, str]:
-    return {"name": recipient.name or str(settings["greeting_default"]), "email": recipient.email}
+def values_for(recipient: Recipient, settings: dict, lang: str = LEGACY_SIGNATURE_LANG) -> dict[str, str]:
+    default = signature_for(lang).name_default or str(settings["greeting_default"])
+    return {"name": recipient.name or default, "email": recipient.email}
 
 
 def body_html(text: str) -> Markup:
@@ -136,6 +157,10 @@ class Signature:
     """The closing block and footer link labels of a letter in one language."""
 
     lang: str
+    header: str
+    greeting_named: str
+    greeting_anonymous: str
+    name_default: str
     name: str
     about: str
     closing: str
@@ -155,6 +180,8 @@ def signature_for(lang: str) -> Signature:
 
 @dataclass(frozen=True)
 class Letter:
+    """`greeting` is the line the template puts above the text; empty when the letter has none."""
+
     subject: str
     greeting: str
     body_text: str
@@ -162,18 +189,33 @@ class Letter:
     recipient: Recipient
 
 
-def without_greeting(body: str) -> str:
-    return OWN_GREETING.sub("", body, count=1)
-
-
 def starts_with_greeting(body: str) -> bool:
     return OWN_GREETING.match(body) is not None
 
 
-def letter_for(subject: str, body: str, recipient: Recipient, settings: dict) -> Letter:
-    values = values_for(recipient, settings)
-    text = fill(without_greeting(body), values)
-    return Letter(fill(subject, values), values["name"], text, body_html(text), recipient)
+def adds_greeting(body: str, no_greeting: bool) -> bool:
+    return not no_greeting and not starts_with_greeting(body)
+
+
+def greeting_line(recipient: Recipient, settings: dict, lang: str) -> str:
+    sign = signature_for(lang)
+    if recipient.name:
+        return sign.greeting_named.format(name=recipient.name)
+    return sign.greeting_anonymous.format(name=values_for(recipient, settings, lang)["name"])
+
+
+def letter_for(
+    subject: str,
+    body: str,
+    recipient: Recipient,
+    settings: dict,
+    lang: str = LEGACY_SIGNATURE_LANG,
+    no_greeting: bool = False,
+) -> Letter:
+    values = values_for(recipient, settings, lang)
+    text = fill(body, values)
+    greeting = greeting_line(recipient, settings, lang) if adds_greeting(body, no_greeting) else ""
+    return Letter(fill(subject, values), greeting, text, body_html(text), recipient)
 
 
 def draft_errors(subject: str, body: str) -> list[str]:
@@ -208,6 +250,7 @@ def draft_version(
     settings: dict,
     files: tuple[str, ...] = (),
     lang: str = LEGACY_SIGNATURE_LANG,
+    no_greeting: bool = False,
 ) -> str:
     """Everything that shapes the letter apart from the recipient: a change to any of it needs a new test.
 
@@ -223,6 +266,7 @@ def draft_version(
         *files,
         f"signature_lang={signature_lang(lang)}",
         *SIGNATURE_TEXTS[signature_lang(lang)].values(),
+        f"no_greeting={no_greeting}",
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
