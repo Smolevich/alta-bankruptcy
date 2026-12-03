@@ -1,14 +1,19 @@
 ---
 title: "Primer prijave od štediša"
-description: "Primer prijave potraživanja iznad 50.000 € od štediša, PDF i Word na srpskom, i popunjen primer sa skrivenim ličnim podacima. Sud ih nije proverio; glavni je obrazac AOD."
-checked: 2026-12-01
+description: "Primeri prijave potraživanja iznad 50.000 € sudu: dve stvarne prijave sa pečatom suda od 03.12.2026 (preduzetnik i fizičko lice), šablon od štediša u PDF i Word formatu i popunjen primer. Lični podaci skriveni; glavni obrazac je obrazac AOD."
+checked: 2026-12-03
 sources:
   - { title: "AOD: obrasci za štediše ALTA banke (obrazac prijave, obrasci punomoćja)", url: "https://www.aod.rs/clan/altabanka/obrasci_altabanka", kind: official, date: 2026-11-04 }
   - { title: "AOD: uputstvo za prijavu potraživanja u stečaju ALTA banke, 10.11.2026 (PDF)", url: "https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo.pdf", kind: official, date: 2026-11-10, copy: "https://web.archive.org/web/20261110172018/https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo.pdf" }
   - { title: "Zakon o strancima, čl. 7, 101a, 103", url: "https://www.paragraf.rs/propisi/zakon_o_strancima.html", kind: reference, date: 2026-11-16 }
+  - { title: "Zakon o stečaju i likvidaciji banaka i društava za osiguranje, čl. 20, tačka 1 (prvi isplatni red)", url: "https://www.paragraf.rs/propisi/zakon_o_stecaju_i_likvidaciji_banaka_i_drustava_za_osiguranje.html", kind: reference, date: 2026-12-03, copy: "https://web.archive.org/web/20250623133719/https://www.paragraf.rs/propisi/zakon_o_stecaju_i_likvidaciji_banaka_i_drustava_za_osiguranje.html" }
+  - { title: "„Službeni glasnik RS“ br. 109/2026 od 06.11.2026, Sudski oglasi, str. 64, АУ26-3120: oglas o otvaranju stečajnog postupka nad Alta bankom", url: "https://slgl.pravno-informacioni-sistem.rs/api/prins/viewdoc?uuid=653ae8fc-9490-497e-b42a-abcbf2fbd7fe", kind: official, date: 2026-11-06, copy: "https://web.archive.org/web/20261108141656/https://slgl.pravno-informacioni-sistem.rs/api/prins/viewdoc?uuid=653ae8fc-9490-497e-b42a-abcbf2fbd7fe" }
+  - { title: "Narodna banka Srbije: kursna lista br. 210, srednji kurs na dan 3.11.2026. (117,5698 din za 1 €)", url: "https://webappcenter.nbs.rs/ExchangeRateWebApp/ExchangeRate/IndexByDate?isSearchExecuted=true&Date=03.11.2026.&ExchangeRateListTypeID=3", kind: official, date: 2026-11-03, copy: "https://web.archive.org/web/20261115163739/https://webappcenter.nbs.rs/ExchangeRateWebApp/ExchangeRate/IndexByDate?isSearchExecuted=true&Date=03.11.2026.&ExchangeRateListTypeID=3" }
 ---
 
 import SampleCards from '../../../components/SampleCards.astro';
+import Shot from '../../../components/Shot.astro';
+import ForIp from '../../../components/ForIp.astro';
 
 <p class="safe-strip not-content"><strong>Ovo nije zvanični obrazac</strong>, samo primeri od štediša koje sud nije proverio. Zvanični obrazac AOD: <a href="https://www.aod.rs/clan/altabanka/obrasci_altabanka">preuzmite na sajtu AOD</a> · <a href="/sr/trebovanie/#claim-form">kopija ovog obrasca na našem sajtu</a>.</p>
 
@@ -16,7 +21,29 @@ import SampleCards from '../../../components/SampleCards.astro';
 
 <SampleCards lang="sr" only={['uzorak-deponenata-prijava-potrazivanja']} />
 
-<aside class="legal-note not-content">Ovo je primer šablona iz četova štediša. Kada neko podeli prijavu sa pečatom suda i zatamnjenim ličnim podacima, objavićemo je ovde.<br />Pošaljite preko <a href="/sr/predlozheniya/?type=case">formulara na sajtu</a>; možete priložiti fotografiju ili PDF.</aside>
+<aside class="legal-note not-content">Ovo je primer šablona iz četova štediša. Stvarne prijave sa pečatom suda su <a href="#court-stamped">ispod</a>.<br />Pošaljite preko <a href="/sr/predlozheniya/?type=case">formulara na sajtu</a>; možete priložiti fotografiju ili PDF.</aside>
+
+## Primer prijave sa pečatom suda
+
+<p class="safe-strip not-content"><strong>Primer stvarne prijave štediše koju je sud primio 03.12.2026</strong> (pečat suda „Примљено 03.12.2026”). Ovo nije pravni savet: proverite svoje iznose i dokumente.</p>
+
+Dve prijave jednog štediše: kao preduzetnika i kao fizičkog lica. Saglasio se sa objavljivanjem. Ime, JMBG/EBS, pasoš, brojevi računa, adresa, telefon, e-pošta, iznosi i potpis su prekriveni.
+
+<Shot lang="sr" dir="prijava" name="prijava-sud-preduzetnik" alt="Prijava potraživanja preduzetnika Privrednom sudu u Beogradu u predmetu 10 St 275/2026, dve strane, pečat suda „Примљено 03.12.2026”; lični podaci i iznosi prekriveni ljubičastim poljima" w={760} h={532}>Prijava preduzetnika, dve strane.</Shot>
+
+<Shot lang="sr" dir="prijava" name="prijava-sud-fizicko-lice" alt="Prijava potraživanja fizičkog lica Privrednom sudu u Beogradu u predmetu 10 St 275/2026, dve strane, pečat suda „Примљено 03.12.2026”; lični podaci i iznosi prekriveni ljubičastim poljima" w={760} h={586}>Prijava fizičkog lica, dve strane.</Shot>
+
+Šta je u primeru:
+
+- **Adresat:** Privredni sud u Beogradu, Masarikova 2, 11000 Beograd; poslovni broj predmeta 10 St 275/2026.
+- **Osnov:** rešenje suda o otvaranju stečaja od 03.11.2026. i oglas u „Službenom glasniku RS” br. 109 od 06.11.2026. ([tekst oglasa](https://slgl.pravno-informacioni-sistem.rs/api/prins/viewdoc?uuid=653ae8fc-9490-497e-b42a-abcbf2fbd7fe)); rok od 90 dana računa se od oglasa.
+- **Iznos potraživanja** je ostatak iznad isplaćenog osiguranog iznosa: koliko je bilo na računima na dan otvaranja stečaja, koliko je isplaćeno preko Poštanske i razlika, posebno za dinarski i za devizni račun.
+- **Evri preračunati u dinare** po srednjem kursu NBS na dan otvaranja stečaja: 117,5698 din za 1 €.
+- **Isplatu dokazuje** „Pregled podataka o depozitima i nerealizovanim čekovima” koji su pri isplati potpisali štediša i Poštanska.
+- **Predlog sudu:** da se potraživanje prizna u prvi isplatni red, a to su potraživanja preostala nakon isplate osiguranih depozita ([Zakon o stečaju i likvidaciji banaka i društava za osiguranje, čl. 20, tačka 1](https://www.paragraf.rs/propisi/zakon_o_stecaju_i_likvidaciji_banaka_i_drustava_za_osiguranje.html)), i da se pismena dostavljaju na adresu i e-poštu štediše.
+- **Prilozi (kopije):** „Pregled podataka”, ugovori o računima (kod fizičkog lica i ugovori o karticama), pasoš, očitana kartica privremenog boravka.
+
+<ForIp lang="sr">Uz prijavu preduzetnika priloženi su i rešenje o registraciji preduzetnika i izvod iz APR-a.</ForIp>
 
 ## Popunjen primer
 
