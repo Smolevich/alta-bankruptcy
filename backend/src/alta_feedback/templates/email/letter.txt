@@ -1,6 +1,6 @@
-Здравствуйте, {{ letter.greeting }}!
+{% if letter.greeting %}{{ letter.greeting }}
 
-{{ letter.body_text }}
+{% endif %}{{ letter.body_text }}
 
 {{ sign.closing }}
 {{ sign.name }}

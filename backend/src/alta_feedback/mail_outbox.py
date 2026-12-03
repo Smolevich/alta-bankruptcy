@@ -87,6 +87,12 @@ def letter_parts(
     )
 
 
+def draft_letter(draft: dict, recipient: Recipient, settings: dict) -> Letter:
+    return letter_for(
+        draft["subject"], draft["body"], recipient, settings, draft["signature_lang"], draft["no_greeting"]
+    )
+
+
 def idempotency_key(draft_id: int, email: str) -> str:
     return f"alta-mail-{draft_id}-{hashlib.sha256(email.encode()).hexdigest()[:24]}"
 
@@ -111,7 +117,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         settings = state_of(request).store.settings()
         files = tuple(f"{item['name']}:{item['sha256']}" for item in draft.get("files", []))
         return draft_version(
-            draft["subject"], draft["body"], template_source, settings, files, draft["signature_lang"]
+            draft["subject"], draft["body"], template_source, settings, files, draft["signature_lang"],
+            draft["no_greeting"],
         )
 
     def mass(draft: dict) -> bool:
@@ -151,8 +158,11 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         else:
             found = parse_recipients(values.get("to", ""))[0]
             recipient = found[0] if found else Recipient("", "")
-        letter = letter_for(values.get("subject", ""), values.get("body", ""), recipient, settings)
         lang = signature_lang(values.get("signature_lang"))
+        letter = letter_for(
+            values.get("subject", ""), values.get("body", ""), recipient, settings, lang,
+            bool(values.get("no_greeting")),
+        )
         return letter_parts(templates, letter, settings, reply_to(request), lang)[0]
 
     def compose_form(
@@ -236,7 +246,9 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return compose_form(request, viewer, form, errors, status_code=400, incoming=incoming)
         author = viewer.user["tg_id"]
         lang = signature_lang(form.get("signature_lang"))
-        draft_id = mail.store.add_draft(author, recipients, subject, body, test, now, inbound_id, lang)
+        draft_id = mail.store.add_draft(
+            author, recipients, subject, body, test, now, inbound_id, lang, bool(form.get("no_greeting"))
+        )
         mail.store.add_draft_files(draft_id, files)
         return RedirectResponse(f"{PREFIX}/drafts/{draft_id}", status_code=303)
 
@@ -263,7 +275,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         settings = state_of(request).store.settings()
         previews = []
         for recipient in draft["recipients"][:PREVIEWS_SHOWN]:
-            letter = letter_for(draft["subject"], draft["body"], recipient, settings)
+            letter = draft_letter(draft, recipient, settings)
             html, text = letter_parts(templates, letter, settings, reply_to(request), draft["signature_lang"])
             previews.append({"letter": letter, "html": html, "text": text})
         return render(
@@ -279,7 +291,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             sent=state_of(request).store.sent_of(draft["id"]),
             problem=request.query_params.get("problem", ""),
             mass=mass(draft),
-            own_greeting=starts_with_greeting(draft["body"]),
+            own_greeting=not draft["no_greeting"] and starts_with_greeting(draft["body"]),
             tested_at=tested(request, draft),
             approved=approved(request, draft),
         )
@@ -301,7 +313,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         settings = mail.store.settings()
         shown = []
         for recipient in samples(verdict.allowed):
-            letter = letter_for(draft["subject"], draft["body"], recipient, settings)
+            letter = draft_letter(draft, recipient, settings)
             html = letter_parts(templates, letter, settings, reply_to(request), draft["signature_lang"])[0]
             shown.append({"letter": letter, "html": html})
         digest = content_hash(draft["subject"], draft["body"])
@@ -332,7 +344,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         recipients = [Recipient(own, viewer.user["name"])]
         test_id = mail.store.add_draft(
             viewer.user["tg_id"], recipients, draft["subject"], draft["body"], True, now,
-            draft.get("inbound_id"), draft["signature_lang"],
+            draft.get("inbound_id"), draft["signature_lang"], draft["no_greeting"],
         )
         mail.store.share_draft_files(draft["id"], test_id)
         test = mail.store.draft(test_id) or {}
@@ -383,7 +395,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return 0
         delivered = 0
         for recipient in allowed:
-            letter = letter_for(draft["subject"], draft["body"], recipient, settings)
+            letter = draft_letter(draft, recipient, settings)
             html, text = letter_parts(templates, letter, settings, reply_to(request), draft["signature_lang"])
             outgoing = Outgoing(
                 signature_for(draft["signature_lang"]).name,
