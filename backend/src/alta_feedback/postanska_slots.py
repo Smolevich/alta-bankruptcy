@@ -4,15 +4,18 @@ The bank's form (info.posted.co.rs) does not open from some countries, our serve
 source is the open JSON the form itself loads: no personal data and no captcha. We only mirror free
 times; nothing is booked here.
 
-Data is fetched when a person asks (after the proof-of-work check, see main.postanska_slots), not on a
-schedule. Only a protective micro-cache lives here: requests within a minute share one pass over the
-bank, so a burst of clicks does not hammer it. On a bank error the last good snapshot is served flagged
-stale; with none at all the answer says "no data", never a guess.
+Two steps, both on demand (after the proof-of-work check or a slots session, see main): the directory of
+branches (a reference book, kept for hours) and the free times of one branch (micro-cache of a minute per
+branch, so a burst of clicks does not hammer the bank). On a bank error the last good copy is served
+flagged stale; with none at all the answer says "no data", never a guess.
+
+The slots session is a short-lived signed token: one proof-of-work buys a few minutes of clicks.
 """
 
+import hashlib
+import hmac
 import json
 import threading
-import time
 from collections import defaultdict, deque
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -22,9 +25,10 @@ from urllib.request import Request, urlopen
 SOURCE = "https://info.posted.co.rs/osiguranje/inc/osiguranje_termini.php"
 TYPES = ("specijalizovana", "isplatna")
 MICRO_CACHE = timedelta(seconds=60)
+DIRECTORY_CACHE = timedelta(hours=6)
+SESSION_TTL = timedelta(minutes=15)
 TIMEOUT = 10
-PAUSE = 0.5
-PER_HOUR = 20
+PER_HOUR = 60
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 
 Fetch = Callable[[dict[str, str]], dict]
@@ -69,23 +73,21 @@ def normalize_days(raw: dict) -> list[dict]:
     ]
 
 
-def collect(fetch: Fetch, sleep: Callable[[float], None]) -> list[dict]:
-    """Specialised counter (the bank's head office) first, then the payout branches by city."""
-    branches: list[dict] = []
-    first = True
-    for tip in TYPES:
-        listing = fetch({"akcija": "ekspoziture", "tip": tip})
-        for item in listing["ekspoziture"]:
-            if not first:
-                sleep(PAUSE)
-            first = False
-            raw = fetch({"akcija": "termini", "tip": tip, "ekspozitura": str(item["id"])})
-            name, city = item["naziv"], item["grad"]
-            branches.append({
-                "id": str(item["id"]), "tip": tip, "name": name, "city": city,
-                "name_lat": latin(name), "city_lat": latin(city), "days": normalize_days(raw),
-            })
-    return branches
+def sign_session(key: bytes, now: datetime) -> str:
+    """`<expiry unix time>.<hmac>`: carries nothing about the visitor, only how long it is good for."""
+    expires = str(int((now + SESSION_TTL).timestamp()))
+    return f"{expires}.{_mac(key, expires)}"
+
+
+def session_valid(key: bytes, token: str, now: datetime) -> bool:
+    expires, _, mac = token.partition(".")
+    if not expires.isdigit() or not hmac.compare_digest(mac, _mac(key, expires)):
+        return False
+    return now.timestamp() < int(expires)
+
+
+def _mac(key: bytes, expires: str) -> str:
+    return hmac.new(key, f"slots-session:{expires}".encode(), hashlib.sha256).hexdigest()
 
 
 class HourlyLimit:
@@ -110,43 +112,71 @@ class HourlyLimit:
 
 
 class Slots:
-    def __init__(
-        self,
-        fetch: Fetch = http_fetch,
-        clock: Callable[[], datetime] | None = None,
-        sleep: Callable[[float], None] = time.sleep,
-    ) -> None:
+    def __init__(self, fetch: Fetch = http_fetch, clock: Callable[[], datetime] | None = None) -> None:
         self.fetch = fetch
         self.clock = clock or (lambda: datetime.now(UTC))
-        self.sleep = sleep
-        self.snapshot: dict | None = None
-        self.failed_at: datetime | None = None
-        # One pass over the bank at a time: callers queued behind it get its result from the micro-cache.
+        self.directory_copy: tuple[datetime, list[dict]] | None = None
+        self.directory_failed_at: datetime | None = None
+        self.branch_copies: dict[tuple[str, str], tuple[datetime, dict]] = {}
+        self.branch_failed_at: dict[tuple[str, str], datetime] = {}
+        # One request to the bank at a time: callers queued behind it get its result from the cache.
         self.lock = threading.Lock()
 
-    def get(self) -> dict:
+    def directory(self) -> dict:
+        """Specialised counter (the bank's head office) first, then the payout branches."""
         with self.lock:
             now = self.clock()
-            if self.snapshot is None or now - self.fetched_at() >= MICRO_CACHE:
-                self.refresh(now)
-            return self.view()
+            copy = self.directory_copy
+            if (copy is None or now - copy[0] >= DIRECTORY_CACHE) and not self.recently_failed(self.directory_failed_at, now):
+                try:
+                    self.directory_copy = (now, self.load_directory())
+                    self.directory_failed_at = None
+                except (OSError, ValueError, KeyError, TypeError):
+                    self.directory_failed_at = now
+            return self.view(self.directory_copy, self.directory_failed_at, "branches")
 
-    def fetched_at(self) -> datetime:
-        return datetime.fromisoformat(self.snapshot["fetched_at"])
+    def load_directory(self) -> list[dict]:
+        branches: list[dict] = []
+        for tip in TYPES:
+            for item in self.fetch({"akcija": "ekspoziture", "tip": tip})["ekspoziture"]:
+                name, city = item["naziv"], item["grad"]
+                branches.append({
+                    "id": str(item["id"]), "tip": tip, "name": name, "city": city,
+                    "name_lat": latin(name), "city_lat": latin(city),
+                })
+        return branches
 
-    def refresh(self, now: datetime) -> None:
-        if self.failed_at is not None and now - self.failed_at < MICRO_CACHE:
-            return
-        try:
-            branches = collect(self.fetch, self.sleep)
-        except (OSError, ValueError, KeyError, TypeError):
-            self.failed_at = self.clock()
-            return
-        self.failed_at = None
-        self.snapshot = {"fetched_at": self.clock().isoformat(timespec="seconds"), "branches": branches}
+    def branch(self, tip: str, branch_id: str) -> dict | None:
+        """Free times of one branch; None when the directory does not know it (nothing is asked of the bank)."""
+        listing = self.directory()
+        if listing["status"] == "none":
+            return {"status": "none", "stale": False, "fetched_at": None, "branch": None}
+        info = next((b for b in listing["branches"] if (b["tip"], b["id"]) == (tip, branch_id)), None)
+        if info is None:
+            return None
+        key = (tip, branch_id)
+        with self.lock:
+            now = self.clock()
+            copy = self.branch_copies.get(key)
+            if (copy is None or now - copy[0] >= MICRO_CACHE) and not self.recently_failed(self.branch_failed_at.get(key), now):
+                try:
+                    raw = self.fetch({"akcija": "termini", "tip": tip, "ekspozitura": branch_id})
+                    self.branch_copies[key] = (now, {**info, "days": normalize_days(raw)})
+                    self.branch_failed_at.pop(key, None)
+                except (OSError, ValueError, KeyError, TypeError):
+                    self.branch_failed_at[key] = now
+            return self.view(self.branch_copies.get(key), self.branch_failed_at.get(key), "branch")
 
-    def view(self) -> dict:
-        if self.snapshot is None:
-            return {"status": "none", "stale": False, "fetched_at": None, "branches": []}
-        stale = self.failed_at is not None
-        return {"status": "stale" if stale else "ok", "stale": stale, **self.snapshot}
+    @staticmethod
+    def recently_failed(failed_at: datetime | None, now: datetime) -> bool:
+        return failed_at is not None and now - failed_at < MICRO_CACHE
+
+    @staticmethod
+    def view(copy: tuple[datetime, object] | None, failed_at: datetime | None, field: str) -> dict:
+        if copy is None:
+            return {"status": "none", "stale": False, "fetched_at": None, field: None if field == "branch" else []}
+        stale = failed_at is not None
+        return {
+            "status": "stale" if stale else "ok", "stale": stale,
+            "fetched_at": copy[0].isoformat(timespec="seconds"), field: copy[1],
+        }
