@@ -61,7 +61,7 @@ from alta_feedback.mail_web import mail_routes, mail_state
 from alta_feedback.map_tiles import R2Source, TilesSource, tiles_endpoint
 from alta_feedback.map_tiles import config_from_env as r2_config_from_env
 from alta_feedback.nbs import ASSETS, METRICS, SOURCE_URL, snapshot
-from alta_feedback.postanska_slots import Fetch, Slots
+from alta_feedback.postanska_slots import Fetch, HourlyLimit, Slots
 from alta_feedback.pow import CHALLENGE_TTL, Challenge, create_challenge, derive_key, verify_payload
 from alta_feedback.site import (
     DEFAULT_SITE_DIR,
@@ -830,8 +830,23 @@ async def public_cases(request: Request) -> JSONResponse:
 
 
 async def postanska_slots(request: Request) -> JSONResponse:
-    """Read-only mirror of the bank's free appointment times (see postanska_slots)."""
-    return JSONResponse(request.app.state.slots.view(), headers={"Cache-Control": "no-cache"})
+    """Read-only mirror of the bank's free appointment times (see postanska_slots). Fully public and apart
+    from the admin: no cookies read or set. A fresh pass over the bank per request, after the PoW check."""
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    payload = str(data.get("altcha") or "") if isinstance(data, dict) else ""
+    state = request.app.state
+    now = datetime.now(UTC)
+    solved = verify_payload(state.pow_key, payload, now)
+    if solved is None:
+        return JSONResponse({"error": "pow"}, status_code=403)
+    if not state.slots_limit.allow(ip_hash_of(request), now):
+        return JSONResponse({"error": "rate_limit"}, status_code=429)
+    if not state.store.claim_challenge(solved.challenge, solved.expires_at, now):
+        return JSONResponse({"error": "pow"}, status_code=403)
+    return JSONResponse(await run_in_threadpool(state.slots.get), headers={"Cache-Control": "no-store"})
 
 
 async def admin_cases(request: Request) -> JSONResponse:
@@ -1153,7 +1168,7 @@ def create_app(
         Route("/static/{name}", static_script, methods=["GET"]),
         Route("/map/serbia.pmtiles", tiles_endpoint(tiles), methods=["GET", "HEAD"]),
         Route("/api/accounts/public", public_accounts, methods=["GET"]),
-        Route("/api/postanska-slots", postanska_slots, methods=["GET"]),
+        Route("/api/postanska-slots", postanska_slots, methods=["POST"]),
         Route("/api/queue", queue_public, methods=["GET"]),
         Route("/api/queue", queue_submit, methods=["POST"]),
         Route("/admin/queue", queue_admin, methods=["GET"]),
@@ -1197,6 +1212,7 @@ def create_app(
         mail or mail_config_from_env(os.environ), MailStore(app.state.store),
         mail_members, mail_sender, mail_notifier, mail_inbound_secret,
     )
-    app.state.slots = Slots(*([slots_fetch] if slots_fetch else []), path=data / "postanska-slots.json")
+    app.state.slots = Slots(*([slots_fetch] if slots_fetch else []))
+    app.state.slots_limit = HourlyLimit()
     app.state.access_keys = access_keys or AccessKeys(app.state.access.certs_url if app.state.access else "")
     return app

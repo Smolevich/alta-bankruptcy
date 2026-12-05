@@ -2,28 +2,29 @@
 
 The bank's form (info.posted.co.rs) does not open from some countries, our server reaches it. The
 source is the open JSON the form itself loads: no personal data and no captcha. We only mirror free
-times; nothing is booked here. The bank is polled gently: one refresh every 15 minutes in a background
-thread, a pause between requests, and on any error the last good snapshot is served (flagged stale);
-with no snapshot at all the answer says "no data", never a guess.
+times; nothing is booked here.
+
+Data is fetched when a person asks (after the proof-of-work check, see main.postanska_slots), not on a
+schedule. Only a protective micro-cache lives here: requests within a minute share one pass over the
+bank, so a burst of clicks does not hammer it. On a bank error the last good snapshot is served flagged
+stale; with none at all the answer says "no data", never a guess.
 """
 
 import json
-import os
 import threading
 import time
+from collections import defaultdict, deque
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 SOURCE = "https://info.posted.co.rs/osiguranje/inc/osiguranje_termini.php"
 TYPES = ("specijalizovana", "isplatna")
-TTL = timedelta(minutes=15)
-# After a failed refresh the next try waits this long instead of hitting the bank on every page view.
-RETRY_AFTER = timedelta(minutes=2)
+MICRO_CACHE = timedelta(seconds=60)
 TIMEOUT = 10
 PAUSE = 0.5
+PER_HOUR = 20
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 
 Fetch = Callable[[dict[str, str]], dict]
@@ -87,74 +88,65 @@ def collect(fetch: Fetch, sleep: Callable[[float], None]) -> list[dict]:
     return branches
 
 
+class HourlyLimit:
+    """Requests per hour per IP hash, in memory only: nothing about the visitor is stored on disk."""
+
+    def __init__(self, limit: int = PER_HOUR) -> None:
+        self.limit = limit
+        self.seen: dict[str, deque[datetime]] = defaultdict(deque)
+        self.lock = threading.Lock()
+
+    def allow(self, key: str, now: datetime) -> bool:
+        with self.lock:
+            hits = self.seen[key]
+            while hits and now - hits[0] >= timedelta(hours=1):
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return False
+            hits.append(now)
+            if len(self.seen) > 10_000:
+                self.seen = defaultdict(deque, {k: v for k, v in self.seen.items() if v})
+            return True
+
+
 class Slots:
     def __init__(
         self,
         fetch: Fetch = http_fetch,
-        path: Path | None = None,
         clock: Callable[[], datetime] | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.fetch = fetch
-        self.path = path
         self.clock = clock or (lambda: datetime.now(UTC))
         self.sleep = sleep
-        self.snapshot: dict | None = self.load()
+        self.snapshot: dict | None = None
         self.failed_at: datetime | None = None
+        # One pass over the bank at a time: callers queued behind it get its result from the micro-cache.
         self.lock = threading.Lock()
-        self.thread: threading.Thread | None = None
 
-    def load(self) -> dict | None:
-        if self.path is None or not self.path.is_file():
-            return None
-        try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+    def get(self) -> dict:
+        with self.lock:
+            now = self.clock()
+            if self.snapshot is None or now - self.fetched_at() >= MICRO_CACHE:
+                self.refresh(now)
+            return self.view()
 
-    def save(self, snapshot: dict) -> None:
-        if self.path is None:
+    def fetched_at(self) -> datetime:
+        return datetime.fromisoformat(self.snapshot["fetched_at"])
+
+    def refresh(self, now: datetime) -> None:
+        if self.failed_at is not None and now - self.failed_at < MICRO_CACHE:
             return
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self.path)
-
-    def refresh(self) -> bool:
-        """One pass over the bank's form; True when a new snapshot replaced the old one."""
         try:
             branches = collect(self.fetch, self.sleep)
         except (OSError, ValueError, KeyError, TypeError):
             self.failed_at = self.clock()
-            return False
-        snapshot = {"updated_at": self.clock().isoformat(timespec="seconds"), "branches": branches}
-        self.snapshot = snapshot
+            return
         self.failed_at = None
-        self.save(snapshot)
-        return True
-
-    def due(self) -> bool:
-        now = self.clock()
-        if self.failed_at is not None and now - self.failed_at < RETRY_AFTER:
-            return False
-        if self.snapshot is None:
-            return True
-        return now - datetime.fromisoformat(self.snapshot["updated_at"]) >= TTL
-
-    def ensure_fresh(self) -> None:
-        """Start a background refresh when the snapshot is old; a page view never waits for the bank."""
-        with self.lock:
-            if (self.thread and self.thread.is_alive()) or not self.due():
-                return
-            self.thread = threading.Thread(target=self.refresh, daemon=True)
-            self.thread.start()
+        self.snapshot = {"fetched_at": self.clock().isoformat(timespec="seconds"), "branches": branches}
 
     def view(self) -> dict:
-        self.ensure_fresh()
-        refreshing = bool(self.thread and self.thread.is_alive())
-        snapshot = self.snapshot
-        if snapshot is None:
-            return {"status": "none", "stale": False, "refreshing": refreshing, "updated_at": None,
-                    "branches": []}
-        age = self.clock() - datetime.fromisoformat(snapshot["updated_at"])
-        stale = self.failed_at is not None or age >= 2 * TTL
-        return {"status": "stale" if stale else "ok", "stale": stale, "refreshing": refreshing, **snapshot}
+        if self.snapshot is None:
+            return {"status": "none", "stale": False, "fetched_at": None, "branches": []}
+        stale = self.failed_at is not None
+        return {"status": "stale" if stale else "ok", "stale": stale, **self.snapshot}
