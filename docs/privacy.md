@@ -17,6 +17,7 @@ All forms are served by the backend and write to one SQLite database, `feedback.
 | Material proposal | `/predlozheniya/` | title, text, document link, sources, target, optional `contact` | everything except `contact`, on the unindexed `/predlozheniya/` page |
 | Case | `/predlozheniya/?type=case` | category, summary, what was filed, result, date, sources, own link, optional `contact`, up to 10 files (JPG/PNG/HEIC/PDF) | accepted and published cases in `/api/cases/public`; files only when the moderator also publishes them |
 | Question to AOD | `/voprosy-aod/` | topic, question, form language, optional `email` for the answer | nothing; moderators send questions to AOD in a weekly batch without the e-mail |
+| Free slots view | `/slots/` (`POST /api/postanska-slots`) | nothing about the person: the used proof-of-work challenge only; the hourly limit counts IP hashes in memory | the bank's free appointment times, shown with the time of receipt |
 | Queue mark | Poštanska branch map (`/api/queue`) | branch, one of four states, comment, «near the branch» yes/no | aggregated counts per branch |
 
 Free-text fields of account reports, queue marks, cases and questions to AOD pass through `scrub_pii`
