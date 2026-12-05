@@ -233,7 +233,8 @@ def test_forged_and_expired_sessions_are_forbidden(client):
     key = client.app.state.slots_key
     client.cookies.set("alta_slots", sign_session(b"x" * 32, datetime.now(UTC)))
     assert client.post(HEAD).status_code == 403
-    client.cookies.set("alta_slots", sign_session(key, datetime.now(UTC) - SESSION_TTL - timedelta(seconds=1)))
+    expired_at = datetime.now(UTC) - SESSION_TTL - timedelta(seconds=1)
+    client.cookies.set("alta_slots", sign_session(key, expired_at))
     assert client.post(HEAD).status_code == 403
     client.cookies.set("alta_slots", sign_session(key, datetime.now(UTC)))
     assert client.post(HEAD).status_code == 200
