@@ -235,19 +235,27 @@ person's own text if they entered a value outside the list.
 
 ## Poštanska free slots (`/slots/`)
 
-`POST /api/postanska-slots` mirrors the open JSON of the bank's booking form
+`/api/postanska-slots` mirrors the open JSON of the bank's booking form
 (`info.posted.co.rs/osiguranje/inc/osiguranje_termini.php`, no personal data, no captcha) for readers
-whose country cannot open the form. Display only: nothing is booked or sent. Fully public and apart from
-the admin: no cookies are read or set, nothing in `/pochta` or `mail_*` is involved.
+whose country cannot open the form. Display only: nothing is booked or sent. Apart from the admin: the
+only cookie is `alta_slots`, nothing in `/pochta` or `mail_*` is involved.
 
-The page button solves the proof-of-work from `/account/challenge` (no Turnstile/reCAPTCHA, they do not
-load from Russia) and posts `{"altcha": "<token>"}`. No valid token or a replayed one is 403; more than
-20 requests an hour per IP hash is 429 (in memory only). Then the server asks the bank right away: about 56
-requests with a 0.5 s pause, 10 s timeout, so the answer takes up to a minute. Only a protective
-micro-cache of 60 s exists: requests within a minute share one pass, and after a bank failure the bank is
-not asked again for a minute. Answer: `{status: ok|stale|none, stale, fetched_at,
-branches: [{id, tip, name, city, name_lat, city_lat, days: [{date, closed, slots}]}]}`; `stale` is the
-last good snapshot kept in memory after an error, `none` means no snapshot and the bank not answering.
+Two steps, both `POST`:
+
+- `/branches` takes the proof-of-work from `/account/challenge` (no Turnstile/reCAPTCHA, they do not load
+  from Russia) as `{"altcha": "<token>"}`. No valid token or a replayed one is 403. It answers the directory
+  `{status: ok|stale|none, stale, fetched_at, branches: [{id, tip, name, city, name_lat, city_lat}]}`
+  (head office first), kept in memory for 6 hours, and sets the slots session: cookie `alta_slots`,
+  `<expiry>.<HMAC>` signed with a key derived from `IP_SALT`, 15 minutes, httpOnly, SameSite=Strict,
+  path `/api/postanska-slots`. While the session is valid `/branches` needs no token.
+- `/branch/<tip>/<id>` (`tip` is `specijalizovana` or `isplatna`) needs only the session (none, forged or
+  expired is 403), takes no token, and answers `{status, stale, fetched_at, branch: {..., days: [{date,
+  closed, slots}]}}` for that branch. A branch not in the directory is 404 without asking the bank. Micro-cache
+  of 60 s per branch; after a bank failure the bank is not asked again for a minute. More than 60 branch
+  requests an hour per IP hash is 429 (in memory only).
+
+`stale` is the last good copy kept in memory after an error, `none` means no copy and the bank not
+answering.
 
 ## Branch directory
 

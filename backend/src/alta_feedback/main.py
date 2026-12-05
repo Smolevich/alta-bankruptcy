@@ -1,5 +1,6 @@
 """Forms and admin for the ALTA page; the admin API is by token, the proposals admin also through Access."""
 
+import hashlib
 import hmac
 import json
 import os
@@ -61,7 +62,7 @@ from alta_feedback.mail_web import mail_routes, mail_state
 from alta_feedback.map_tiles import R2Source, TilesSource, tiles_endpoint
 from alta_feedback.map_tiles import config_from_env as r2_config_from_env
 from alta_feedback.nbs import ASSETS, METRICS, SOURCE_URL, snapshot
-from alta_feedback.postanska_slots import Fetch, HourlyLimit, Slots
+from alta_feedback.postanska_slots import SESSION_TTL, Fetch, HourlyLimit, Slots, session_valid, sign_session
 from alta_feedback.pow import CHALLENGE_TTL, Challenge, create_challenge, derive_key, verify_payload
 from alta_feedback.site import (
     DEFAULT_SITE_DIR,
@@ -829,24 +830,54 @@ async def public_cases(request: Request) -> JSONResponse:
     )
 
 
-async def postanska_slots(request: Request) -> JSONResponse:
-    """Read-only mirror of the bank's free appointment times (see postanska_slots). Fully public and apart
-    from the admin: no cookies read or set. A fresh pass over the bank per request, after the PoW check."""
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
-    payload = str(data.get("altcha") or "") if isinstance(data, dict) else ""
+SLOTS_COOKIE = "alta_slots"  # not alta_mail: this cookie opens nothing but the slots API
+SLOTS_PATH = "/api/postanska-slots"
+
+
+async def postanska_branches(request: Request) -> JSONResponse:
+    """Directory of the bank's branches (see postanska_slots). Fully public and apart from the admin. One
+    proof-of-work check buys a slots session cookie, later calls need only the cookie."""
     state = request.app.state
     now = datetime.now(UTC)
-    solved = verify_payload(state.pow_key, payload, now)
-    if solved is None:
-        return JSONResponse({"error": "pow"}, status_code=403)
+    fresh_session = None
+    if not slots_session_ok(request, now):
+        try:
+            data = await request.json()
+        except ValueError:
+            data = None
+        payload = str(data.get("altcha") or "") if isinstance(data, dict) else ""
+        solved = verify_payload(state.pow_key, payload, now)
+        if solved is None or not state.store.claim_challenge(solved.challenge, solved.expires_at, now):
+            return JSONResponse({"error": "pow"}, status_code=403)
+        fresh_session = sign_session(state.slots_key, now)
+    listing = await run_in_threadpool(state.slots.directory)
+    response = JSONResponse(listing, headers={"Cache-Control": "no-store"})
+    if fresh_session:
+        response.set_cookie(
+            SLOTS_COOKIE, fresh_session, max_age=int(SESSION_TTL.total_seconds()), path=SLOTS_PATH,
+            httponly=True, secure=request.url.scheme == "https", samesite="strict",
+        )
+    return response
+
+
+async def postanska_branch(request: Request) -> JSONResponse:
+    """Free times of one branch, by slots session only. The limit counts requests that reach the bank."""
+    state = request.app.state
+    now = datetime.now(UTC)
+    if not slots_session_ok(request, now):
+        return JSONResponse({"error": "session"}, status_code=403)
     if not state.slots_limit.allow(ip_hash_of(request), now):
         return JSONResponse({"error": "rate_limit"}, status_code=429)
-    if not state.store.claim_challenge(solved.challenge, solved.expires_at, now):
-        return JSONResponse({"error": "pow"}, status_code=403)
-    return JSONResponse(await run_in_threadpool(state.slots.get), headers={"Cache-Control": "no-store"})
+    params = request.path_params
+    answer = await run_in_threadpool(state.slots.branch, params["tip"], params["branch_id"])
+    if answer is None:
+        return JSONResponse({"error": "unknown_branch"}, status_code=404)
+    return JSONResponse(answer, headers={"Cache-Control": "no-store"})
+
+
+def slots_session_ok(request: Request, now: datetime) -> bool:
+    token = request.cookies.get(SLOTS_COOKIE, "")
+    return session_valid(request.app.state.slots_key, token, now)
 
 
 async def admin_cases(request: Request) -> JSONResponse:
@@ -1168,7 +1199,8 @@ def create_app(
         Route("/static/{name}", static_script, methods=["GET"]),
         Route("/map/serbia.pmtiles", tiles_endpoint(tiles), methods=["GET", "HEAD"]),
         Route("/api/accounts/public", public_accounts, methods=["GET"]),
-        Route("/api/postanska-slots", postanska_slots, methods=["POST"]),
+        Route(f"{SLOTS_PATH}/branches", postanska_branches, methods=["POST"]),
+        Route(f"{SLOTS_PATH}/branch/{{tip}}/{{branch_id}}", postanska_branch, methods=["POST"]),
         Route("/api/queue", queue_public, methods=["GET"]),
         Route("/api/queue", queue_submit, methods=["POST"]),
         Route("/admin/queue", queue_admin, methods=["GET"]),
@@ -1213,6 +1245,7 @@ def create_app(
         mail_members, mail_sender, mail_notifier, mail_inbound_secret,
     )
     app.state.slots = Slots(*([slots_fetch] if slots_fetch else []))
+    app.state.slots_key = hashlib.sha256(b'slots-session:' + app.state.pow_key).digest()
     app.state.slots_limit = HourlyLimit()
     app.state.access_keys = access_keys or AccessKeys(app.state.access.certs_url if app.state.access else "")
     return app
