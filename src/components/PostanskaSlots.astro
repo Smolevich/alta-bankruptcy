@@ -1,0 +1,233 @@
+---
+// Free appointment times of the Poštanska payout form, read-only. The bank's form does not open from some
+// countries, our server reads it when a person asks (backend/src/alta_feedback/postanska_slots.py): the button solves the
+// proof-of-work from /account/challenge and POSTs it to /api/postanska-slots; the page is static. Nothing is booked here.
+import type { Lang } from '../i18n';
+
+const { lang = 'ru' } = Astro.props as { lang?: Lang };
+
+const T = {
+	ru: {
+		locale: 'ru-RU',
+		show: 'Показать слоты',
+		again: 'Обновить слоты',
+		checking: 'Проверяем, что вы не робот…',
+		asking: 'Запрашиваем свежие данные у банка, это займёт около минуты…',
+		none: 'Нет данных: форма банка сейчас не отвечает. Попробуйте позже или откройте форму банка напрямую.',
+		failed: 'Не удалось загрузить слоты. Попробуйте ещё раз чуть позже.',
+		limit: 'Слишком много запросов с вашего адреса. Попробуйте через час.',
+		updated: 'Получено с формы банка: ',
+		stale: 'Банк сейчас не отвечает — показан последний удачный снимок, он мог устареть.',
+		head: 'Централа Банке (Краљице Марије 3)',
+		others: 'Отделения по городам',
+		closed: 'закрыто',
+		noSlots: 'нет свободных окон',
+		slots: { one: 'окно', few: 'окна', many: 'окон', other: 'окна' },
+		branches: 'отделений: ',
+	},
+	en: {
+		locale: 'en-GB',
+		show: 'Show slots',
+		again: 'Refresh slots',
+		checking: 'Checking that you are not a robot…',
+		asking: 'Asking the bank for fresh data, it takes about a minute…',
+		none: 'No data: the bank form is not answering now. Try later or open the bank form directly.',
+		failed: 'Could not load the slots. Try again a bit later.',
+		limit: 'Too many requests from your address. Try again in an hour.',
+		updated: 'Received from the bank form: ',
+		stale: 'The bank is not answering now: the last good snapshot is shown and may be out of date.',
+		head: 'Head office (Kraljice Marije 3)',
+		others: 'Branches by city',
+		closed: 'closed',
+		noSlots: 'no free slots',
+		slots: { one: 'slot', other: 'slots' },
+		branches: 'branches: ',
+	},
+	sr: {
+		locale: 'sr-Latn',
+		show: 'Prikaži termine',
+		again: 'Osveži termine',
+		checking: 'Proveravamo da niste robot…',
+		asking: 'Tražimo sveže podatke od banke, oko minut…',
+		none: 'Nema podataka: forma banke trenutno ne odgovara. Pokušajte kasnije ili otvorite formu banke.',
+		failed: 'Termini nisu učitani. Pokušajte ponovo malo kasnije.',
+		limit: 'Previše zahteva sa vaše adrese. Pokušajte za sat vremena.',
+		updated: 'Primljeno sa forme banke: ',
+		stale: 'Banka trenutno ne odgovara: prikazan je poslednji uspešan snimak, može biti zastareo.',
+		head: 'Centrala banke (Kraljice Marije 3)',
+		others: 'Ekspoziture po gradovima',
+		closed: 'zatvoreno',
+		noSlots: 'nema slobodnih termina',
+		slots: { one: 'termin', few: 'termina', other: 'termina' },
+		branches: 'ekspozitura: ',
+	},
+}[lang];
+---
+
+<div class="pslots not-content" data-lang={lang} data-t={JSON.stringify(T)}>
+	<p><button type="button" class="pslots-go">{T.show}</button></p>
+	<p class="pslots-status" role="status"></p>
+	<p class="pslots-stale" hidden>{T.stale}</p>
+	<div class="pslots-list" hidden></div>
+	<noscript><p class="pslots-status">{T.failed}</p></noscript>
+</div>
+
+<script>
+	type Day = { date: string; closed: boolean; slots: string[] };
+	type Branch = {
+		id: string; tip: string; name: string; city: string; name_lat: string; city_lat: string; days: Day[];
+	};
+	type Feed = {
+		status: 'ok' | 'stale' | 'none'; stale: boolean; fetched_at: string | null;
+		branches: Branch[];
+	};
+	type Texts = Record<string, any>;
+
+	const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+		const node = document.createElement(tag);
+		if (cls) node.className = cls;
+		if (text) node.textContent = text;
+		return node;
+	};
+	const count = (t: Texts, n: number) =>
+		`${n} ${t.slots[new Intl.PluralRules(t.locale).select(n)] ?? t.slots.other}`;
+	const dayLabel = (t: Texts, iso: string) =>
+		new Date(`${iso}T12:00:00Z`).toLocaleDateString(t.locale, {
+			weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC',
+		});
+	const stamp = (t: Texts, iso: string) =>
+		new Date(iso).toLocaleString(t.locale, {
+			day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+			timeZone: 'Europe/Belgrade',
+		});
+
+	function dayRow(t: Texts, day: Day) {
+		const label = dayLabel(t, day.date);
+		if (day.closed || !day.slots.length) {
+			return el('p', 'pslots-day off', `${label} — ${day.closed ? t.closed : t.noSlots}`);
+		}
+		const details = el('details', 'pslots-day');
+		details.append(el('summary', undefined, `${label} — ${count(t, day.slots.length)}`));
+		const times = el('p', 'pslots-times');
+		times.append(...day.slots.map((slot) => el('span', 'pslots-time', slot)));
+		details.append(times);
+		return details;
+	}
+
+	function branchCard(t: Texts, branch: Branch, latin: boolean, open: boolean) {
+		const details = el('details', 'pslots-branch');
+		details.open = open;
+		const free = branch.days.reduce((sum, day) => sum + (day.closed ? 0 : day.slots.length), 0);
+		const name = latin ? branch.name_lat : branch.name;
+		details.append(el('summary', undefined, `${name} — ${count(t, free)}`));
+		details.append(...branch.days.map((day) => dayRow(t, day)));
+		return details;
+	}
+
+	function render(root: HTMLElement, t: Texts, feed: Feed) {
+		const latin = (root.dataset.lang || 'ru') !== 'ru';
+		const list = root.querySelector<HTMLElement>('.pslots-list')!;
+		const head = feed.branches.filter((b) => b.tip === 'specijalizovana');
+		const rest = feed.branches.filter((b) => b.tip !== 'specijalizovana');
+		const cities = new Map<string, Branch[]>();
+		for (const branch of rest) {
+			const full = latin ? branch.city_lat : branch.city;
+			const city = full.split(' - ')[0];
+			cities.set(city, [...(cities.get(city) ?? []), branch]);
+		}
+		const nodes: HTMLElement[] = [];
+		if (head.length) {
+			nodes.push(el('h3', undefined, t.head), ...head.map((b) => branchCard(t, b, latin, true)));
+		}
+		if (cities.size) nodes.push(el('h3', undefined, t.others));
+		for (const [city, branches] of cities) {
+			const group = el('details', 'pslots-city');
+			group.append(el('summary', undefined, `${city} (${t.branches}${branches.length})`));
+			group.append(...branches.map((b) => branchCard(t, b, latin, false)));
+			nodes.push(group);
+		}
+		list.replaceChildren(...nodes);
+		list.hidden = false;
+	}
+
+	// Same proof-of-work as the forms (/account/challenge, ALTCHA format): no third-party captcha, so it works
+	// where Google and Cloudflare widgets do not.
+	async function solvePow(): Promise<string> {
+		const r = await fetch('/account/challenge', { cache: 'no-store', credentials: 'omit' });
+		if (!r.ok) throw new Error(`challenge ${r.status}`);
+		const task = await r.json();
+		const enc = new TextEncoder();
+		const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+		for (let start = 0; start <= task.maxnumber; start += 500) {
+			const nums: number[] = [];
+			for (let n = start; n < Math.min(start + 500, task.maxnumber + 1); n += 1) nums.push(n);
+			const hashes = await Promise.all(nums.map(async (n) => hex(await crypto.subtle.digest('SHA-256', enc.encode(task.salt + n)))));
+			const i = hashes.indexOf(task.challenge);
+			if (i >= 0) {
+				const body = { algorithm: task.algorithm, challenge: task.challenge, number: nums[i], salt: task.salt, signature: task.signature };
+				return btoa(JSON.stringify(body));
+			}
+		}
+		throw new Error('pow');
+	}
+
+	async function load(root: HTMLElement, t: Texts) {
+		const status = root.querySelector<HTMLElement>('.pslots-status')!;
+		const stale = root.querySelector<HTMLElement>('.pslots-stale')!;
+		const button = root.querySelector<HTMLButtonElement>('.pslots-go')!;
+		button.disabled = true;
+		stale.hidden = true;
+		try {
+			status.textContent = t.checking;
+			const altcha = await solvePow();
+			status.textContent = t.asking;
+			const response = await fetch('/api/postanska-slots', {
+				method: 'POST', cache: 'no-store', credentials: 'omit',
+				headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ altcha }),
+			});
+			if (response.status === 429) { status.textContent = t.limit; return; }
+			if (!response.ok) throw new Error(String(response.status));
+			const feed: Feed = await response.json();
+			if (feed.status === 'none') { status.textContent = t.none; return; }
+			status.textContent = `${t.updated}${stamp(t, feed.fetched_at!)}`;
+			stale.hidden = !feed.stale;
+			render(root, t, feed);
+			button.textContent = t.again;
+		} catch {
+			status.textContent = t.failed;
+		} finally {
+			button.disabled = false;
+		}
+	}
+
+	function mount(root: HTMLElement) {
+		const t = JSON.parse(root.dataset.t || '{}') as Texts;
+		root.querySelector('.pslots-go')!.addEventListener('click', () => load(root, t));
+	}
+
+	document.querySelectorAll<HTMLElement>('.pslots').forEach(mount);
+</script>
+
+<!-- The script builds the markup, so it lacks Astro's scoped-style attributes: the styles are global, under .pslots. -->
+<style is:global>
+	.pslots { margin: 1rem 0 2rem; max-width: 100%; }
+	.pslots .pslots-go {
+		padding: 0.6rem 1.2rem; border: 0; border-radius: 999px; background: var(--sl-color-accent); color: #fff;
+		font: inherit; font-weight: 600; cursor: pointer;
+	}
+	.pslots .pslots-go:disabled { opacity: 0.6; cursor: progress; }
+	.pslots .pslots-status { margin: 0 0 0.6rem; color: var(--sl-color-gray-3); font-size: 0.95rem; }
+	.pslots .pslots-stale { margin: 0 0 0.8rem; padding: 0.5rem 0.75rem; background: #fff4d6; border-radius: 4px; font-size: 0.9rem; }
+	.pslots .pslots-list[hidden], .pslots .pslots-stale[hidden] { display: none; }
+	.pslots h3 { margin: 1.2rem 0 0.5rem; font-size: 1.1rem; }
+	.pslots details { border: 1px solid var(--line, #d9d2c0); border-radius: 4px; margin: 0 0 0.5rem; background: #fffdf7; }
+	.pslots summary { cursor: pointer; padding: 0.55rem 0.75rem; font-weight: 600; overflow-wrap: anywhere; }
+	.pslots .pslots-city > summary { font-size: 1.02rem; }
+	.pslots .pslots-branch, .pslots .pslots-day { margin: 0.4rem 0.6rem; }
+	.pslots .pslots-city > .pslots-branch { background: #fff; }
+	.pslots .pslots-day { font-size: 0.95rem; }
+	.pslots .pslots-day summary { font-weight: 500; padding: 0.35rem 0.6rem; }
+	.pslots p.pslots-day { margin: 0.3rem 0.75rem; color: var(--sl-color-gray-3); }
+	.pslots .pslots-times { margin: 0; padding: 0 0.6rem 0.6rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+	.pslots .pslots-time { padding: 0.15rem 0.5rem; border: 1px solid var(--line, #d9d2c0); border-radius: 999px; background: #fff; font-variant-numeric: tabular-nums; }
+</style>

@@ -233,6 +233,22 @@ over all accepted reports, not the page), otherwise it is `null` (the same rule 
 are codes with captions in `labels`. `residency` and `documents` may also hold the
 person's own text if they entered a value outside the list.
 
+## Poštanska free slots (`/slots/`)
+
+`POST /api/postanska-slots` mirrors the open JSON of the bank's booking form
+(`info.posted.co.rs/osiguranje/inc/osiguranje_termini.php`, no personal data, no captcha) for readers
+whose country cannot open the form. Display only: nothing is booked or sent. Fully public and apart from
+the admin: no cookies are read or set, nothing in `/pochta` or `mail_*` is involved.
+
+The page button solves the proof-of-work from `/account/challenge` (no Turnstile/reCAPTCHA, they do not
+load from Russia) and posts `{"altcha": "<token>"}`. No valid token or a replayed one is 403; more than
+20 requests an hour per IP hash is 429 (in memory only). Then the server asks the bank right away: about 56
+requests with a 0.5 s pause, 10 s timeout, so the answer takes up to a minute. Only a protective
+micro-cache of 60 s exists: requests within a minute share one pass, and after a bank failure the bank is
+not asked again for a minute. Answer: `{status: ok|stale|none, stale, fetched_at,
+branches: [{id, tip, name, city, name_lat, city_lat, days: [{date, closed, slots}]}]}`; `stale` is the
+last good snapshot kept in memory after an error, `none` means no snapshot and the bank not answering.
+
 ## Branch directory
 
 `src/alta_feedback/data/branches.json` — branches of every bank in the form, taken only from
