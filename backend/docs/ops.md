@@ -233,6 +233,18 @@ over all accepted reports, not the page), otherwise it is `null` (the same rule 
 are codes with captions in `labels`. `residency` and `documents` may also hold the
 person's own text if they entered a value outside the list.
 
+## Poštanska free slots (`/slots/`)
+
+`GET /api/postanska-slots` mirrors the open JSON of the bank's booking form
+(`info.posted.co.rs/osiguranje/inc/osiguranje_termini.php`, no personal data, no captcha) for readers
+whose country cannot open the form. Display only: nothing is booked or sent. `postanska_slots.py` polls
+the form in a background thread, at most once per 15 minutes (a view never waits for the bank; about 56
+requests with a 0.5 s pause, 10 s timeout) and keeps the last good snapshot in
+`$DATA_DIR/postanska-slots.json`. Answer: `{status: ok|stale|none, stale, refreshing, updated_at,
+branches: [{id, tip, name, city, name_lat, city_lat, days: [{date, closed, slots}]}]}`; `none` means no
+snapshot yet (`refreshing` tells whether one is being collected), `stale` means the last refresh failed
+or the snapshot is over 30 minutes old. After a failure the next try waits 2 minutes.
+
 ## Branch directory
 
 `src/alta_feedback/data/branches.json` — branches of every bank in the form, taken only from
