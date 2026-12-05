@@ -127,7 +127,8 @@ class Slots:
         with self.lock:
             now = self.clock()
             copy = self.directory_copy
-            if (copy is None or now - copy[0] >= DIRECTORY_CACHE) and not self.recently_failed(self.directory_failed_at, now):
+            expired = copy is None or now - copy[0] >= DIRECTORY_CACHE
+            if expired and not self.recently_failed(self.directory_failed_at, now):
                 try:
                     self.directory_copy = (now, self.load_directory())
                     self.directory_failed_at = None
@@ -147,7 +148,7 @@ class Slots:
         return branches
 
     def branch(self, tip: str, branch_id: str) -> dict | None:
-        """Free times of one branch; None when the directory does not know it (nothing is asked of the bank)."""
+        """Free times of one branch; None when the directory does not know it (the bank is not asked)."""
         listing = self.directory()
         if listing["status"] == "none":
             return {"status": "none", "stale": False, "fetched_at": None, "branch": None}
@@ -158,7 +159,8 @@ class Slots:
         with self.lock:
             now = self.clock()
             copy = self.branch_copies.get(key)
-            if (copy is None or now - copy[0] >= MICRO_CACHE) and not self.recently_failed(self.branch_failed_at.get(key), now):
+            expired = copy is None or now - copy[0] >= MICRO_CACHE
+            if expired and not self.recently_failed(self.branch_failed_at.get(key), now):
                 try:
                     raw = self.fetch({"akcija": "termini", "tip": tip, "ekspozitura": branch_id})
                     self.branch_copies[key] = (now, {**info, "days": normalize_days(raw)})
@@ -174,7 +176,8 @@ class Slots:
     @staticmethod
     def view(copy: tuple[datetime, object] | None, failed_at: datetime | None, field: str) -> dict:
         if copy is None:
-            return {"status": "none", "stale": False, "fetched_at": None, field: None if field == "branch" else []}
+            empty = None if field == "branch" else []
+            return {"status": "none", "stale": False, "fetched_at": None, field: empty}
         stale = failed_at is not None
         return {
             "status": "stale" if stale else "ok", "stale": stale,

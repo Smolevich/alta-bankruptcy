@@ -850,7 +850,8 @@ async def postanska_branches(request: Request) -> JSONResponse:
         if solved is None or not state.store.claim_challenge(solved.challenge, solved.expires_at, now):
             return JSONResponse({"error": "pow"}, status_code=403)
         fresh_session = sign_session(state.slots_key, now)
-    response = JSONResponse(await run_in_threadpool(state.slots.directory), headers={"Cache-Control": "no-store"})
+    listing = await run_in_threadpool(state.slots.directory)
+    response = JSONResponse(listing, headers={"Cache-Control": "no-store"})
     if fresh_session:
         response.set_cookie(
             SLOTS_COOKIE, fresh_session, max_age=int(SESSION_TTL.total_seconds()), path=SLOTS_PATH,
