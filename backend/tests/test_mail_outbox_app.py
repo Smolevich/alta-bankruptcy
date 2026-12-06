@@ -1,3 +1,4 @@
+import html
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -154,6 +155,24 @@ def draft_after_test(client: TestClient, **kwargs) -> str:
 
 def real_letters(resend: Resend) -> list[str]:
     return [mail.to for mail in resend.sent if mail.to != OWN]
+
+
+def template_fields(client: TestClient, lang: str) -> dict[str, str]:
+    page = client.get(f"/pochta/template?lang={lang}").text
+    form = page.split('action="/pochta/template"', 1)[1].split("</form>", 1)[0]
+    found = re.findall(r'name="([a-z_]+)"[^>]*value="([^"]*)"', form)
+    return {key: html.unescape(value) for key, value in found}
+
+
+def edit_template(client: TestClient, lang: str, **changes: str):
+    data = {**template_fields(client, lang), **changes, "csrf": csrf(client)}
+    return client.post("/pochta/template", data=data, headers=ORIGIN, follow_redirects=False)
+
+
+def restore_template(client: TestClient, version: int):
+    data = {"csrf": csrf(client), "lang": "sr"}
+    path = f"/pochta/template/{version}/restore"
+    return client.post(path, data=data, headers=ORIGIN, follow_redirects=False)
 
 
 @pytest.fixture
@@ -445,10 +464,9 @@ def test_new_test_after_confirmation_needs_confirming_again(owner, resend, clock
     assert real_letters(resend) == []
 
 
-def test_settings_change_after_a_confirmed_test_blocks_the_send(owner, resend) -> None:
-    path = draft_after_test(owner, to=MANY)
-    fields = dict(re.findall(r'name="([a-z_]+)"[^>]*value="([^"]*)"', owner.get("/pochta/settings").text))
-    owner.post("/pochta/settings", data={**fields, "link_site": "https://example.com"}, headers=ORIGIN)
+def test_template_change_after_a_confirmed_test_blocks_the_send(owner, resend) -> None:
+    path = draft_after_test(owner, to=MANY, signature_lang="ru")
+    edit_template(owner, "ru", link_site="https://example.com")
     send(owner, path, count="6")
     assert real_letters(resend) == []
 
@@ -679,8 +697,7 @@ def test_live_preview_greets_the_first_recipient(sender) -> None:
 
 
 def test_live_preview_without_recipients_uses_the_default_greeting(sender) -> None:
-    default = sender.app.state.mail.store.settings()["greeting_default"]
-    assert f"Здравствуйте, {default}!" in live(sender, to="", signature_lang="ru").text
+    assert "Здравствуйте, уважаемый вкладчик!" in live(sender, to="", signature_lang="ru").text
 
 
 def test_live_preview_of_a_serbian_letter_has_no_russian_header(sender) -> None:
@@ -893,3 +910,94 @@ def test_mass_send_carries_every_attachment(sender, resend) -> None:
     assert {tuple(item.name for item in mail.attachments) for mail in letters} == {
         ("press-release.pdf", "decision.pdf")
     }
+
+
+def test_edited_template_goes_into_the_next_letter(owner, resend) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    send(owner, draft_path(owner, body="Novosti.", signature_lang="sr"))
+    assert "ALTA — poverioci" in resend.sent[-1].html
+
+
+def test_edited_group_name_becomes_the_sender_name(owner, resend) -> None:
+    edit_template(owner, "en", name="ALTA creditors group")
+    send(owner, draft_path(owner, body="News.", signature_lang="en"))
+    assert resend.sent[-1].sender_name == "ALTA creditors group"
+
+
+def test_editing_one_language_leaves_the_others(owner, resend) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    send(owner, draft_path(owner, signature_lang="ru"))
+    assert "ALTA — вкладчики" in resend.sent[-1].html
+
+
+def test_rollback_brings_back_the_earlier_texts(owner, resend) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    restore_template(owner, 1)
+    send(owner, draft_path(owner, body="Novosti.", signature_lang="sr"))
+    assert "ALTA — štediše" in resend.sent[-1].html
+
+
+def test_rollback_adds_a_version_and_keeps_the_history(owner) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    restore_template(owner, 1)
+    page = owner.get("/pochta/template").text
+    assert ("Версия 3" in page, "вернул(а) версию 1" in page, "Версия 2" in page) == (True, True, True)
+
+
+def test_history_shows_who_changed_what(owner) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    page = owner.get("/pochta/template").text
+    assert f"User{OWNER_ID}" in page and "<del>ALTA — štediše</del> → <ins>ALTA — poverioci</ins>" in page
+
+
+def test_history_starts_with_the_texts_from_the_code(owner) -> None:
+    assert "исходные тексты из кода" in owner.get("/pochta/template").text
+
+
+def test_saving_an_unchanged_template_adds_no_version(owner) -> None:
+    edit_template(owner, "sr")
+    assert len(owner.app.state.mail.store.template_versions()) == 1
+
+
+def test_template_link_must_be_https(owner) -> None:
+    response = edit_template(owner, "ru", link_site="http://alta.smolevich.com")
+    assert (response.status_code, len(owner.app.state.mail.store.template_versions())) == (400, 1)
+
+
+def test_markup_in_the_template_is_escaped_in_the_letter(owner, resend) -> None:
+    edit_template(owner, "sr", header="<b>ALTA</b>")
+    send(owner, draft_path(owner, body="Novosti.", signature_lang="sr"))
+    assert "<b>ALTA</b>" not in resend.sent[-1].html
+
+
+def test_greeting_with_stray_braces_still_sends(owner, resend) -> None:
+    edit_template(owner, "en", greeting_named="Dear {name} {friend},")
+    send(owner, draft_path(owner, body="News.", signature_lang="en"))
+    assert "Dear Ivan Testov {friend}," in resend.sent[-1].text
+
+
+def test_sender_sees_the_template_but_cannot_edit_it(sender) -> None:
+    data = {"lang": "sr", "header": "X", "csrf": csrf(sender)}
+    response = sender.post("/pochta/template", data=data, headers=ORIGIN)
+    assert (response.status_code, len(sender.app.state.mail.store.template_versions())) == (403, 1)
+
+
+def test_sender_cannot_roll_back(owner, client, clock) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    as_member(client, clock, "sender")
+    assert restore_template(client, 1).status_code == 403
+
+
+def test_sender_page_has_no_edit_form(sender) -> None:
+    page = sender.get("/pochta/template").text
+    assert ("ALTA — štediše" in page, 'action="/pochta/template"' in page) == (True, False)
+
+
+def test_reader_cannot_open_the_template(client, clock) -> None:
+    sign_in(client, clock, MEMBER_ID)
+    assert client.get("/pochta/template").status_code == 403
+
+
+def test_template_edit_is_in_the_journal(owner) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    assert "изменил шаблон письма SR" in owner.get("/pochta/journal").text

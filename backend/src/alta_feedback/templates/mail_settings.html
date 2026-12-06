@@ -11,15 +11,13 @@
 {% endblock %}
 {% block mail_content %}
 {% set captions = {
-  "greeting_default": "Обращение в русских письмах, если имени нет (в сербских и английских — своё: «Poštovani,», «Dear depositor,»)",
-  "link_channel": "Ссылка «Канал»", "link_group": "Ссылка «Группа»", "link_site": "Ссылка «Сайт»",
   "per_user_hour": "Писем в час на человека", "per_user_day": "Писем в сутки на человека",
   "per_recipient_day": "Писем одному адресату в сутки (ответы в его же переписке не считаются)",
   "confirm_over": "Сколько адресатов без подтверждения (больше — только тем, кому разрешены рассылки)",
   "global_day": "Общий лимит в сутки (бесплатный тариф Resend — 100)",
 } %}
 <div class="mx-head">
-  <div><h1>Настройки</h1><p>{% if viewer.is_owner %}Ваш адрес для тестов, как выглядит письмо и сколько можно отправлять.{% else %}Ваш адрес для тестов.{% endif %}</p></div>
+  <div><h1>Настройки</h1><p>{% if viewer.is_owner %}Ваш адрес для тестов и сколько можно отправлять.{% else %}Ваш адрес для тестов.{% endif %}</p></div>
 </div>
 {% if saved %}<p class="note" role="status">Сохранено.</p>{% endif %}
 <div class="settings">
@@ -38,9 +36,8 @@
   <form class="panel" method="post" action="/pochta/settings" id="section-settings">
     <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
     {% if errors %}<div class="problem" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-    <h2>Как выглядит письмо</h2>
-    {% for key in texts %}<label for="{{ key }}">{{ captions[key] }}</label><input type="text" id="{{ key }}" name="{{ key }}" maxlength="200" value="{{ values[key] }}">{% endfor %}
-    <h2 style="margin-top:24px">Сколько можно отправлять</h2>
+    <h2>Сколько можно отправлять</h2>
+    <p class="muted" style="font-size:14px">Шапка, приветствие, подпись и ссылки внизу письма — в разделе <a href="/pochta/template">«Шаблон письма»</a>, там же все прошлые версии.</p>
     <div class="nums">{% for key in numbers %}<div><label for="{{ key }}">{{ captions[key] }}</label><input type="number" id="{{ key }}" name="{{ key }}" min="0" max="1000" value="{{ values[key] }}"></div>{% endfor %}</div>
     <div class="actions"><button type="submit">Сохранить настройки</button></div>
   </form>

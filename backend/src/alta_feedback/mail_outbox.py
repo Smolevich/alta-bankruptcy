@@ -1,4 +1,5 @@
-"""Outgoing mail of the «Почта» section: compose → preview → send, test to self, settings, sent log.
+"""Outgoing mail of the «Почта» section: compose → preview → send, test to self, settings, the letter
+template with its versions, sent log.
 
 «Отправить» exists only on the preview page, which shows every letter as its recipient will see it.
 """
@@ -22,10 +23,10 @@ from alta_feedback.mail_compose import (
     EMAIL,
     NUMBER_SETTINGS,
     SIGNATURE_LANGS,
-    TEXT_SETTINGS,
     VARIABLES,
     Letter,
     Recipient,
+    Signature,
     Verdict,
     check_limits,
     confirmation_ok,
@@ -55,6 +56,7 @@ from alta_feedback.mail_notice import (
     started_text,
 )
 from alta_feedback.mail_send import BLOCKED, DEFAULT_FROM, DELIVERED, Outgoing
+from alta_feedback.mail_template import FIELDS, changes, complete, parse_form
 from alta_feedback.mail_view import mailings
 
 PREFIX = "/pochta"
@@ -76,21 +78,16 @@ type Render = Callable[..., HTMLResponse]
 type Guard = Callable[..., Callable[[Request], Awaitable[Response]]]
 
 
-def letter_parts(
-    templates: Environment, letter: Letter, settings: dict, reply_to: str, lang: str
-) -> tuple[str, str]:
-    sign = signature_for(lang)
-    context = {"letter": letter, "settings": settings, "reply_to": reply_to, "sign": sign}
+def letter_parts(templates: Environment, letter: Letter, reply_to: str, sign: Signature) -> tuple[str, str]:
+    context = {"letter": letter, "reply_to": reply_to, "sign": sign}
     return (
         templates.get_template("email/letter.html").render(**context),
         templates.get_template("email/letter.txt").render(**context),
     )
 
 
-def draft_letter(draft: dict, recipient: Recipient, settings: dict) -> Letter:
-    return letter_for(
-        draft["subject"], draft["body"], recipient, settings, draft["signature_lang"], draft["no_greeting"]
-    )
+def draft_letter(draft: dict, recipient: Recipient, sign: Signature) -> Letter:
+    return letter_for(draft["subject"], draft["body"], recipient, sign, draft["no_greeting"])
 
 
 def idempotency_key(draft_id: int, email: str) -> str:
@@ -113,12 +110,15 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         templates.loader.get_source(templates, name)[0] for name in ("email/letter.html", "email/letter.txt")
     ) if templates.loader else ""
 
+    def sign_of(request: Request, lang: str) -> Signature:
+        """The letter's language in the current template version."""
+        return signature_for(lang, state_of(request).store.template())
+
     def version_of(request: Request, draft: dict) -> str:
-        settings = state_of(request).store.settings()
         files = tuple(f"{item['name']}:{item['sha256']}" for item in draft.get("files", []))
         return draft_version(
-            draft["subject"], draft["body"], template_source, settings, files, draft["signature_lang"],
-            draft["no_greeting"],
+            draft["subject"], draft["body"], template_source, sign_of(request, draft["signature_lang"]),
+            files, draft["no_greeting"],
         )
 
     def mass(draft: dict) -> bool:
@@ -152,18 +152,17 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
 
     def sample_html(request: Request, values: dict, incoming: dict | None) -> str:
         """The letter as its first recipient would get it; with nobody named yet, the default greeting."""
-        settings = state_of(request).store.settings()
         if incoming is not None:
             recipient = Recipient(incoming["from_addr"], incoming["from_name"])
         else:
             found = parse_recipients(values.get("to", ""))[0]
             recipient = found[0] if found else Recipient("", "")
-        lang = signature_lang(values.get("signature_lang"))
+        sign = sign_of(request, values.get("signature_lang") or "")
         letter = letter_for(
-            values.get("subject", ""), values.get("body", ""), recipient, settings, lang,
+            values.get("subject", ""), values.get("body", ""), recipient, sign,
             bool(values.get("no_greeting")),
         )
-        return letter_parts(templates, letter, settings, reply_to(request), lang)[0]
+        return letter_parts(templates, letter, reply_to(request), sign)[0]
 
     def compose_form(
         request: Request, viewer, values: dict, errors: list[str], status_code: int = 200,
@@ -180,7 +179,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             variables=VARIABLES,
             signature_langs=SIGNATURE_LANGS,
             signature_lang=signature_lang(values.get("signature_lang")),
-            signatures={code: signature_for(code) for code in SIGNATURE_LANGS},
+            signatures={code: sign_of(request, code) for code in SIGNATURE_LANGS},
             reply_to=reply_to(request),
             sample=sample_html(request, values, incoming),
             files_max=FILES_MAX,
@@ -272,11 +271,11 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         draft = viewable_draft(request, viewer)
         if draft is None:
             return render("mail_denied.html", status_code=404, viewer=viewer)
-        settings = state_of(request).store.settings()
+        sign = sign_of(request, draft["signature_lang"])
         previews = []
         for recipient in draft["recipients"][:PREVIEWS_SHOWN]:
-            letter = draft_letter(draft, recipient, settings)
-            html, text = letter_parts(templates, letter, settings, reply_to(request), draft["signature_lang"])
+            letter = draft_letter(draft, recipient, sign)
+            html, text = letter_parts(templates, letter, reply_to(request), sign)
             previews.append({"letter": letter, "html": html, "text": text})
         return render(
             "mail_preview.html",
@@ -284,7 +283,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             viewer=viewer,
             draft=draft,
             signature_langs=SIGNATURE_LANGS,
-            signature=signature_for(draft["signature_lang"]),
+            signature=sign,
             previews=previews,
             more=max(0, len(draft["recipients"]) - PREVIEWS_SHOWN),
             verdict=verdict_for(request, draft, viewer),
@@ -310,11 +309,11 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         verdict = verdict_for(request, draft, viewer)
         if verdict.blocked:
             return RedirectResponse(f"{back}?problem=blocked", status_code=303)
-        settings = mail.store.settings()
+        settings, sign = mail.store.settings(), sign_of(request, draft["signature_lang"])
         shown = []
         for recipient in samples(verdict.allowed):
-            letter = draft_letter(draft, recipient, settings)
-            html = letter_parts(templates, letter, settings, reply_to(request), draft["signature_lang"])[0]
+            letter = draft_letter(draft, recipient, sign)
+            html = letter_parts(templates, letter, reply_to(request), sign)[0]
             shown.append({"letter": letter, "html": html})
         digest = content_hash(draft["subject"], draft["body"])
         usage = mail.store.usage(draft["tg_id"], draft["recipients"], digest, now)
@@ -377,7 +376,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
 
     def deliver(request: Request, draft: dict, allowed: list[Recipient]) -> int:
         """Sends one letter per recipient and records each attempt; returns how many went out."""
-        mail, settings = state_of(request), state_of(request).store.settings()
+        mail, sign = state_of(request), sign_of(request, draft["signature_lang"])
         digest = content_hash(draft["subject"], draft["body"])
         version = version_of(request, draft)
         incoming = mail.store.incoming(draft["inbound_id"]) if draft.get("inbound_id") else None
@@ -395,10 +394,10 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return 0
         delivered = 0
         for recipient in allowed:
-            letter = draft_letter(draft, recipient, settings)
-            html, text = letter_parts(templates, letter, settings, reply_to(request), draft["signature_lang"])
+            letter = draft_letter(draft, recipient, sign)
+            html, text = letter_parts(templates, letter, reply_to(request), sign)
             outgoing = Outgoing(
-                signature_for(draft["signature_lang"]).name,
+                sign.name,
                 recipient.email,
                 letter.subject,
                 html,
@@ -521,7 +520,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             return RedirectResponse(f"{PREFIX}/settings?saved=1", status_code=303)
         token = secrets.token_urlsafe(24)
         mail.store.propose_test_email(tg_id, email, token)
-        letter = test_email_letter(signature_for("ru").name, email, token)
+        letter = test_email_letter(sign_of(request, "ru").name, email, token)
         result = await run_in_threadpool(mail.sender, letter)
         mail.store.audit(tg_id, "test_email", request.app.state.clock(), to=email, sent=result.ok)
         outcome = "pending=1" if result.ok else "problem=confirm"
@@ -550,7 +549,6 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             viewer=viewer,
             values=values or state_of(request).store.settings(),
             errors=errors or [],
-            texts=TEXT_SETTINGS,
             numbers=NUMBER_SETTINGS,
             saved=query.get("saved") == "1" and not errors,
             pending=query.get("pending") == "1",
@@ -570,6 +568,64 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         mail.store.save_settings(values)
         mail.store.audit(viewer.user["tg_id"], "settings", request.app.state.clock())
         return RedirectResponse(f"{PREFIX}/settings?saved=1", status_code=303)
+
+    def template_view(
+        request: Request, viewer, status_code: int = 200, lang: str = "", values: dict | None = None,
+        errors: list[str] | None = None,
+    ) -> HTMLResponse:
+        """One language of the current template, editable by the owner, and every version with its changes."""
+        store, query = state_of(request).store, request.query_params
+        lang = signature_lang(lang or query.get("lang"))
+        versions = store.template_versions()
+        history = [
+            {**version, "changes": changes(older["texts"] if older else None, version["texts"])}
+            for version, older in zip(versions, [*versions[1:], None], strict=True)
+        ]
+        current = complete(versions[0]["texts"] if versions else {})
+        return render(
+            "mail_template.html",
+            status_code=status_code,
+            viewer=viewer,
+            lang=lang,
+            langs=SIGNATURE_LANGS,
+            fields=FIELDS,
+            values=values or current[lang],
+            errors=errors or [],
+            history=history,
+            saved=query.get("saved", ""),
+            unchanged=query.get("unchanged") == "1",
+        )
+
+    async def template_page(request: Request, viewer) -> Response:
+        return template_view(request, viewer)
+
+    async def template_save(request: Request, viewer) -> Response:
+        """Every save that changes something is a new version; letters use it from the next render on."""
+        mail, now = state_of(request), request.app.state.clock()
+        form = {key: str(value) for key, value in (await request.form()).items()}
+        current = mail.store.template()
+        lang, updated, errors = parse_form(form, current)
+        if errors:
+            return template_view(request, viewer, 400, lang, form, errors)
+        if not changes(current, updated):
+            return RedirectResponse(f"{PREFIX}/template?lang={lang}&unchanged=1", status_code=303)
+        version = mail.store.add_template_version(updated, viewer.user["tg_id"], now)
+        mail.store.audit(viewer.user["tg_id"], "template", now, version=version, lang=lang)
+        return RedirectResponse(f"{PREFIX}/template?lang={lang}&saved={version}", status_code=303)
+
+    async def template_restore(request: Request, viewer) -> Response:
+        """A rollback adds the old texts as the newest version, so the history itself never changes."""
+        mail, now = state_of(request), request.app.state.clock()
+        old = mail.store.template_version(int(request.path_params["version_id"]))
+        if old is None:
+            return render("mail_denied.html", status_code=404, viewer=viewer)
+        lang = signature_lang(str((await request.form()).get("lang") or ""))
+        if not changes(mail.store.template(), old["texts"]):
+            return RedirectResponse(f"{PREFIX}/template?lang={lang}&unchanged=1", status_code=303)
+        author = viewer.user["tg_id"]
+        version = mail.store.add_template_version(old["texts"], author, now, restored_from=old["id"])
+        mail.store.audit(author, "template_restore", now, version=version, restored_from=old["id"])
+        return RedirectResponse(f"{PREFIX}/template?lang={lang}&saved={version}", status_code=303)
 
     return [
         Route(f"{PREFIX}/compose", guarded(compose, needs=REPLIER), methods=["GET"]),
@@ -591,6 +647,12 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         Route(f"{PREFIX}/sent", guarded(sent_page, needs=SENDER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_page, needs=REPLIER), methods=["GET"]),
         Route(f"{PREFIX}/settings", guarded(settings_save, needs=OWNER), methods=["POST"]),
+        Route(f"{PREFIX}/template", guarded(template_page, needs=SENDER), methods=["GET"]),
+        Route(f"{PREFIX}/template", guarded(template_save, needs=OWNER), methods=["POST"]),
+        Route(
+            f"{PREFIX}/template/{{version_id:int}}/restore", guarded(template_restore, needs=OWNER),
+            methods=["POST"],
+        ),
     ]
 
 

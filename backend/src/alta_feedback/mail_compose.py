@@ -16,11 +16,7 @@ BODY_MAX = 20_000
 RECIPIENTS_MAX = 80
 NAME_MAX = 80
 
-DEFAULT_SETTINGS: dict[str, str | int] = {
-    "greeting_default": "уважаемый вкладчик",
-    "link_channel": "https://t.me/altabank_closed",
-    "link_group": "https://t.me/Altadef50k",
-    "link_site": "https://alta.smolevich.com",
+DEFAULT_SETTINGS: dict[str, int] = {
     # A mailing to the press list (57 addresses) fits in one hour; the global cap protects Resend.
     "per_user_hour": 80,
     "per_user_day": 80,
@@ -29,7 +25,6 @@ DEFAULT_SETTINGS: dict[str, str | int] = {
     # Resend's free plan stops at 100 a day; the margin is for tests and replies sent right before it.
     "global_day": 90,
 }
-TEXT_SETTINGS = ("greeting_default", "link_channel", "link_group", "link_site")
 NUMBER_SETTINGS = ("per_user_hour", "per_user_day", "per_recipient_day", "confirm_over", "global_day")
 VARIABLES = {
     "name": "имя получателя, а если его нет — обращение по умолчанию на языке письма",
@@ -37,7 +32,8 @@ VARIABLES = {
 }
 
 # The letter's language sets its header, greeting and the same two-line signature as the group's
-# letters to AOD: a letter to Serbs carries no Russian line.
+# letters to AOD: a letter to Serbs carries no Russian line. These are the code defaults: admins edit
+# them as versions of the template (`mail_template.py`), and version 1 starts from them.
 SIGNATURE_LANGS = {"sr": "по-сербски", "ru": "по-русски", "en": "по-английски"}
 DEFAULT_SIGNATURE_LANG = "sr"
 # Drafts made before the choice existed went out with the Russian signature.
@@ -55,6 +51,9 @@ SIGNATURE_TEXTS = {
         "channel": "Kanal",
         "group": "Grupa",
         "site": "Sajt",
+        "link_channel": "https://t.me/altabank_closed",
+        "link_group": "https://t.me/Altadef50k",
+        "link_site": "https://alta.smolevich.com",
     },
     "ru": {
         "name": "Группа кредиторов ALTA BANKA A.D. BEOGRAD – U STEČAJU",
@@ -62,12 +61,14 @@ SIGNATURE_TEXTS = {
         "header": "ALTA — вкладчики",
         "greeting_named": "Здравствуйте, {name}!",
         "greeting_anonymous": "Здравствуйте, {name}!",
-        # Russian letters keep the editable «Обращение, если имени нет» from the settings.
-        "name_default": "",
+        "name_default": "уважаемый вкладчик",
         "closing": "С уважением,",
         "channel": "Канал",
         "group": "Группа",
         "site": "Сайт",
+        "link_channel": "https://t.me/altabank_closed",
+        "link_group": "https://t.me/Altadef50k",
+        "link_site": "https://alta.smolevich.com",
     },
     "en": {
         "name": "Group of creditors of ALTA BANKA A.D. BEOGRAD – U STEČAJU",
@@ -80,6 +81,9 @@ SIGNATURE_TEXTS = {
         "channel": "Channel",
         "group": "Group",
         "site": "Website",
+        "link_channel": "https://t.me/altabank_closed",
+        "link_group": "https://t.me/Altadef50k",
+        "link_site": "https://alta.smolevich.com",
     },
 }
 
@@ -135,9 +139,8 @@ def fill(text: str, values: dict[str, str]) -> str:
     return PLACEHOLDER.sub(lambda match: values.get(match[1], match[0]), text)
 
 
-def values_for(recipient: Recipient, settings: dict, lang: str = LEGACY_SIGNATURE_LANG) -> dict[str, str]:
-    default = signature_for(lang).name_default or str(settings["greeting_default"])
-    return {"name": recipient.name or default, "email": recipient.email}
+def values_for(recipient: Recipient, sign: "Signature") -> dict[str, str]:
+    return {"name": recipient.name or sign.name_default, "email": recipient.email}
 
 
 def body_html(text: str) -> Markup:
@@ -168,15 +171,21 @@ class Signature:
     channel: str
     group: str
     site: str
+    link_channel: str
+    link_group: str
+    link_site: str
 
 
 def signature_lang(raw: str | None) -> str:
     return raw if raw in SIGNATURE_LANGS else DEFAULT_SIGNATURE_LANG
 
 
-def signature_for(lang: str) -> Signature:
+def signature_for(lang: str, template: dict | None = None) -> Signature:
+    """`template` is the current version from the store; without it, the code defaults."""
     code = signature_lang(lang)
-    return Signature(code, **SIGNATURE_TEXTS[code])
+    stored = (template or {}).get(code) or {}
+    texts = SIGNATURE_TEXTS[code]
+    return Signature(code, **{key: str(stored.get(key) or default) for key, default in texts.items()})
 
 
 @dataclass(frozen=True)
@@ -198,24 +207,19 @@ def adds_greeting(body: str, no_greeting: bool) -> bool:
     return not no_greeting and not starts_with_greeting(body)
 
 
-def greeting_line(recipient: Recipient, settings: dict, lang: str) -> str:
-    sign = signature_for(lang)
+def greeting_line(recipient: Recipient, sign: Signature) -> str:
+    # replace, not str.format: an admin-edited greeting may hold any other braces.
     if recipient.name:
-        return sign.greeting_named.format(name=recipient.name)
-    return sign.greeting_anonymous.format(name=values_for(recipient, settings, lang)["name"])
+        return sign.greeting_named.replace("{name}", recipient.name)
+    return sign.greeting_anonymous.replace("{name}", sign.name_default)
 
 
 def letter_for(
-    subject: str,
-    body: str,
-    recipient: Recipient,
-    settings: dict,
-    lang: str = LEGACY_SIGNATURE_LANG,
-    no_greeting: bool = False,
+    subject: str, body: str, recipient: Recipient, sign: Signature, no_greeting: bool = False
 ) -> Letter:
-    values = values_for(recipient, settings, lang)
+    values = values_for(recipient, sign)
     text = fill(body, values)
-    greeting = greeting_line(recipient, settings, lang) if adds_greeting(body, no_greeting) else ""
+    greeting = greeting_line(recipient, sign) if adds_greeting(body, no_greeting) else ""
     return Letter(fill(subject, values), greeting, text, body_html(text), recipient)
 
 
@@ -248,25 +252,23 @@ def draft_version(
     subject: str,
     body: str,
     template_source: str,
-    settings: dict,
+    sign: Signature,
     files: tuple[str, ...] = (),
-    lang: str = LEGACY_SIGNATURE_LANG,
     no_greeting: bool = False,
 ) -> str:
     """Everything that shapes the letter apart from the recipient: a change to any of it needs a new test.
 
-    `files` are the attachments' names and hashes, so a swapped file needs a new test too; a test signed
-    in one language does not clear a mailing signed in another.
+    `files` are the attachments' names and hashes, so a swapped file needs a new test too; `sign` is the
+    template of the letter's language, so a test signed in one language does not clear a mailing signed
+    in another, and an edited template needs a new test.
     """
     parts = [
         subject,
         body,
         template_source,
         ",".join(sorted(VARIABLES)),
-        *(f"{key}={settings[key]}" for key in TEXT_SETTINGS),
         *files,
-        f"signature_lang={signature_lang(lang)}",
-        *SIGNATURE_TEXTS[signature_lang(lang)].values(),
+        *(f"{key}={value}" for key, value in vars(sign).items()),
         f"no_greeting={no_greeting}",
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
@@ -374,16 +376,8 @@ def headroom(usage: Usage, settings: dict) -> Headroom:
 
 
 def parse_settings(form: dict[str, str], current: dict) -> tuple[dict, list[str]]:
-    """Settings page form: texts as typed (links must be https), numbers from 0 to 1000."""
+    """Settings page form: numbers from 0 to 1000. The letter's texts are in `mail_template.py`."""
     updated, errors = dict(current), []
-    for key in TEXT_SETTINGS:
-        value = form.get(key, "").strip()[:200]
-        if not value:
-            errors.append(f"Поле «{key}» не может быть пустым.")
-        elif key.startswith("link_") and not URL.fullmatch(value):
-            errors.append(f"Ссылка «{key}» должна начинаться с https://.")
-        else:
-            updated[key] = value
     for key in NUMBER_SETTINGS:
         value = form.get(key, "").strip()
         if not value.isdigit() or int(value) > 1000:
