@@ -1,0 +1,71 @@
+{% extends "mail_base.html" %}
+{% set active = "template" %}
+{% block title %}Почта ALTA — шаблон письма{% endblock %}
+{% block mail_style %}
+  .tpl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .tpl .panel + .panel { margin-top: 0; }
+  .langs { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 8px; background: var(--paper-2); margin: 0 0 16px; }
+  .langs a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 6px; font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none; }
+  .langs a[aria-current=page] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(27, 36, 48, 0.18); }
+  .read dt { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .read dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+  .versions { list-style: none; margin: 0; padding: 0; }
+  .versions > li { padding: 14px 0; }
+  .versions > li + li { border-top: 1px solid var(--line); }
+  .versions .when { font-size: 14px; color: var(--muted); }
+  .versions ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+  .versions li li { margin: 4px 0; overflow-wrap: anywhere; }
+  .versions del { color: var(--danger); }
+  .versions ins { color: var(--ok); text-decoration: none; font-weight: 600; }
+  .versions details { margin-top: 8px; font-size: 14px; }
+  .versions form { margin: 10px 0 0; }
+  @media (max-width: 1100px) { .tpl { grid-template-columns: minmax(0, 1fr); } }
+{% endblock %}
+{% block mail_content %}
+<div class="mx-head">
+  <div><h1>Шаблон письма</h1><p>Шапка, приветствие, подпись и ссылки внизу письма — отдельно для каждого языка. Каждое сохранение — новая версия; письма уходят с последней, любую прошлую можно вернуть.</p></div>
+</div>
+{% if saved %}<p class="note" role="status">Сохранено как версия {{ saved }}. Следующие письма уйдут с ней; рассылке, уже проверенной тестом, нужен новый тест.</p>{% endif %}
+{% if unchanged %}<p class="note" role="status">Ничего не изменилось — новая версия не нужна.</p>{% endif %}
+<nav class="langs" aria-label="Язык письма">{% for code, title in langs.items() %}<a href="/pochta/template?lang={{ code }}"{% if code == lang %} aria-current="page"{% endif %}>{{ code | upper }} · {{ title }}</a>{% endfor %}</nav>
+<div class="tpl">
+  {% if viewer.is_owner %}
+  <form class="panel" method="post" action="/pochta/template">
+    <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <h2>Письмо {{ langs[lang] }}</h2>
+    {% if errors %}<div class="problem" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    {% for key, caption in fields.items() %}<label for="tpl-{{ key }}">{{ caption }}</label><input type="text" id="tpl-{{ key }}" name="{{ key }}" maxlength="{{ 400 if key == 'about' else 200 }}" required value="{{ values[key] }}">{% endfor %}
+    <div class="actions"><button type="submit">Сохранить новую версию</button></div>
+  </form>
+  {% else %}
+  <section class="panel">
+    <h2>Письмо {{ langs[lang] }}</h2>
+    <p class="muted" style="font-size:14px">Менять шаблон может владелец раздела.</p>
+    <dl class="read">{% for key, caption in fields.items() %}<dt>{{ caption }}</dt><dd>{{ values[key] }}</dd>{% endfor %}</dl>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h2>Версии</h2>
+    <ol class="versions">
+    {% for version in history %}
+      <li>
+        <b>Версия {{ version.id }}</b>{% if loop.first %} <span class="pill ok">сейчас в письмах</span>{% endif %}
+        <div class="when">{{ version.at | when }} · {{ version.name or ("исходные тексты из кода" if version.tg_id is none else "—") }}{% if version.restored_from %} · вернул(а) версию {{ version.restored_from }}{% endif %}</div>
+        {% if version.changes %}<ul>{% for change in version.changes %}<li>{{ change.lang | upper }} · {{ fields[change.field] }}: <del>{{ change.before }}</del> → <ins>{{ change.after }}</ins></li>{% endfor %}</ul>{% endif %}
+        <details><summary>Тексты {{ langs[lang] }} в этой версии</summary>
+          <dl class="read">{% for key, caption in fields.items() %}<dt>{{ caption }}</dt><dd>{{ version.texts.get(lang, {}).get(key, "—") }}</dd>{% endfor %}</dl>
+        </details>
+        {% if viewer.is_owner and not loop.first %}
+        <form method="post" action="/pochta/template/{{ version.id }}/restore">
+          <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+          <input type="hidden" name="lang" value="{{ lang }}">
+          <button type="submit" class="ghost">Вернуть эту версию</button>
+        </form>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}

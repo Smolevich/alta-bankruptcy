@@ -123,6 +123,14 @@ def other_line(entry: dict, base: Line, names: dict[int, str]) -> Line:
             return replace(base, kind="access", what=f"смена роли: {target}", result=role)
         case "settings":
             return replace(base, kind="settings", what="изменил настройки раздела")
+        case "template":
+            lang = str(detail.get("lang", "")).upper()
+            return replace(base, kind="settings", what=f"изменил шаблон письма {lang}".strip(),
+                           result=f"версия {detail.get('version', '?')}", link="/pochta/template")
+        case "template_restore":
+            restored = detail.get("restored_from", "?")
+            return replace(base, kind="settings", what=f"вернул версию {restored} шаблона",
+                           result=f"версия {detail.get('version', '?')}", link="/pochta/template")
         case "limit_hit":
             return replace(base, kind="mail", what="упёрся в общий дневной лимит",
                            result=f"хотел отправить {detail.get('wanted', '?')}", ok=False)

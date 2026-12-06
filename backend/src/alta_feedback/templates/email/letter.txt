@@ -7,6 +7,6 @@
 {{ sign.about }}
 {{ reply_to }}
 
-{{ sign.channel }}: {{ settings.link_channel }}
-{{ sign.group }}: {{ settings.link_group }}
-{{ sign.site }}: {{ settings.link_site }}
+{{ sign.channel }}: {{ sign.link_channel }}
+{{ sign.group }}: {{ sign.link_group }}
+{{ sign.site }}: {{ sign.link_site }}
