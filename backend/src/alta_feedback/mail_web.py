@@ -21,6 +21,7 @@ from alta_feedback.mail_auth import (
     LoginError,
     MailConfig,
     MemberCheck,
+    Membership,
     Session,
     UsedHashes,
     can,
@@ -67,7 +68,8 @@ LOGIN_REASONS = {
     "off": "Вход пока не включён.",
 }
 ACTION_LABELS = {
-    "login": "вход", "logout": "выход", "role": "смена роли", "member_lost": "больше не администратор группы",
+    "login": "вход", "login_failed": "вход не удался",
+    "logout": "выход", "role": "смена роли", "member_lost": "больше не администратор группы",
     "send": "отправил письмо", "test": "тест себе", "limit_hit": "упёрся в общий лимит",
     "settings": "изменил настройки", "mass_send": "рассылка", "dry_run": "пробный прогон рассылки",
     "test_ok": "проверил тест",
@@ -126,12 +128,12 @@ def mail_routes(templates: Environment) -> list[Route]:
         if membership_state(trusted, checked, ok_at, now) == "ok":
             return True
         answer = await run_in_threadpool(mail.members, user["tg_id"])
-        if answer is None:
+        if answer.admin is None:
             return still_trusted(ok_at, now)
-        mail.store.record_check(user["tg_id"], answer, now)
-        if not answer:
-            mail.store.audit(user["tg_id"], "member_lost", now)
-        return answer
+        mail.store.record_check(user["tg_id"], answer.admin, now)
+        if not answer.admin:
+            mail.store.audit(user["tg_id"], "member_lost", now, telegram=answer.via)
+        return answer.admin
 
     async def viewer_of(request: Request) -> Viewer | None:
         mail = state_of(request)
@@ -174,18 +176,26 @@ def mail_routes(templates: Environment) -> list[Route]:
             if not mail.used.claim(request.query_params["hash"], now):
                 raise LoginError("replayed")
         except LoginError as error:
-            return login_page(request, str(error), status_code=403)
+            reason = str(error)
+            # A bad signature can come from anyone, so it is not written: the journal stays
+            # a record of real Telegram sign-ins, not of whatever is thrown at the URL.
+            if reason != "bad_signature":
+                raw_id = request.query_params.get("id", "")
+                mail.store.audit(int(raw_id) if raw_id.isdigit() else 0, "login_failed", now, reason=reason)
+            return login_page(request, reason, status_code=403)
         trusted = mail.config.skips_group_check(tg_user.id)
-        answer = True if trusted else await run_in_threadpool(mail.members, tg_user.id)
-        if answer is None:
-            return login_page(request, "unavailable", status_code=503)
-        if not answer:
-            return login_page(request, "not_member", status_code=403)
+        answer = Membership(True, "exception list") if trusted else await run_in_threadpool(
+            mail.members, tg_user.id
+        )
+        if not answer.admin:
+            reason = "unavailable" if answer.admin is None else "not_member"
+            mail.store.audit(tg_user.id, "login_failed", now, reason=reason, telegram=answer.via)
+            return login_page(request, reason, status_code=503 if answer.admin is None else 403)
         mail.store.login(tg_user.id, tg_user.name, tg_user.username, mail.config.owner_id, now)
         mail.store.record_check(tg_user.id, True, now)
         sid = secrets.token_urlsafe(24)
         mail.store.open_session(sid, tg_user.id, now, now + SESSION_TTL)
-        mail.store.audit(tg_user.id, "login", now)
+        mail.store.audit(tg_user.id, "login", now, telegram=answer.via)
         response = RedirectResponse(f"{PREFIX}/", status_code=303)
         response.set_cookie(
             COOKIE, make_session(tg_user.id, sid, mail.key, now), max_age=int(SESSION_TTL.total_seconds()),

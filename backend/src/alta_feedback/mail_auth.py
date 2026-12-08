@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -220,25 +221,93 @@ def is_admin(answer: Mapping) -> bool:
     return answer.get("status") in ADMIN_STATUSES
 
 
-type MemberCheck = Callable[[int], bool | None]
+@dataclass(frozen=True)
+class Membership:
+    """`admin` is None when Telegram could not tell; `via` is how the answer was reached, for the journal."""
+
+    admin: bool | None
+    via: str = ""
+
+
+type MemberCheck = Callable[[int], Membership]
+
+# The only getChatMember errors that really mean "this person is not in the group". On 08.12.2026
+# Telegram answered 400 PARTICIPANT_ID_INVALID for four admins of the group while getChatAdministrators
+# listed them in the same minute, so any other error is a glitch, not a "no".
+NOT_A_MEMBER_ERRORS = ("user not found", "member not found", "user_not_participant", "not a member")
+# getChatAdministrators is the fallback for every glitch; a short cache keeps a burst of sign-ins
+# from hitting Telegram once per person, and a demoted admin still drops out within a minute.
+ADMINS_CACHE_TTL = 60.0
+TELEGRAM_DETAIL_LIMIT = 120
+
+
+def is_not_a_member_error(description: str) -> bool:
+    text = description.lower()
+    return any(marker in text for marker in NOT_A_MEMBER_ERRORS)
+
+
+def admin_ids(result: object) -> frozenset[int] | None:
+    """getChatAdministrators result as a set of ids; None when it is not a list of members."""
+    if not isinstance(result, list):
+        return None
+    users = (item.get("user") for item in result if isinstance(item, dict) and is_admin(item))
+    return frozenset(
+        user["id"] for user in users if isinstance(user, dict) and isinstance(user.get("id"), int)
+    )
 
 
 class TelegramMembers:
-    """Bot API getChatMember: is the user an admin of the group; None when Telegram did not answer."""
+    """Bot API edge: is the user an admin of the group, asked via getChatMember, else via the admin list."""
 
-    def __init__(self, config: MailConfig, timeout: float = 5.0) -> None:
+    def __init__(
+        self, config: MailConfig, timeout: float = 5.0, clock: Callable[[], float] = time.monotonic
+    ) -> None:
         self.config = config
         self.timeout = timeout
+        self.clock = clock
+        self.admins: frozenset[int] | None = None
+        self.admins_at = 0.0
 
-    def __call__(self, user_id: int) -> bool | None:
-        query = urllib.parse.urlencode({"chat_id": self.config.chat_id, "user_id": user_id})
-        url = f"https://api.telegram.org/bot{self.config.bot_token}/getChatMember?{query}"
+    def call(self, method: str, **params: object) -> tuple[object, str]:
+        """(result, "") on success, (None, what went wrong) otherwise; never raises."""
+        query = urllib.parse.urlencode(params)
+        url = f"https://api.telegram.org/bot{self.config.bot_token}/{method}?{query}"
         try:
             with urllib.request.urlopen(url, timeout=self.timeout) as response:
                 data = json.load(response)
         except urllib.error.HTTPError as error:
-            # 400 "user not found" / "member not found" is a definite no; anything else is unknown.
-            return False if error.code == 400 else None
-        except (urllib.error.URLError, TimeoutError, ValueError):
-            return None
-        return is_admin(data.get("result") or {}) if data.get("ok") else None
+            return None, f"{error.code} {error_description(error)}".strip()[:TELEGRAM_DETAIL_LIMIT]
+        except (urllib.error.URLError, TimeoutError, ValueError) as error:
+            return None, type(error).__name__
+        if not isinstance(data, dict) or not data.get("ok"):
+            return None, "not ok"
+        return data.get("result"), ""
+
+    def group_admins(self) -> frozenset[int] | None:
+        now = self.clock()
+        if self.admins is not None and now - self.admins_at < ADMINS_CACHE_TTL:
+            return self.admins
+        result, _ = self.call("getChatAdministrators", chat_id=self.config.chat_id)
+        admins = admin_ids(result)
+        if admins is not None:
+            self.admins, self.admins_at = admins, now
+        return admins
+
+    def __call__(self, user_id: int) -> Membership:
+        result, problem = self.call("getChatMember", chat_id=self.config.chat_id, user_id=user_id)
+        if isinstance(result, dict):
+            return Membership(is_admin(result), f"status {result.get('status', '?')}")
+        if is_not_a_member_error(problem):
+            return Membership(False, problem)
+        admins = self.group_admins()
+        if admins is None:
+            return Membership(None, f"{problem}; admin list unavailable")
+        return Membership(user_id in admins, f"{problem}; admin list")
+
+
+def error_description(error: urllib.error.HTTPError) -> str:
+    try:
+        body = json.loads(error.read() or b"{}")
+    except (OSError, ValueError):
+        return ""
+    return str(body.get("description", "")) if isinstance(body, dict) else ""

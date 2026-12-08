@@ -5,7 +5,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from alta_feedback import mail_admin
-from alta_feedback.mail_auth import COOKIE, MailConfig, is_admin, widget_hash
+from alta_feedback.mail_auth import COOKIE, MailConfig, Membership, is_admin, widget_hash
 from alta_feedback.main import create_app
 
 BOT_TOKEN = "123456:test-token"
@@ -34,9 +34,12 @@ class Members:
         self.down = False
         self.calls = 0
 
-    def __call__(self, user_id: int) -> bool | None:
+    def __call__(self, user_id: int) -> Membership:
         self.calls += 1
-        return None if self.down else is_admin({"status": self.status.get(user_id, "left")})
+        if self.down:
+            return Membership(None, "502 Bad Gateway; admin list unavailable")
+        status = self.status.get(user_id, "left")
+        return Membership(is_admin({"status": status}), f"status {status}")
 
 
 @pytest.fixture
@@ -114,6 +117,28 @@ def test_login_link_cannot_be_replayed(client, clock) -> None:
 def test_telegram_down_at_login_does_not_let_in(client, clock, members) -> None:
     members.down = True
     assert sign_in(client, clock).status_code == 503
+
+
+def test_refused_sign_in_is_in_the_journal_with_the_reason(client, clock) -> None:
+    sign_in(client, clock, PLAIN_MEMBER_ID)
+    sign_in(client, clock, OWNER_ID)
+    journal = client.get("/pochta/journal").text
+    assert "не администратор группы (status member)" in journal
+
+
+def test_telegram_outage_at_sign_in_is_in_the_journal(client, clock, members) -> None:
+    members.down = True
+    sign_in(client, clock)
+    sign_in(client, clock, OWNER_ID)
+    journal = client.get("/pochta/journal").text
+    assert "Telegram не ответил (502 Bad Gateway; admin list unavailable)" in journal
+
+
+def test_forged_sign_in_is_not_written_to_the_journal(client, clock) -> None:
+    forged = widget_fields(STRANGER_ID, clock, token="999:another-bot")
+    client.get("/pochta/login", params=forged, follow_redirects=False)
+    sign_in(client, clock, OWNER_ID)
+    assert "вход не удался" not in client.get("/pochta/journal").text
 
 
 def test_owner_signs_in_even_when_telegram_is_down(client, clock, members) -> None:
