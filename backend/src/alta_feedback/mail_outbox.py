@@ -142,7 +142,7 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         store, version = state_of(request).store, version_of(request, draft)
         return self_test_passed(
             store.last_test(draft["tg_id"], version),
-            store.test_approved_at(draft["tg_id"], version),
+            store.latest_test_confirmed(draft["tg_id"], version),
             request.app.state.clock(),
         )
 
@@ -503,6 +503,9 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
     async def confirmed_mass_send(request: Request, viewer, draft: dict, verdict: Verdict) -> Response:
         mail, form = state_of(request), await request.form()
         back = f"{PREFIX}/drafts/{draft['id']}"
+        # The role is checked on every send: it may have been taken away after the draft was prepared.
+        if not viewer.can(SENDER):
+            return render("mail_denied.html", status_code=403, viewer=viewer)
         if not approved(request, draft):
             return RedirectResponse(f"{back}?problem=untested", status_code=303)
         if not confirmation_ok(str(form.get("count") or ""), len(verdict.allowed)):
