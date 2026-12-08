@@ -35,7 +35,7 @@
     <input type="hidden" name="lang" value="{{ lang }}">
     <h2>Письмо {{ langs[lang] }}</h2>
     {% if errors %}<div class="problem" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
-    {% for key, caption in fields.items() %}<label for="tpl-{{ key }}">{{ caption }}</label><input type="text" id="tpl-{{ key }}" name="{{ key }}" maxlength="{{ 400 if key == 'about' else 200 }}" required value="{{ values[key] }}">{% endfor %}
+    {% for key, caption in fields.items() %}<label for="tpl-{{ key }}">{{ caption }}</label><input type="text" id="tpl-{{ key }}" name="{{ key }}" maxlength="{{ about_max if key == 'about' else field_max }}" required value="{{ values[key] }}">{% endfor %}
     <div class="actions"><button type="submit">Сохранить новую версию</button></div>
   </form>
   {% else %}
@@ -60,7 +60,7 @@
         <form method="post" action="/pochta/template/{{ version.id }}/restore">
           <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
           <input type="hidden" name="lang" value="{{ lang }}">
-          <button type="submit" class="ghost">Вернуть эту версию</button>
+          <button type="submit" class="ghost">Вернуть {{ lang | upper }} из этой версии</button>
         </form>
         {% endif %}
       </li>
