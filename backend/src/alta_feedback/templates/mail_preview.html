@@ -85,6 +85,8 @@
         </li>
         <li><b>Отправка</b><p>Бот напишет владельцу и всем, кто может рассылать: сколько ушло и кто запустил.</p></li>
       </ol>
+      {% elif not draft.test and not draft.inbound_id and not viewer.can("sender") %}
+      <p class="note" role="status">Отправить это письмо может только тот, кто может рассылать: вам доступны только ответы на входящие.</p>
       {% elif not verdict.blocked %}
       <form method="post" action="/pochta/drafts/{{ draft.id }}/send">
         <input type="hidden" name="csrf" value="{{ viewer.csrf }}">

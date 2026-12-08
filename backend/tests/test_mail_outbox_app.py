@@ -7,6 +7,7 @@ from starlette.testclient import TestClient
 
 from alta_feedback import mail_files
 from alta_feedback.mail_auth import MailConfig, widget_hash
+from alta_feedback.mail_inbound import Incoming
 from alta_feedback.mail_send import Outgoing, SendResult
 from alta_feedback.main import create_app
 
@@ -497,11 +498,31 @@ def test_sender_demoted_after_the_confirmed_test_cannot_mass_send(sender, clock,
     assert (response.status_code, real_letters(resend)) == (403, [])
 
 
-def test_demoted_sender_still_sends_to_one_address(sender, clock, resend) -> None:
-    path = draft_path(sender, to="ivan@example.com")
+def incoming_from(client: TestClient, clock: Clock, email: str) -> int:
+    letter = Incoming(f"<q@{email}>", email, "Ivan", "contact@alta.smolevich.com", "Вопрос", "", "", "",
+                      "Когда выплата?", "")
+    return client.app.state.mail.store.add_incoming(letter, clock.now)
+
+
+def test_demoted_sender_still_answers_incoming_mail(sender, clock, resend) -> None:
+    inbox_id = incoming_from(sender, clock, "ivan@example.com")
+    path = draft_path(sender, to="", inbound_id=str(inbox_id))
     demote(sender, clock, "replier")
     send(sender, path)
     assert real_letters(resend) == ["ivan@example.com"]
+
+
+def test_demoted_sender_cannot_send_a_plain_letter_to_one_address(sender, clock, resend) -> None:
+    path = draft_path(sender, to="ivan@example.com")
+    demote(sender, clock, "replier")
+    response = send(sender, path)
+    assert (response.status_code, real_letters(resend)) == (403, [])
+
+
+def test_demoted_sender_sees_no_send_button_on_a_plain_letter(sender, clock) -> None:
+    path = draft_path(sender, to="ivan@example.com")
+    demote(sender, clock, "replier")
+    assert f'action="{path}/send"' not in sender.get(path).text
 
 
 def test_template_change_after_a_confirmed_test_blocks_the_send(owner, resend) -> None:

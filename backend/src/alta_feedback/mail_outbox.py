@@ -475,6 +475,10 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         draft = own_draft(request, viewer)
         if draft is None or draft["tg_id"] != viewer.user["tg_id"]:
             return render("mail_denied.html", status_code=403, viewer=viewer)
+        # A replier may only answer incoming mail (docs/ops.md); the role may have been taken away
+        # after a plain letter was prepared, so it is checked here and not only at compose.
+        if not draft["test"] and not draft.get("inbound_id") and not viewer.can(SENDER):
+            return render("mail_denied.html", status_code=403, viewer=viewer)
         back = f"{PREFIX}/drafts/{draft['id']}"
         verdict = verdict_for(request, draft, viewer)
         if verdict.over_global:
