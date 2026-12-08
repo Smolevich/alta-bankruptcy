@@ -159,6 +159,9 @@ ADDED_COLUMNS = (
     ("mail_sent", "signature_lang", "TEXT"),
     # 1: the author switched the template's greeting off; NULL is a letter from before the switch.
     ("mail_drafts", "no_greeting", "INTEGER"),
+    # mail_sent.id of the test the author confirmed: times have one-second precision, so a new test
+    # in the same second as the confirmation would otherwise look confirmed. NULL: a legacy row.
+    ("mail_test_ok", "test_id", "INTEGER"),
 )
 
 
@@ -583,17 +586,29 @@ class MailStore:
         """The author looked at the test of this version in their mailbox and said it is fine."""
         with self.store.connect() as db:
             db.execute(
-                "INSERT INTO mail_test_ok (tg_id, version, at) VALUES (?, ?, ?)"
-                " ON CONFLICT (tg_id, version) DO UPDATE SET at = excluded.at",
-                (tg_id, version, iso(now)),
+                "INSERT INTO mail_test_ok (tg_id, version, at, test_id) VALUES (?, ?, ?,"
+                " (SELECT MAX(id) FROM mail_sent WHERE tg_id = ? AND test = 1 AND ok = 1 AND version = ?))"
+                " ON CONFLICT (tg_id, version) DO UPDATE SET at = excluded.at, test_id = excluded.test_id",
+                (tg_id, version, iso(now), tg_id, version),
             )
 
-    def test_approved_at(self, tg_id: int, version: str) -> datetime | None:
+    def latest_test_confirmed(self, tg_id: int, version: str) -> bool:
+        """The author confirmed exactly the latest test of this version, not an earlier one."""
         with self.store.connect() as db:
-            row = db.execute(
-                "SELECT at FROM mail_test_ok WHERE tg_id = ? AND version = ?", (tg_id, version)
+            test = db.execute(
+                "SELECT id, at FROM mail_sent WHERE tg_id = ? AND test = 1 AND ok = 1 AND version = ?"
+                " ORDER BY id DESC LIMIT 1",
+                (tg_id, version),
             ).fetchone()
-        return parse_time(row[0]) if row else None
+            approval = db.execute(
+                "SELECT at, test_id FROM mail_test_ok WHERE tg_id = ? AND version = ?", (tg_id, version)
+            ).fetchone()
+        if test is None or approval is None:
+            return False
+        if approval["test_id"] is not None:
+            return approval["test_id"] == test["id"]
+        # Legacy row without test_id: only a confirmation strictly later than the test counts.
+        return parse_time(approval["at"]) > parse_time(test["at"])
 
     def sent_of(self, draft_id: int) -> list[dict]:
         with self.store.connect() as db:

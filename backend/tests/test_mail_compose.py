@@ -201,19 +201,15 @@ def test_test_to_self_is_not_a_mass_send() -> None:
 
 
 def test_unconfirmed_test_does_not_open_the_send() -> None:
-    assert not self_test_passed(NOW - timedelta(hours=1), None, NOW)
-
-
-def test_confirmation_older_than_the_latest_test_does_not_count() -> None:
-    assert not self_test_passed(NOW - timedelta(minutes=5), NOW - timedelta(minutes=10), NOW)
+    assert not self_test_passed(NOW - timedelta(hours=1), False, NOW)
 
 
 def test_confirmed_fresh_test_opens_the_send() -> None:
-    assert self_test_passed(NOW - timedelta(minutes=10), NOW - timedelta(minutes=5), NOW)
+    assert self_test_passed(NOW - timedelta(minutes=10), True, NOW)
 
 
 def test_confirmed_test_older_than_a_day_does_not_count() -> None:
-    assert not self_test_passed(NOW - timedelta(hours=25), NOW - timedelta(hours=24), NOW)
+    assert not self_test_passed(NOW - timedelta(hours=25), True, NOW)
 
 
 def test_test_is_fresh_within_a_day() -> None:
