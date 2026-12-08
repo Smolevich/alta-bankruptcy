@@ -56,7 +56,15 @@ from alta_feedback.mail_notice import (
     started_text,
 )
 from alta_feedback.mail_send import BLOCKED, DEFAULT_FROM, DELIVERED, Outgoing
-from alta_feedback.mail_template import FIELDS, changes, complete, parse_form
+from alta_feedback.mail_template import (
+    ABOUT_MAX,
+    FIELD_MAX,
+    FIELDS,
+    changes,
+    complete,
+    parse_form,
+    restore_lang,
+)
 from alta_feedback.mail_view import mailings
 
 PREFIX = "/pochta"
@@ -594,6 +602,8 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
             history=history,
             saved=query.get("saved", ""),
             unchanged=query.get("unchanged") == "1",
+            field_max=FIELD_MAX,
+            about_max=ABOUT_MAX,
         )
 
     async def template_page(request: Request, viewer) -> Response:
@@ -614,17 +624,19 @@ def outbox_routes(render: Render, guarded: Guard, state_of: Callable, templates:
         return RedirectResponse(f"{PREFIX}/template?lang={lang}&saved={version}", status_code=303)
 
     async def template_restore(request: Request, viewer) -> Response:
-        """A rollback adds the old texts as the newest version, so the history itself never changes."""
+        """A rollback adds the old texts of one language as the newest version; the history never changes."""
         mail, now = state_of(request), request.app.state.clock()
         old = mail.store.template_version(int(request.path_params["version_id"]))
         if old is None:
             return render("mail_denied.html", status_code=404, viewer=viewer)
         lang = signature_lang(str((await request.form()).get("lang") or ""))
-        if not changes(mail.store.template(), old["texts"]):
+        current = mail.store.template()
+        restored = restore_lang(current, old["texts"], lang)
+        if not changes(current, restored):
             return RedirectResponse(f"{PREFIX}/template?lang={lang}&unchanged=1", status_code=303)
         author = viewer.user["tg_id"]
-        version = mail.store.add_template_version(old["texts"], author, now, restored_from=old["id"])
-        mail.store.audit(author, "template_restore", now, version=version, restored_from=old["id"])
+        version = mail.store.add_template_version(restored, author, now, restored_from=old["id"])
+        mail.store.audit(author, "template_restore", now, version=version, restored_from=old["id"], lang=lang)
         return RedirectResponse(f"{PREFIX}/template?lang={lang}&saved={version}", status_code=303)
 
     return [

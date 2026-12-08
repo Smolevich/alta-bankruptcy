@@ -169,10 +169,13 @@ def edit_template(client: TestClient, lang: str, **changes: str):
     return client.post("/pochta/template", data=data, headers=ORIGIN, follow_redirects=False)
 
 
-def restore_template(client: TestClient, version: int):
-    data = {"csrf": csrf(client), "lang": "sr"}
+def restore_template(
+    client: TestClient, version: int, lang: str = "sr", token: str = "", headers: dict | None = None,
+):
+    data = {"csrf": token or csrf(client), "lang": lang}
     path = f"/pochta/template/{version}/restore"
-    return client.post(path, data=data, headers=ORIGIN, follow_redirects=False)
+    headers = ORIGIN if headers is None else headers
+    return client.post(path, data=data, headers=headers, follow_redirects=False)
 
 
 @pytest.fixture
@@ -935,6 +938,41 @@ def test_rollback_brings_back_the_earlier_texts(owner, resend) -> None:
     restore_template(owner, 1)
     send(owner, draft_path(owner, body="Novosti.", signature_lang="sr"))
     assert "ALTA — štediše" in resend.sent[-1].html
+
+
+def test_rollback_in_one_tab_keeps_the_other_languages(owner) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    edit_template(owner, "en", header="ALTA — creditors")
+    restore_template(owner, 1, lang="sr")
+    texts = owner.app.state.mail.store.template()
+    assert (texts["sr"]["header"], texts["en"]["header"]) == ("ALTA — štediše", "ALTA — creditors")
+
+
+def test_rollback_of_a_missing_version_is_not_found(owner) -> None:
+    assert restore_template(owner, 99).status_code == 404
+
+
+def test_template_save_without_csrf_token_is_refused(owner) -> None:
+    data = {**template_fields(owner, "sr"), "header": "X", "csrf": "forged"}
+    response = owner.post("/pochta/template", data=data, headers=ORIGIN, follow_redirects=False)
+    assert (response.status_code, len(owner.app.state.mail.store.template_versions())) == (403, 1)
+
+
+def test_template_save_from_another_site_is_refused(owner) -> None:
+    data = {**template_fields(owner, "sr"), "header": "X", "csrf": csrf(owner)}
+    headers = {"Origin": "https://evil.example"}
+    response = owner.post("/pochta/template", data=data, headers=headers, follow_redirects=False)
+    assert (response.status_code, len(owner.app.state.mail.store.template_versions())) == (403, 1)
+
+
+def test_rollback_without_csrf_token_is_refused(owner) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    assert restore_template(owner, 1, token="forged").status_code == 403
+
+
+def test_rollback_from_another_site_is_refused(owner) -> None:
+    edit_template(owner, "sr", header="ALTA — poverioci")
+    assert restore_template(owner, 1, headers={"Origin": "https://evil.example"}).status_code == 403
 
 
 def test_rollback_adds_a_version_and_keeps_the_history(owner) -> None:

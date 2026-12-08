@@ -92,6 +92,13 @@ def parse_form(form: dict[str, str], current: dict) -> tuple[str, dict[str, dict
     return lang, updated, errors
 
 
+def restore_lang(current: dict, old: dict, lang: str) -> dict[str, dict[str, str]]:
+    """The rollback button sits in one language's tab, so only that language comes back."""
+    restored = complete(current)
+    restored[lang] = complete(old)[lang]
+    return restored
+
+
 def changes(before: dict | None, after: dict) -> list[Change]:
     """Field by field, in form order; against no earlier version nothing is listed."""
     if before is None:
