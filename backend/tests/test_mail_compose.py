@@ -49,11 +49,12 @@ def test_unknown_variable_is_an_error() -> None:
 
 
 def test_russian_letter_without_a_name_uses_the_default_greeting() -> None:
-    assert letter_for("Тема", "Текст", PETR, SETTINGS, "ru").greeting == "Здравствуйте, уважаемый вкладчик!"
+    letter = letter_for("Тема", "Текст", PETR, signature_for("ru"))
+    assert letter.greeting == "Здравствуйте, уважаемый вкладчик!"
 
 
 def test_variables_are_filled_per_recipient() -> None:
-    letter = letter_for("Для {{name}}", "Адрес: {{ email }}", IVAN, SETTINGS)
+    letter = letter_for("Для {{name}}", "Адрес: {{ email }}", IVAN, signature_for("ru"))
     assert letter.body_text == "Адрес: ivan@example.com"
 
 
@@ -137,10 +138,6 @@ def settings_form(**changes: str) -> dict[str, str]:
     return {**{key: str(value) for key, value in DEFAULT_SETTINGS.items()}, **changes}
 
 
-def test_settings_link_must_be_https() -> None:
-    assert parse_settings(settings_form(link_site="http://alta.smolevich.com"), SETTINGS)[1]
-
-
 def test_settings_number_is_saved_as_a_number() -> None:
     assert parse_settings(settings_form(global_day="50"), SETTINGS)[0]["global_day"] == 50
 
@@ -155,7 +152,7 @@ NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 
 def version(**changes: str) -> str:
     fields = {"subject": "Тема", "body": "Текст", "template": "<html>"} | changes
-    return draft_version(fields["subject"], fields["body"], fields["template"], SETTINGS)
+    return draft_version(fields["subject"], fields["body"], fields["template"], signature_for("ru"))
 
 
 def test_version_changes_with_the_body() -> None:
@@ -167,12 +164,13 @@ def test_version_changes_with_the_template() -> None:
 
 
 def test_version_changes_with_the_signature_language() -> None:
-    serbian = draft_version("Тема", "Текст", "<html>", SETTINGS, lang="sr")
+    serbian = draft_version("Тема", "Текст", "<html>", signature_for("sr"))
     assert serbian != version()
 
 
-def test_version_changes_with_a_link_setting() -> None:
-    linked = draft_version("Тема", "Текст", "<html>", {**SETTINGS, "link_site": "https://example.com"})
+def test_version_changes_with_an_edited_template() -> None:
+    edited = signature_for("ru", {"ru": {"link_site": "https://example.com"}})
+    linked = draft_version("Тема", "Текст", "<html>", edited)
     assert linked != version()
 
 
@@ -248,11 +246,11 @@ SERBIAN_BODY = "Poštovani članovi Studentske liste!\n\nŠaljemo vam novosti o 
 
 
 def test_serbian_letter_has_no_russian_greeting() -> None:
-    assert "Здравствуйте" not in letter_for("Tema", "Novosti o isplati.", PETR, SETTINGS, "sr").greeting
+    assert "Здравствуйте" not in letter_for("Tema", "Novosti o isplati.", PETR, signature_for("sr")).greeting
 
 
 def test_serbian_letter_greets_in_serbian() -> None:
-    assert letter_for("Tema", "Novosti o isplati.", PETR, SETTINGS, "sr").greeting == "Poštovani,"
+    assert letter_for("Tema", "Novosti o isplati.", PETR, signature_for("sr")).greeting == "Poštovani,"
 
 
 def test_serbian_letter_header_is_serbian() -> None:
@@ -260,11 +258,12 @@ def test_serbian_letter_header_is_serbian() -> None:
 
 
 def test_serbian_name_variable_does_not_fall_back_to_russian() -> None:
-    assert letter_for("Tema", "Poštovani {{name}},", PETR, SETTINGS, "sr").body_text == "Poštovani deponente,"
+    letter = letter_for("Tema", "Poštovani {{name}},", PETR, signature_for("sr"))
+    assert letter.body_text == "Poštovani deponente,"
 
 
 def test_english_letter_greets_in_english() -> None:
-    assert letter_for("Subject", "News.", IVAN, SETTINGS, "en").greeting == "Dear Ivan Testov,"
+    assert letter_for("Subject", "News.", IVAN, signature_for("en")).greeting == "Dear Ivan Testov,"
 
 
 @pytest.mark.parametrize(
@@ -282,29 +281,29 @@ def test_english_letter_greets_in_english() -> None:
     ],
 )
 def test_text_with_its_own_salutation_gets_no_second_greeting(body: str) -> None:
-    assert letter_for("Тема", body, IVAN, SETTINGS, "sr").greeting == ""
+    assert letter_for("Тема", body, IVAN, signature_for("sr")).greeting == ""
 
 
 def test_own_salutation_is_kept_as_typed() -> None:
-    assert letter_for("Tema", SERBIAN_BODY, IVAN, SETTINGS, "sr").body_text == SERBIAN_BODY
+    assert letter_for("Tema", SERBIAN_BODY, IVAN, signature_for("sr")).body_text == SERBIAN_BODY
 
 
 def test_salutation_in_the_middle_of_the_text_does_not_cancel_the_greeting() -> None:
     body = "Новости.\n\nЗдравствуйте — так начинается письмо банка."
-    assert letter_for("Тема", body, IVAN, SETTINGS, "ru").greeting == "Здравствуйте, Ivan Testov!"
+    assert letter_for("Тема", body, IVAN, signature_for("ru")).greeting == "Здравствуйте, Ivan Testov!"
 
 
 @pytest.mark.parametrize(
     "body", ["History of the case.", "Hi-tech scanners.", "Дорога к выплате.", "Pozdravljamo odluku suda."]
 )
 def test_word_starting_like_a_salutation_is_not_one(body: str) -> None:
-    assert letter_for("Subject", body, IVAN, SETTINGS, "en").greeting == "Dear Ivan Testov,"
+    assert letter_for("Subject", body, IVAN, signature_for("en")).greeting == "Dear Ivan Testov,"
 
 
 def test_greeting_can_be_switched_off() -> None:
-    assert letter_for("Tema", "Novosti.", IVAN, SETTINGS, "sr", no_greeting=True).greeting == ""
+    assert letter_for("Tema", "Novosti.", IVAN, signature_for("sr"), no_greeting=True).greeting == ""
 
 
 def test_version_changes_with_the_greeting_switch() -> None:
-    on = draft_version("Тема", "Текст", "tpl", SETTINGS, lang="sr")
-    assert on != draft_version("Тема", "Текст", "tpl", SETTINGS, lang="sr", no_greeting=True)
+    on = draft_version("Тема", "Текст", "tpl", signature_for("sr"))
+    assert on != draft_version("Тема", "Текст", "tpl", signature_for("sr"), no_greeting=True)

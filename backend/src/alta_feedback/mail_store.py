@@ -20,6 +20,7 @@ from alta_feedback.mail_compose import (
 )
 from alta_feedback.mail_files import Attachment
 from alta_feedback.mail_inbound import Incoming
+from alta_feedback.mail_template import LEGACY_SETTINGS, first_version
 from alta_feedback.store import Store, iso
 
 # Inbound attachments share the disk with the database and case files; Gmail keeps every original.
@@ -133,6 +134,16 @@ CREATE TABLE IF NOT EXISTS mail_test_ok (
     at TEXT NOT NULL,
     PRIMARY KEY (tg_id, version)
 );
+
+-- Every save of the letter template is a new row; the newest is what letters use. Rows are never
+-- changed, a rollback adds a copy (restored_from). tg_id NULL: version 1, seeded from the code.
+CREATE TABLE IF NOT EXISTS mail_template_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    texts TEXT NOT NULL,
+    tg_id INTEGER,
+    at TEXT NOT NULL,
+    restored_from INTEGER
+);
 """
 ADDED_COLUMNS = (
     ("mail_users", "test_email", "TEXT"),
@@ -172,6 +183,21 @@ class MailStore:
             for table, column, kind in ADDED_COLUMNS:
                 if column not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+            self.seed_template(db)
+
+    @staticmethod
+    def seed_template(db: sqlite3.Connection) -> None:
+        """Version 1 on the first start: one statement, so two workers starting together add one row."""
+        names = ",".join("?" * len(LEGACY_SETTINGS))
+        rows = db.execute(
+            f"SELECT key, value FROM mail_settings WHERE key IN ({names})", tuple(LEGACY_SETTINGS)
+        )
+        saved = {row["key"]: json.loads(row["value"]) for row in rows}
+        db.execute(
+            "INSERT INTO mail_template_versions (texts, tg_id, at) SELECT ?, NULL, ?"
+            " WHERE NOT EXISTS (SELECT 1 FROM mail_template_versions)",
+            (json.dumps(first_version(saved), ensure_ascii=False), iso(datetime.now(UTC))),
+        )
 
     def login(self, tg_id: int, name: str, username: str, owner_id: int, now: datetime) -> dict:
         """Creates the user on first sign-in (reader, or owner for the configured id) and returns them."""
@@ -343,6 +369,40 @@ class MailStore:
                 " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
                 [(key, json.dumps(values[key], ensure_ascii=False)) for key in DEFAULT_SETTINGS],
             )
+
+    @staticmethod
+    def template_row(row: sqlite3.Row) -> dict:
+        return {**dict(row), "texts": json.loads(row["texts"])}
+
+    def template(self) -> dict:
+        """The texts of the newest version: what every letter is rendered with."""
+        with self.store.connect() as db:
+            row = db.execute("SELECT texts FROM mail_template_versions ORDER BY id DESC LIMIT 1").fetchone()
+        return json.loads(row["texts"]) if row else {}
+
+    def template_version(self, version_id: int) -> dict | None:
+        with self.store.connect() as db:
+            row = db.execute("SELECT * FROM mail_template_versions WHERE id = ?", (version_id,)).fetchone()
+        return self.template_row(row) if row else None
+
+    def template_versions(self) -> list[dict]:
+        """Newest first, with the author's name (empty for version 1)."""
+        with self.store.connect() as db:
+            rows = db.execute(
+                "SELECT v.*, u.name FROM mail_template_versions v LEFT JOIN mail_users u USING (tg_id)"
+                " ORDER BY v.id DESC"
+            ).fetchall()
+        return [self.template_row(row) for row in rows]
+
+    def add_template_version(
+        self, texts: dict, tg_id: int, now: datetime, restored_from: int | None = None
+    ) -> int:
+        with self.store.connect() as db:
+            cur = db.execute(
+                "INSERT INTO mail_template_versions (texts, tg_id, at, restored_from) VALUES (?, ?, ?, ?)",
+                (json.dumps(texts, ensure_ascii=False), tg_id, iso(now), restored_from),
+            )
+            return int(cur.lastrowid or 0)
 
     def add_draft(
         self,
