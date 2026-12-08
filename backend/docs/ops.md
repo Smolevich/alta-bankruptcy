@@ -328,12 +328,12 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   owner notice). «Написать» (role «может рассылать» and up) → «Предпросмотр» saves a draft and
   shows every letter as its recipient will get it (sandboxed frame, «Компьютер» / «Телефон»);
   «Отправить» exists only there. One letter per recipient, from `contact@alta.smolevich.com`
-  (`MAIL_FROM`), Reply-To the same address, footer links from the settings. «Язык письма» (sr/ru/en)
+  (`MAIL_FROM`), Reply-To the same address, footer links from the letter template. «Язык письма» (sr/ru/en)
   sets the header, the greeting and the signature, so a Serbian letter has no Russian line. The greeting
   is skipped when the text opens with its own salutation («Poštovani…», «Уважаемые…», «Dear…») or the
   author ticks «Без приветствия» (`mail_drafts.no_greeting`).
   Variables: `{{name}}` (the name from «Имя <адрес>», otherwise the default for the letter's language;
-  in Russian the «Обращение» setting), `{{email}}`;
+  the template's «Обращение, если имени нет»), `{{email}}`;
   an unknown variable is an error. «Предпросмотр теста себе» goes only to the address the person
   saved on the section's main page and is open to «может отвечать» too.
 - **Attachments** (`mail_files.py`): up to 5 files, PDF, DOCX, JPG or PNG by content (not by name),
@@ -343,13 +343,23 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   files, and a changed file needs a new test. Photos are saved again without EXIF; a file missing
   from disk at send time fails the letter. `mail_sent.attachments` keeps the file names of every letter that went out;
   `/pochta/sent` and the draft page show them.
-- **Signature** (`mail_compose.SIGNATURE_TEXTS`): the same two lines as the group's letters to AOD
+- **Signature** (defaults in `mail_compose.SIGNATURE_TEXTS`, editable in the letter template): the same two lines as the group's letters to AOD
   («Група поверилаца ALTA BANKE A.D. BEOGRAD – U STEČAJU» and what the group is), in the language picked
   on the compose form: SR (default), RU or EN. The language also sets «С уважением», the sender name and
   the footer link labels; the reply address and links stay. The form shows the full signature under
   the switch, and the draft page repeats it. The choice is stored in
   `mail_drafts.signature_lang` and `mail_sent.signature_lang` (NULL = a letter from before, Russian),
   a test to self is signed the same way, and a test in another language does not clear a mailing.
+- **Letter template** (`/pochta/template`, `mail_template.py`, table `mail_template_versions`): per
+  language the header, both greetings (`{name}` is the only placeholder), the default form of address,
+  «С уважением», the group name (also the sender name), the line about the group, and the three footer
+  links with their labels. The owner edits one language at a time; every save that changes something
+  is a new version, and letters, previews and tests use the newest one from the next render on. The
+  page lists every version (when, who, field by field old → new, full texts); «Вернуть эту версию»
+  adds a copy of an old version as the newest, so the history never changes. «Может рассылать» sees
+  the page read-only. Version 1 is written on the first start from `mail_compose.SIGNATURE_TEXTS`
+  plus the link and «Обращение» values the old settings form had saved, so the deploy changes no
+  letter. Edits and rollbacks are in the journal («изменил шаблон письма», «вернул версию шаблона»).
 - **Limits** (`/pochta/settings`, owner; the defaults hold until the owner saves the form): per
   person 80 an hour and 80 a day, so a mailing to the 57-address press list fits; one letter a day to
   the same address (replies in a thread the person started are exempt — used by the inbox); the same
@@ -366,7 +376,7 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   in a fixed-text letter sent to it (`/pochta/me/test-email/confirm/<token>`, signed in as the same
   admin); until then tests go to the previous confirmed address. The send stays locked until that test went out within the last
   24 hours for the same version of the letter — subject, text, letter template, variable list and
-  the signature language, link settings (`mail_compose.draft_version`) and the author pressed «Письмо пришло,
+  the signature language, the template texts of that language (`mail_compose.draft_version`) and the author pressed «Письмо пришло,
   всё в порядке» on the preview after the latest such test (`mail_test_ok`, journal «проверил тест»);
   any change needs a new test and a new confirmation, and so does a repeated test. The check is on
   the server for both the confirmation screen and the send (`mail_compose.self_test_passed`). Then a
@@ -381,7 +391,7 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   journal. The bot can write only to people who pressed Start in it; a 403 is remembered and the
   section's main page asks that person to press Start.
 - **Audit:** `/pochta/sent` (every letter, recipient, result) and `/pochta/journal` (who sent
-  what, test sends, settings changes, cap hits).
+  what, test sends, settings and template changes, cap hits).
 - **Resend key:** send-only key from Vault (env secret `VAULT_MAIL_RESEND_PATH`, field `api_key`) to
   `RESEND_API_KEY` in `.env`; empty — sending answers «отправка не настроена».
 - **Inbox** (`mail_inbound.py` pure parsing and signature, `mail_inbox_web.py` routes). Cloudflare
