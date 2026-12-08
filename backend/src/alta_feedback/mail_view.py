@@ -17,6 +17,14 @@ KINDS = {
     "access": ("Входы и роли", {"access", "settings"}),
 }
 
+# Why a sign-in was refused, for the owner reading the journal; the codes are `mail_web.login` reasons.
+LOGIN_FAILURES = {
+    "not_member": "не администратор группы",
+    "unavailable": "Telegram не ответил",
+    "expired": "ссылка входа устарела",
+    "replayed": "ссылка входа уже использована",
+}
+
 
 def when(raw: str | datetime | None) -> str:
     """«29 ноя, 19:06» by Belgrade time, the zone the bot's notices use too."""
@@ -114,6 +122,11 @@ def other_line(entry: dict, base: Line, names: dict[int, str]) -> Line:
             return replace(base, kind="access", what="вход")
         case "logout":
             return replace(base, kind="access", what="выход")
+        case "login_failed":
+            reason = LOGIN_FAILURES.get(detail.get("reason", ""), detail.get("reason", ""))
+            telegram = detail.get("telegram", "")
+            return replace(base, kind="access", what="вход не удался",
+                           result=f"{reason} ({telegram})" if telegram else reason, ok=False)
         case "member_lost":
             return replace(base, kind="access", what="больше не администратор группы",
                            result="доступ закрыт", ok=False)

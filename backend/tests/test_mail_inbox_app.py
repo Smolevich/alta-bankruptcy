@@ -5,7 +5,7 @@ from email.message import EmailMessage
 import pytest
 from starlette.testclient import TestClient
 
-from alta_feedback.mail_auth import MailConfig, widget_hash
+from alta_feedback.mail_auth import MailConfig, Membership, widget_hash
 from alta_feedback.mail_inbound import signature
 from alta_feedback.mail_send import Outgoing, SendResult
 from alta_feedback.main import create_app
@@ -49,7 +49,8 @@ def resend() -> Resend:
 def client(tmp_path, clock, resend) -> TestClient:
     app = create_app(
         data_dir=tmp_path, admin_token="t", ip_salt="salt", clock=clock, mail=CONFIG,
-        mail_members=lambda user_id: True, mail_sender=resend, mail_notifier=lambda chat, text: "delivered",
+        mail_members=lambda user_id: Membership(True),
+        mail_sender=resend, mail_notifier=lambda chat, text: "delivered",
         mail_inbound_secret=SECRET,
     )
     return TestClient(app, base_url="https://testserver")
