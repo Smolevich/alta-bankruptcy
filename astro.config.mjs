@@ -18,6 +18,8 @@ const NOINDEX = noindexPaths('./src/content/docs');
 // (see docs/deploy.md), so base is not set.
 export default defineConfig({
 	site: SITE,
+	// Starlight 0.43 stopped forcing :where() scoping; keep the old specificity so custom.css still wins.
+	scopedStyleStrategy: 'where',
 	markdown: { processor: unified({ rehypePlugins: [rehypeNewTab, rehypeHeadingIds, rehypeNbspPercent] }) },
 	integrations: [
 		// Our own instance instead of the one built into Starlight: that one knows neither lastmod nor the backend pages.
