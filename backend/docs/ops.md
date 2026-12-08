@@ -363,8 +363,9 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
 - **Limits** (`/pochta/settings`, owner; the defaults hold until the owner saves the form): per
   person 80 an hour and 80 a day, so a mailing to the 57-address press list fits; one letter a day to
   the same address (replies in a thread the person started are exempt — used by the inbox); the same
-  subject and text never twice to the same address; more than 5 recipients — «может рассылать»
-  and the owner; the whole service 90 a day (Resend free plan: 100). Over the global cap the
+  subject and text never twice to the same address; any letter that is not a reply to
+  incoming mail or a test to self, to any number of recipients — «может рассылать» and the owner,
+  checked again on every send (a role taken away after the draft was prepared blocks it); the whole service 90 a day (Resend free plan: 100). Over the global cap the
   send stops and the owner gets one Telegram message a day from the login bot (the owner must have
   pressed Start in it once). Only successful sends count. A second click on «Отправить» does
   nothing (the draft is claimed once), and Resend gets an `Idempotency-Key` per draft and recipient;
