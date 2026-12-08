@@ -467,6 +467,43 @@ def test_new_test_after_confirmation_needs_confirming_again(owner, resend, clock
     assert real_letters(resend) == []
 
 
+def test_new_test_in_the_same_second_as_the_confirmation_needs_confirming_again(owner, resend) -> None:
+    path = draft_after_test(owner, to=MANY)
+    send_test_to_self(owner, path)
+    send(owner, path, count="6")
+    assert real_letters(resend) == []
+
+
+def test_confirmation_after_the_latest_test_opens_the_send(owner, resend, clock) -> None:
+    path = draft_tested_only(owner, to=MANY)
+    clock.now += timedelta(minutes=2)
+    approve_test(owner, path)
+    send(owner, path, count="6")
+    assert len(real_letters(resend)) == 6
+
+
+def demote(client: TestClient, clock: Clock, role: str) -> None:
+    sign_in(client, clock, OWNER_ID)
+    client.post(f"/pochta/users/{MEMBER_ID}/role", data={"role": role, "csrf": csrf(client)}, headers=ORIGIN)
+    sign_in(client, clock, MEMBER_ID)
+
+
+@pytest.mark.parametrize("count", [2, 5])
+def test_sender_demoted_after_the_confirmed_test_cannot_mass_send(sender, clock, resend, count) -> None:
+    to = ", ".join(f"u{n}@example.com" for n in range(count))
+    path = draft_after_test(sender, to=to)
+    demote(sender, clock, "replier")
+    response = send(sender, path, count=str(count))
+    assert (response.status_code, real_letters(resend)) == (403, [])
+
+
+def test_demoted_sender_still_sends_to_one_address(sender, clock, resend) -> None:
+    path = draft_path(sender, to="ivan@example.com")
+    demote(sender, clock, "replier")
+    send(sender, path)
+    assert real_letters(resend) == ["ivan@example.com"]
+
+
 def test_template_change_after_a_confirmed_test_blocks_the_send(owner, resend) -> None:
     path = draft_after_test(owner, to=MANY, signature_lang="ru")
     edit_template(owner, "ru", link_site="https://example.com")

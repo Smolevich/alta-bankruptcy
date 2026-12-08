@@ -283,9 +283,9 @@ def is_test_fresh(tested_at: datetime | None, now: datetime) -> bool:
     return tested_at is not None and now - tested_at <= TEST_VALID
 
 
-def self_test_passed(tested_at: datetime | None, approved_at: datetime | None, now: datetime) -> bool:
-    """A fresh test of this version reached the author and they confirmed it after the latest one."""
-    return is_test_fresh(tested_at, now) and approved_at is not None and approved_at >= tested_at
+def self_test_passed(tested_at: datetime | None, confirmed: bool, now: datetime) -> bool:
+    """A fresh test of this version reached the author and they confirmed that latest test."""
+    return is_test_fresh(tested_at, now) and confirmed
 
 
 def confirmation_ok(typed: str, count: int) -> bool:
