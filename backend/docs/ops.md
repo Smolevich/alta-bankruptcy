@@ -305,7 +305,11 @@ Not behind Cloudflare Access — the service checks everything itself (`mail_aut
   `/pochta/login`; the service checks the widget hash (HMAC-SHA256 with `sha256(bot token)`), its age
   (5 minutes) and that the same hash was not used before, then asks the bot `getChatMember` in
   `MAIL_WG_CHAT_ID`. Only admins of the group (`creator`, `administrator`) get in; plain members are refused with
-  «Вход открыт только администраторам…». A newly admitted admin starts as «читатель». The owner (`MAIL_OWNER_TG_ID`) and the exceptions in `MAIL_EXTRA_TG_IDS` (Telegram ids, comma-separated:
+  «Вход открыт только администраторам…». Only «user not found» / «not a member» from `getChatMember`
+  is a definite no: any other error (08.12.2026 it answered `PARTICIPANT_ID_INVALID` for real admins) is
+  checked against `getChatAdministrators` (cached 60 s); if that fails too, the person sees «Telegram
+  сейчас не отвечает», not a refusal. Every refused sign-in with a valid signature goes to the journal
+  as «вход не удался» with the reason and Telegram's answer; forged widget data is not written. A newly admitted admin starts as «читатель». The owner (`MAIL_OWNER_TG_ID`) and the exceptions in `MAIL_EXTRA_TG_IDS` (Telegram ids, comma-separated:
   people who work on mailings but are not group admins) are let in without the group check; an
   exception starts as «читатель» too. Removing an id from the list puts the person back on the group check.
 - **Session.** Signed cookie `alta_mail` with a random session id that is also in `mail_sessions`;
