@@ -320,7 +320,8 @@ SECTION_PAGES = ["/pochta/", "/pochta/compose", "/pochta/sent", "/pochta/templat
 @pytest.mark.parametrize("path", SECTION_PAGES)
 def test_every_section_page_names_who_is_signed_in(client, clock, path) -> None:
     sign_in(client, clock, OWNER_ID)
-    assert f"Вы вошли как</small><b>User{OWNER_ID}</b>" in client.get(path).text
+    page = client.get(path).text
+    assert "Вы вошли как" in page and f"User{OWNER_ID}" in page
 
 
 def test_sign_out_link_only_asks_and_keeps_the_session(client, clock) -> None:

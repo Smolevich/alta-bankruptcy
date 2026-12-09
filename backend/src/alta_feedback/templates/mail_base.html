@@ -140,8 +140,7 @@
     .mx { display: block; min-height: 0; }
     .mx-side { position: static; height: auto; gap: 12px; padding: 14px 16px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
     .mx-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .mx-box { flex: none; }
-    .mx-box { padding: 0; min-width: 0; }
+    .mx-box { flex: none; padding: 0; }
     .mx-box b { font-size: 19px; }
     .mx-box span { display: none; }
     .mx-me { display: flex; min-width: 0; gap: 8px; padding: 0; border: 0; background: none; }
@@ -165,6 +164,13 @@
     table.list tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
     table.list td { border: 0; padding: 0; }
   }
+  /* Narrow phones: the name gets its own row instead of shrinking to a couple of letters. */
+  @media (max-width: 420px) {
+    .mx-top { flex-wrap: wrap; }
+    .mx-me { flex: 1 1 100%; align-items: center; justify-content: space-between; }
+    .mx-me .who { text-align: left; font-size: 14px; }
+    .mx-me .who small, .mx-me .who b { display: inline; font-size: 14px; }
+  }
   {% block mail_style %}{% endblock %}
 </style>
 {% endblock %}
@@ -186,7 +192,7 @@
       {% set me = viewer.user.name or viewer.user.username %}
       <div class="mx-me">
         <span class="face" aria-hidden="true">{{ (me or "?")[:1] | upper }}</span>
-        <span class="who"><small>Вы вошли как</small><b>{{ me }}</b><span>{{ role_labels[viewer.user.role] }}</span></span>
+        <span class="who"><small>Вы вошли как</small> <b>{{ me }}</b><span>{{ role_labels[viewer.user.role] }}</span></span>
         <form method="post" action="/pochta/logout"><input type="hidden" name="csrf" value="{{ viewer.csrf }}"><button type="submit" class="ghost out" aria-label="Выйти из почты ({{ me }})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>Выйти</button></form>
       </div>
     </div>
