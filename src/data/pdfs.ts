@@ -71,6 +71,8 @@ const EXTRA_COPIES: Record<string, string> = {
 		'aod-2026-11-09-javni-konkurs-poverenik.pdf',
 	'https://www.aod.rs/uploads/dokumenti/oglas/244_1_oglas.pdf':
 		'aod-2026-11-16-korekcija-konkursa-poverenik.pdf',
+	'https://www.aod.rs/uploads/dokumenti/altabanka/Poziv%20za%20podno%C5%A1enje%20zahteva%20za%20isplatu%20za%C5%A1ti%C4%87enog%20potra%C5%BEivanja_6.11.2026_korekcija.pdf':
+		'aod-2026-12-09-poziv-mali-investitori-fzi-korekcija.pdf',
 	'https://www.aod.rs/uploads/dokumenti/pravnareg/40_pravnareg.pdf':
 		'aod-zahtev-isplata-zasticenog-potrazivanja.pdf',
 	'https://www.javnidug.gov.rs/static/uploads/Lista%20ovlascenih%20ucesnika_cir.pdf':
