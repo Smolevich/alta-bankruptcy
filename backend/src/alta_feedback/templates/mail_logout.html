@@ -1,0 +1,13 @@
+{% extends "mail_base.html" %}
+{% block title %}Почта ALTA — выход{% endblock %}
+{% block mail_content %}
+<div class="mx-head"><div><h1>Выйти из почты?</h1><p>Вы вошли как <b>{{ viewer.user.name or viewer.user.username }}</b> ({{ role_labels[viewer.user.role] }}).</p></div></div>
+<div class="panel">
+  <p class="muted" style="margin-top:0">Вход хранится в защищённом cookie браузера, а не в Local Storage, поэтому очистка Local Storage его не сбрасывает. Надёжный способ выйти — эта кнопка.</p>
+  <form method="post" action="/pochta/logout" class="actions">
+    <input type="hidden" name="csrf" value="{{ viewer.csrf }}">
+    <button type="submit">Выйти</button>
+    <a class="btn ghost" href="/pochta/">Остаться</a>
+  </form>
+</div>
+{% endblock %}
