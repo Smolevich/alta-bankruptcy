@@ -311,3 +311,45 @@ def test_browser_form_post_under_no_referrer_is_accepted(client, clock) -> None:
 
 def test_section_pages_do_not_send_no_referrer(client) -> None:
     assert client.get("/pochta/").headers["referrer-policy"] == "same-origin"
+
+
+SECTION_PAGES = ["/pochta/", "/pochta/compose", "/pochta/sent", "/pochta/template", "/pochta/journal",
+                 "/pochta/users", "/pochta/settings", "/pochta/logout"]
+
+
+@pytest.mark.parametrize("path", SECTION_PAGES)
+def test_every_section_page_names_who_is_signed_in(client, clock, path) -> None:
+    sign_in(client, clock, OWNER_ID)
+    assert f"Вы вошли как</small><b>User{OWNER_ID}</b>" in client.get(path).text
+
+
+def test_sign_out_link_only_asks_and_keeps_the_session(client, clock) -> None:
+    sign_in(client, clock)
+    client.get("/pochta/logout")
+    assert "data-telegram-login" not in client.get("/pochta/").text
+
+
+def test_sign_out_link_page_signs_out_with_its_button(client, clock) -> None:
+    sign_in(client, clock)
+    client.post("/pochta/logout", data={"csrf": csrf_of(client, "/pochta/logout")}, headers=ORIGIN)
+    assert "data-telegram-login" in client.get("/pochta/").text
+
+
+def test_sign_out_link_for_a_stranger_leads_to_sign_in(client) -> None:
+    assert "data-telegram-login" in client.get("/pochta/logout").text
+
+
+def test_sign_out_without_csrf_keeps_the_session(client, clock) -> None:
+    sign_in(client, clock)
+    client.post("/pochta/logout", data={"csrf": "forged"}, headers=ORIGIN)
+    assert "data-telegram-login" not in client.get("/pochta/").text
+
+
+def test_after_sign_out_the_sign_in_page_says_so(client, clock) -> None:
+    sign_in(client, clock)
+    page = client.post("/pochta/logout", data={"csrf": csrf_of(client)}, headers=ORIGIN).text
+    assert "Вы вышли из почты." in page
+
+
+def test_sign_in_page_explains_a_foreign_telegram_account(client) -> None:
+    assert "помнит сам Telegram" in client.get("/pochta/").text
