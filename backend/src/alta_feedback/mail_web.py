@@ -149,18 +149,21 @@ def mail_routes(templates: Environment) -> list[Route]:
         fresh = mail.store.user(session.user_id) or user
         return Viewer(session, fresh, csrf_token(mail.key, session), mail.store.unread())
 
-    def login_page(request: Request, reason: str = "", status_code: int = 200) -> HTMLResponse:
+    def login_page(
+        request: Request, reason: str = "", status_code: int = 200, signed_out: bool = False,
+    ) -> HTMLResponse:
         mail = state_of(request)
         return render(
             "mail_login.html", csp=LOGIN_CSP, status_code=status_code,
             bot=mail.config.bot_username if mail.config.enabled else "",
-            problem=LOGIN_REASONS.get(reason, ""),
+            problem=LOGIN_REASONS.get(reason, ""), signed_out=signed_out,
         )
 
     async def home(request: Request) -> Response:
         viewer = await viewer_of(request)
         if viewer is None:
-            return login_page(request, request.query_params.get("login", ""))
+            query = request.query_params
+            return login_page(request, query.get("login", ""), signed_out=query.get("out") == "1")
         return render(
             "mail_home.html", viewer=viewer, inbox=state_of(request).store.inbox(),
             bot=state_of(request).config.bot_username,
@@ -229,9 +232,13 @@ def mail_routes(templates: Environment) -> list[Route]:
         mail = state_of(request)
         mail.store.close_session(viewer.session.sid)
         mail.store.audit(viewer.user["tg_id"], "logout", request.app.state.clock())
-        response = RedirectResponse(f"{PREFIX}/", status_code=303)
+        response = RedirectResponse(f"{PREFIX}/?out=1", status_code=303)
         response.delete_cookie(COOKIE, path=PREFIX, secure=True, httponly=True, samesite="lax")
         return response
+
+    async def logout_page(request: Request, viewer: Viewer) -> Response:
+        """A link-friendly way out: GET only asks, the POST with the CSRF token signs out."""
+        return render("mail_logout.html", viewer=viewer)
 
     async def users_page(request: Request, viewer: Viewer) -> Response:
         users = state_of(request).store.users()
@@ -272,6 +279,7 @@ def mail_routes(templates: Environment) -> list[Route]:
         Route(f"{PREFIX}/", home, methods=["GET"]),
         Route(PREFIX, to_home, methods=["GET"]),
         Route(f"{PREFIX}/login", login, methods=["GET"]),
+        Route(f"{PREFIX}/logout", guarded(logout_page), methods=["GET"]),
         Route(f"{PREFIX}/logout", guarded(logout), methods=["POST"]),
         Route(f"{PREFIX}/users", guarded(users_page, owner_only=True), methods=["GET"]),
         Route(f"{PREFIX}/users/{{tg_id:int}}/role", guarded(set_role, owner_only=True), methods=["POST"]),

@@ -9,7 +9,7 @@
   main.mx-main { max-width: none; margin: 0; padding: 0; }
   .mx { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: calc(100vh - 56px); }
   .mx-side {
-    position: sticky; top: 56px; align-self: start; height: calc(100vh - 56px); display: flex; flex-direction: column;
+    position: sticky; top: 56px; align-self: start; height: calc(100vh - 56px); overflow-y: auto; display: flex; flex-direction: column;
     gap: 18px; padding: 22px 14px 16px; background: var(--side); border-right: 1px solid var(--line);
   }
   .mx-box { padding: 0 10px; }
@@ -31,15 +31,24 @@
     margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--accent);
     color: #fff; font-size: 12px; font-weight: 700; text-align: center;
   }
-  .mx-me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 10px 0; border-top: 1px solid var(--line); }
+  /* Who is signed in and the way out sit at the top on every screen: at the bottom of the side column
+     the button was easy to miss and on a short window ended up below the fold. */
+  .mx-top { display: grid; gap: 14px; }
+  .mx-me {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px;
+    padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  }
   .mx-me .face {
-    flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
     background: var(--ink); color: var(--side); font: 600 16px/1 var(--serif);
   }
-  .mx-me .who { min-width: 0; flex: 1; font-size: 14px; line-height: 1.3; }
+  .mx-me .who { min-width: 0; font-size: 14px; line-height: 1.3; }
+  .mx-me .who small { display: block; color: var(--muted); font-size: 12px; }
   .mx-me .who b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .mx-me .who span { color: var(--muted); font-size: 13px; }
-  .mx-me form { margin: 0; }
+  .mx-me form { grid-column: 1 / -1; margin: 0; }
+  .mx .mx-me button.out { width: 100%; min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .mx-me button.out svg { width: 17px; height: 17px; }
   .mx-body { min-width: 0; padding: 28px 32px 48px; }
   .mx-body.flush { padding: 0; }
 
@@ -131,11 +140,15 @@
     .mx { display: block; min-height: 0; }
     .mx-side { position: static; height: auto; gap: 12px; padding: 14px 16px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
     .mx-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .mx-box { padding: 0; min-width: 0; }
+    .mx-box { flex: none; padding: 0; }
     .mx-box b { font-size: 19px; }
     .mx-box span { display: none; }
-    .mx-me { margin: 0; padding: 0; border: 0; }
-    .mx-me .face, .mx-me .who { display: none; }
+    .mx-me { display: flex; min-width: 0; gap: 8px; padding: 0; border: 0; background: none; }
+    .mx-me .face, .mx-me .who span { display: none; }
+    .mx-me .who { text-align: right; font-size: 13px; }
+    .mx-me .who small { font-size: 11px; }
+    .mx-me form { flex: none; }
+    .mx .mx-me button.out { width: auto; }
     .mx-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .mx-nav a {
       flex-direction: column; justify-content: center; gap: 3px; min-height: 56px; padding: 6px 4px; font-size: 13px;
@@ -151,7 +164,13 @@
     table.list tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
     table.list td { border: 0; padding: 0; }
   }
-  @media (min-width: 901px) { .mx-top { display: contents; } .mx-me { order: 2; } }
+  /* Narrow phones: the name gets its own row instead of shrinking to a couple of letters. */
+  @media (max-width: 420px) {
+    .mx-top { flex-wrap: wrap; }
+    .mx-me { flex: 1 1 100%; align-items: center; justify-content: space-between; }
+    .mx-me .who { text-align: left; font-size: 14px; }
+    .mx-me .who small, .mx-me .who b { display: inline; font-size: 14px; }
+  }
   {% block mail_style %}{% endblock %}
 </style>
 {% endblock %}
@@ -170,10 +189,11 @@
   <aside class="mx-side">
     <div class="mx-top">
       <div class="mx-box"><b>Почта группы</b><span>contact@alta.smolevich.com</span></div>
+      {% set me = viewer.user.name or viewer.user.username %}
       <div class="mx-me">
-        <span class="face" aria-hidden="true">{{ (viewer.user.name or viewer.user.username or "?")[:1] | upper }}</span>
-        <span class="who"><b>{{ viewer.user.name or viewer.user.username }}</b><span>{{ role_labels[viewer.user.role] }}</span></span>
-        <form method="post" action="/pochta/logout"><input type="hidden" name="csrf" value="{{ viewer.csrf }}"><button type="submit" class="quiet" title="Выйти из раздела">Выйти</button></form>
+        <span class="face" aria-hidden="true">{{ (me or "?")[:1] | upper }}</span>
+        <span class="who"><small>Вы вошли как</small> <b>{{ me }}</b><span>{{ role_labels[viewer.user.role] }}</span></span>
+        <form method="post" action="/pochta/logout"><input type="hidden" name="csrf" value="{{ viewer.csrf }}"><button type="submit" class="ghost out" aria-label="Выйти из почты ({{ me }})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>Выйти</button></form>
       </div>
     </div>
     <nav class="mx-nav" aria-label="Разделы почты">
