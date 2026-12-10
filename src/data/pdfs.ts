@@ -53,6 +53,8 @@ const EXTRA_COPIES: Record<string, string> = {
 		'aod-2026-12-04-obavestenje-sefovi-centrala-vrsac.pdf',
 	'https://www.aod.rs/uploads/dokumenti/altabanka/Uputstvo%20za%20podno%C5%A1enje%20reklamacija_CIR.pdf':
 		'aod-2026-11-18-uputstvo-reklamacije.pdf',
+	'https://www.aod.rs/uploads/dokumenti/altabanka/Obaveštenje%20za%20zakonske%20zastupnike%20maloletnih%20lica%20deponentata%20Alta%20banke%20CIR.pdf':
+		'aod-2026-12-10-obavestenje-maloletni-deponenti.pdf',
 	'https://www.aod.rs/uploads/dokumenti/altabanka/kontakti_alta.pdf':
 		'aod-2026-11-24-kontakti-alta.pdf',
 	'https://www.aod.rs/uploads/dokumenti/altabanka/Spisak.pdf':
