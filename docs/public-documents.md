@@ -41,6 +41,34 @@ included. The lists that drive the pages (`src/data/pdfs.ts`, `documents.ts`, `a
 `backend/src/alta_feedback/data/bank_forms.json`) still name files separately; they are to be
 derived from the registry later.
 
+## Checks (docs-guard)
+
+`scripts/check-docs.mjs` runs in two places: the opt-in pre-push hook (`scripts/install-hooks.sh`,
+then `.githooks/pre-push` checks every document blob in every commit being pushed, so an old local
+branch with pre-cleaning files is caught too) and the CI job `docs-guard` on every PR and push to
+main. The `build` job also checks that `dist/docs` holds only registered files. It blocks when:
+
+1. a file is in `public/docs` without a registry entry, or an entry has no file; a document anywhere
+   else in the repository is blocked by the hook;
+2. sha256 or size differs from the registry;
+3. the type is not PDF, DOCX or DOC, the content does not match the extension, or the file is over 20 MB;
+4. author-type metadata (PDF Author and XMP `dc:creator`, DOCX creator, last modified by, company,
+   manager) names anyone but an institution or a machine default from the allowlist in the script,
+   or any metadata holds an email address;
+5. a PDF has embedded files, JavaScript, comment annotations, filled form fields, or a signature
+   that the registry's `signed` flag does not declare;
+6. a DOCX has comments, tracked changes, hidden text or embedded objects; a DOC passes only as an
+   `official` copy (as published or metadata-cleaned), since its metadata cannot be inspected reliably;
+7. a `received` file has no review mark for its current sha256.
+
+Findings name the file and the rule, never the value found: CI logs are public.
+
+**Known exceptions** wait for a decision in `scripts/docs-guard-exceptions.json`: file, sha256, rule
+and a TODO note. CI prints them as warnings. Each is bound to the file's hash, so once the file is
+cleaned or replaced the entry goes stale and fails the check until it is removed.
+
+Never push with `--no-verify`. To publish a new document, add its registry entry in the same commit.
+
 ## What a human checks
 
 No automatic check can say a file is clean. Before a `received` file or a new kind of document is

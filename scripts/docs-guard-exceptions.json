@@ -1,0 +1,71 @@
+{
+	"about": "Known docs-guard findings accepted for now. Each is bound to the file's sha256: a changed or cleaned file drops it and the stale entry fails the check until removed.",
+	"exceptions": [
+		{
+			"file": "alta-op-2026-09-30.pdf",
+			"sha256": "e61c06fccad49f3362ef266ee01d56ad84dac1d0bf067da369671b487dec839d",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): a staff member's name is in the metadata of this official copy. Not cleaned yet: cleaning, and whether to rewrite history again, await the maintainer's decision."
+		},
+		{
+			"file": "nbs-2012-zakon-preuzimanje-banaka.pdf",
+			"sha256": "8f678ec4444be70a9710e2d25d302c892f046cd0e9d5034d145927e13855fc79",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): a staff member's name is in the metadata of this official copy. Not cleaned yet: cleaning, and whether to rewrite history again, await the maintainer's decision."
+		},
+		{
+			"file": "postanska-2026-obavestenje-prigovori.pdf",
+			"sha256": "ecb34415da01b631c74eb25891cabb404453ccee2c1c94a7df61425607ac09ce",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): a staff member's name is in the metadata of this official copy. Not cleaned yet: cleaning, and whether to rewrite history again, await the maintainer's decision."
+		},
+		{
+			"file": "postanska-2026-tarifa-fizicka-lica.pdf",
+			"sha256": "9ddf65169dc287101aac3da655cf89eb7c24cab67591d7edb6dfbcd22364b4bb",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): a staff member's name is in the metadata of this official copy. Not cleaned yet: cleaning, and whether to rewrite history again, await the maintainer's decision."
+		},
+		{
+			"file": "privredni-sud-2026-11-06-saopstenje-alta.pdf",
+			"sha256": "65c4b000362fb958e613faa5f35883487c5f0014d1721c36e8cbdbd4125eb00a",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): a staff member's name is in the metadata of this official copy. Not cleaned yet: cleaning, and whether to rewrite history again, await the maintainer's decision."
+		},
+		{
+			"file": "uprava-za-javni-dug-2025-05-lista-ovlascenih-ucesnika.pdf",
+			"sha256": "70ad213ca35caf7d41d72e93e1aa1fa5c27cbd46cb60ee1916291c7e2ea2c3aa",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): a staff member's name is in the metadata of this official copy. Not cleaned yet: cleaning, and whether to rewrite history again, await the maintainer's decision."
+		},
+		{
+			"file": "postanska-2026-tarifa-fizicka-lica.pdf",
+			"sha256": "9ddf65169dc287101aac3da655cf89eb7c24cab67591d7edb6dfbcd22364b4bb",
+			"rule": "meta-email",
+			"note": "TODO(PP-2211): a staff work email is in the metadata of this official copy; same decision as its meta-author entry."
+		},
+		{
+			"file": "tok-2026-10-31-saopstenje.pdf",
+			"sha256": "241f15fb9d7fd24cfb03496e44c003150ee5001f38f270b9e9185df9dcae5b8c",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): Author holds a three-letter login; whether it names a person is not known. Decide together with the files above."
+		},
+		{
+			"file": "tok-2026-11-02-saopstenje.pdf",
+			"sha256": "335952d8aaf50964bc92542163326ae90641791205a8e586032822365c450d9c",
+			"rule": "meta-author",
+			"note": "TODO(PP-2211): Author holds a three-letter login; whether it names a person is not known. Decide together with the files above."
+		},
+		{
+			"file": "banks/procredit-sajt-zahtev-rezidenti.pdf",
+			"sha256": "c86c20b0e4d086e953a6a042ca998843332f180bb440a4407d4b7d555e30cc6b",
+			"rule": "comment",
+			"note": "TODO(PP-2211): a note annotation that is part of the bank's published form; review its text and keep or strip it."
+		},
+		{
+			"file": "aod-2026-12-10-odgovori-deponentima.docx",
+			"sha256": "41daa64a903658d1f2ed00f2ef16c28bf63cadef0381cf4194ff18464c65743b",
+			"rule": "review-missing",
+			"note": "TODO(PP-2211): AOD's emailed answer, published in #318 after its metadata was cleaned; needs a review mark in the registry."
+		}
+	]
+}

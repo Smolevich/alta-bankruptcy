@@ -46,6 +46,10 @@ jobs:
       - name: Built site links are on trusted domains
         run: npm run check:sources -- --dist
 
+      # The built site serves only documents from docs/public-docs.json, in their registered versions.
+      - name: Built site serves only registered documents
+        run: node scripts/check-docs.mjs --dist dist
+
       - name: Anchors are ASCII and old anchors still resolve
         run: node scripts/check-anchors.mjs dist
 
@@ -77,6 +81,26 @@ jobs:
             if grep -q 'class="hist-svg"' "$f"; then echo "::error file=$f::prerendered busyness chart (hist-svg) is back"; exit 1; fi
             test "$(wc -c < "$f")" -lt 600000 || { echo "::error file=$f::over 600000 bytes"; exit 1; }
           done
+
+  # Every file in public/docs is registered with its hash and has no personal data in metadata, comments,
+  # attachments or form fields (scripts/check-docs.mjs, docs/public-documents.md). Known findings awaiting a
+  # decision are listed in scripts/docs-guard-exceptions.json and printed as warnings.
+  docs-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Documents match the registry and carry no hidden personal data
+        run: node scripts/check-docs.mjs
 
   # Site service (backend/): tests, linter and the stats filter search test.
   backend:

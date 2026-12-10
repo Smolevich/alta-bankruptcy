@@ -24,6 +24,9 @@ npm run check    # проверка переводов + сборка (схем�
 | Сервис (формы, статистика, админка) | `backend/` |
 | Деплой | `docs/deploy.md` |
 | Какие данные собирает сайт | `docs/privacy.md` |
+| Опубликованные документы: реестр, правило публичное/закрытое, docs-guard | `docs/public-documents.md` |
+
+Перед пушем документов один раз поставьте проверку pre-push: `npm ci && scripts/install-hooks.sh`.
 
 Тексты и код: MIT (`LICENSE`). Как править — в [CONTRIBUTING.md](CONTRIBUTING.md). Это не юридическая
 консультация.

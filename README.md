@@ -24,6 +24,9 @@ npm run check    # translations check + build (schema and internal links)
 | Service (forms, stats, admin) | `backend/` |
 | Deploy | `docs/deploy.md` |
 | Data the site collects | `docs/privacy.md` |
+| Published documents: registry, public/private rule, docs-guard | `docs/public-documents.md` |
 | Code rules and tests | `docs/coding-standards.md` |
+
+Before pushing documents, install the pre-push check once: `npm ci && scripts/install-hooks.sh`.
 
 Texts and code: MIT (`LICENSE`). How to contribute: `CONTRIBUTING.md`. Not legal advice.
