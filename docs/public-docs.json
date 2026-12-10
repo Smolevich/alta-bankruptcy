@@ -1,0 +1,984 @@
+{
+	"about": "Every file in public/docs. Classes, fields and checks: docs/public-documents.md.",
+	"files": [
+		{
+			"file": "alta-2024-izvestaj-revizora.pdf",
+			"class": "official",
+			"sha256": "e47ca903f8c8355cd9d8d595a96b7c02cad11e2855803ed96726fd16a6d009f0",
+			"bytes": 18243955,
+			"source_url": "https://altabanka.rs/static/uploads/2025/04/Alta-banka_Izvestaj-revizora_2024_Final-potpisan.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": true
+		},
+		{
+			"file": "alta-2025-bilans-stanja.pdf",
+			"class": "official",
+			"sha256": "b59544062ac49ee642b0a86cfeb1a651ee476288d4ce1c6f0ccd7c4cbcad8510",
+			"bytes": 76643,
+			"source_url": "https://fin.apr.gov.rs/JavnaPretraga/Home/Index",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "alta-2025-bilans-uspeha.pdf",
+			"class": "official",
+			"sha256": "21aabb96c11640ff45cbbf2d1e0e9b32b722e74efd4c07415b3bbc95c1821595",
+			"bytes": 71090,
+			"source_url": "https://fin.apr.gov.rs/JavnaPretraga/Home/Index",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "alta-2025-h1-izvestaj-revizora.pdf",
+			"class": "official",
+			"sha256": "10010b8ad988cd67d89f3bf45f39652f49f8e7f9be9e4a8c6593060fd9ff5c3c",
+			"bytes": 12182269,
+			"source_url": "https://altabanka.rs/static/uploads/2025/10/Alta-banka_Izvestaj-revizora_30062025_Final-potpisan.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": true
+		},
+		{
+			"file": "alta-2025-izvestaj-revizora.pdf",
+			"class": "official",
+			"sha256": "ad334d315e2f20e405c07623d3df0cf74152b2f883b2ea95d1c71295736d3ba5",
+			"bytes": 12094110,
+			"source_url": "https://altabanka.rs/static/uploads/2026/04/Alta-banka_Izvestaj-revizora_2025_Final-potpisan.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": true
+		},
+		{
+			"file": "alta-2025-napomene-apr.pdf",
+			"class": "official",
+			"sha256": "3a50e1dc6874fe360f3fa829ec1bf42dde3fca1b6a39e02f3ef160892e6fd22d",
+			"bytes": 6522256,
+			"source_url": "https://fin.apr.gov.rs/JavnaPretraga/Home/Index",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": true
+		},
+		{
+			"file": "alta-2025-objavljivanje.pdf",
+			"class": "official",
+			"sha256": "808721af1697f4850eaaf1257f3b2e347f2fe998aaccb971f3d84ecbda3eb75d",
+			"bytes": 1627448,
+			"source_url": "https://altabanka.rs/static/uploads/2026/05/Objavljivanje-podataka-i-informacija_01.01.2025.-31.12.2025.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "alta-2025-ostali-rezultat.pdf",
+			"class": "official",
+			"sha256": "c09115d9cf23416ef3e476f46c6cc6c55a103867e0a7a47a21d37d0e8de1c2fe",
+			"bytes": 60219,
+			"source_url": "https://fin.apr.gov.rs/JavnaPretraga/Home/Index",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "alta-2025-tokovi-gotovine.pdf",
+			"class": "official",
+			"sha256": "123f4b38837a4f3127e19129c9705bcc6871f3172b040976b5dba2fac0f587c8",
+			"bytes": 73019,
+			"source_url": "https://fin.apr.gov.rs/JavnaPretraga/Home/Index",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "alta-2026-h1-objavljivanje.pdf",
+			"class": "official",
+			"sha256": "d01b801d8723f07345b2671b3378bfea1ac164274c2de6c51d1aff4b84215e30",
+			"bytes": 852627,
+			"source_url": "https://altabanka.rs/static/uploads/2026/09/Objavljivanje-podataka-i-informacija_01.01.2026.-30.06.2026.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "alta-op-2026-09-30.pdf",
+			"class": "official",
+			"sha256": "e61c06fccad49f3362ef266ee01d56ad84dac1d0bf067da369671b487dec839d",
+			"bytes": 262896,
+			"source_url": "https://altabanka.rs/static/uploads/2026/10/Obrazac-OP-30.09.2026.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2013-godisnji-finansijski-izvestaj.pdf",
+			"class": "official",
+			"sha256": "0600cf3e8a4f12827b2f7b52934b5aa01c94c51381fd464a7130007a09db8804",
+			"bytes": 3886362,
+			"source_url": "https://web.archive.org/web/20161116045606/http://aod.rs/pdf/godisnji_finansijski_izvestaj_za_2013.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2014-02-03-saopstenje.pdf",
+			"class": "official",
+			"sha256": "4f8e45a2ebfd41e4ab952444d0f699f3b533d4d43bfbf0a3eaeade187b3ee721",
+			"bytes": 136916,
+			"source_url": "https://web.archive.org/web/20140308161705/http://www.aod.rs/pdf/2014-02-03-saopstenje.pdf",
+			"source_sha256": "6bc4f6cd741fa940dede569182223a17180fef3d8db38e6f01aec753df71b24a",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2014-02-06-obavestenje-izmirivanje-obaveza.pdf",
+			"class": "official",
+			"sha256": "d8cc6446662ca9c7d598ad0fcd38daa5de13176c60f808c62ce2c627f02c4111",
+			"bytes": 115603,
+			"source_url": "https://web.archive.org/web/20160830213118/http://aod.rs/pdf/2014-02-06-obavestenje-o-nacinu-izmirivanja.pdf",
+			"source_sha256": "50fc09704ea188445d00516c336b72177cfabe50ccb5bdbad71bad42063a3945",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2014-02-06-uputstvo-prijava-potrazivanja.pdf",
+			"class": "official",
+			"sha256": "9929b241c01868f209d30f47bff50ce74c28d53313d358a3685ebb1f0bd28935",
+			"bytes": 112702,
+			"source_url": "https://web.archive.org/web/20160831012046/http://aod.rs/pdf/2014-02-06-uputstvo-za-podnosenje-prijave-potrazivanja.pdf",
+			"source_sha256": "23a9581d46d92af7a50ffc89d5b28bb5a5edc76154d0336457f1874a67a1b708",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-04-obrazac-prijave-potrazivanja.docx",
+			"class": "official",
+			"sha256": "cc0571c161d7091bd7c8fd6943f2933b0d83c37b298c12121de824da3fe0825b",
+			"bytes": 19425,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/potrazivanja.docx",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-04-obrazac-prijave-potrazivanja.pdf",
+			"class": "own",
+			"sha256": "a68a92c51af7bb25eed75ee3c8d7bf826f55a53a52279672276d4a64aafe060e",
+			"bytes": 64799,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/potrazivanja.docx",
+			"source_sha256": null,
+			"changes": "converted-from-word",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-04-ovlascenje-fizicka-lica.doc",
+			"class": "official",
+			"sha256": "7a4965690d1a4332698d60edcfa2b2aa88252100126ad120c3ae4c762b0d270b",
+			"bytes": 34304,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/fizicka_lica.doc",
+			"source_sha256": "1bca2085df3e76d743c7f4ffafd0a7c9e92ef9963a426bcee49b724004223c06",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-04-ovlascenje-fizicka-lica.pdf",
+			"class": "own",
+			"sha256": "7d498ba101a5c2520435224606a20c30d2a159ebd313c65ca901440cc3dd2959",
+			"bytes": 73115,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/fizicka_lica.doc",
+			"source_sha256": "7ed59891cc69a2931006cc1941cf38fcf0614853a367238b962b3f63c5eaa8bd",
+			"changes": "converted-from-word",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-04-ovlascenje-pravna-lica.doc",
+			"class": "official",
+			"sha256": "c86dbd9f76823f8ff38a70d825eb76eca5780df5c266c3958a52bac00e63feb1",
+			"bytes": 33280,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/pravna_lica.doc",
+			"source_sha256": "de6a5ea99de9edccf1836ac635afbaffd211d88eeda331bdf6cfd4f76091b28d",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-04-ovlascenje-pravna-lica.pdf",
+			"class": "own",
+			"sha256": "bd444cb795a1889b1b2dbe461a0aeac43c0c66c5fa159d59ae1baf6ca098095b",
+			"bytes": 68335,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/pravna_lica.doc",
+			"source_sha256": "b17e9cbc72ead6f5e03c3a7bd96ad5f7d58188ca87f380abc2323ad07d7843f9",
+			"changes": "converted-from-word",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-06-obavestenje-pocetak-isplate.pdf",
+			"class": "official",
+			"sha256": "d8f942d003006b8c39e2499cf7aa002182d5b77b97068248b6b0e311af9548ae",
+			"bytes": 144422,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Obave%C5%A1tenje_o_po%C4%8Detku_isplate_OD_6nov2026.pdf",
+			"source_sha256": "7efc39d26e67b92e6aff94861e1a64735583b070a59b8f1d5b5c896c9880eac0",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-06-poziv-mali-investitori-fzi.pdf",
+			"class": "official",
+			"sha256": "d91eac247e4510fe77b95622d9e9576a0238e85b2c0cba5b8e186257b7868fdc",
+			"bytes": 142627,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/FZI_20261106.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-06-spisak-ekspozitura-postanska.pdf",
+			"class": "official",
+			"sha256": "ffc510dca18240ea13dec7aa8dc8784d295c86e8ae618cc229e30e3c25b0393d",
+			"bytes": 259341,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Spisak.pdf",
+			"source_sha256": "87fb673e13b2134d77dde5ca80e3b8ae74dcdd3c81eb0d3105787c4d16cd5b0a",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-06-uputstvo-izmirenje-obaveza-krediti.pdf",
+			"class": "official",
+			"sha256": "1494c175eb64ae85eb45795e1e702e4d4528ef50dbe78f0e7285ce6bb948a13f",
+			"bytes": 158114,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo_novi_ra%C4%8Dun_6_11_2026.pdf",
+			"source_sha256": "6a235b7e1992125d7d6e438f37a191190c5231a52f9f5efbe6ad52bd78880eb1",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-09-javni-konkurs-poverenik.pdf",
+			"class": "official",
+			"sha256": "59df531c49432e485fb29dfc9c7c1e54f0ef4cfbe3d93df1c38d2cb1aae40537",
+			"bytes": 159528,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/oglas/243_1_oglas.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-09-resenje-privredni-sud-stecaj-alta.pdf",
+			"class": "official",
+			"sha256": "61036926089e0e80047c61f36d811cfb88d77f58ad24c5833465020b1c91a30f",
+			"bytes": 885380,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/oglas/242_1_oglas.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-10-uputstvo-prijava-potrazivanja.pdf",
+			"class": "official",
+			"sha256": "b1d10fdaeccce701b2c30dadf486d9c764180b87a04c8f149fa1794d473ef5fc",
+			"bytes": 4179253,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/uputstvo.pdf",
+			"source_sha256": "a9d27ac05163ae3a1fceb8fd564f6abff3ea4e6f67775c9415e6322c083ab32a",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-11-ekspoziture-postanska.pdf",
+			"class": "official",
+			"sha256": "d22d430ff18507e8a9bced021592a7da43fc3bc89af150dbcc077fbfd2a61239",
+			"bytes": 223415,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/ekspoziture.pdf",
+			"source_sha256": "731b0595e8b8a184db5fb13c65017f80b382655c98dd0767a919d586e7cd855a",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-16-korekcija-konkursa-poverenik.pdf",
+			"class": "official",
+			"sha256": "b04d8fca41c80fb7ec21a48a0b9220c1b53ab3f4b90e77a2a890d514b103593a",
+			"bytes": 65850,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/oglas/244_1_oglas.pdf",
+			"source_sha256": "92162410b2e8a61927163e5b7b26c19159bc3ceeb58e20356560cddb48b5491b",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-18-obavestenje-potvrde.pdf",
+			"class": "official",
+			"sha256": "d438e5d816537bd9b170e84259d6de1253463617d4f19a8a0e2f98bab0bf4d21",
+			"bytes": 217967,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Obave%C5%A1tenj%D0%B5%20%D0%BE%20izdavanju%20potvrda_CIR.pdf",
+			"source_sha256": "73d03767fa8db4aa7b5fd3ad9002f482706e9e011b273b121c8e79dcb728af0e",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-18-uputstvo-reklamacije.pdf",
+			"class": "official",
+			"sha256": "396d95995a006e334026ecf8527215db34875eed25ee0ee9f26df442fd5080d1",
+			"bytes": 205394,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Uputstvo%20za%20podno%C5%A1enje%20reklamacija_CIR.pdf",
+			"source_sha256": "94ce111126e349dd056b9d0f6d86b1f029f22eec0f3b52ad398eacfa105be29f",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-20-resenje-likvidacija-alta-leasing.pdf",
+			"class": "official",
+			"sha256": "44925db21d0300bebc353b34c4282bda71c7b56d34a7957428da489fc5de6b19",
+			"bytes": 645948,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/oglas/245_1_oglas.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-24-kontakti-alta.pdf",
+			"class": "official",
+			"sha256": "39acb48757493b134da03a81dfd08f2c45ee585572e671351e74d2a830ee43ba",
+			"bytes": 145105,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/kontakti_alta.pdf",
+			"source_sha256": "90374c8e3ff62780bca23ff2fe116d7fd127c3d37e9cc5cd83166ed6a867b42a",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-26-poziv-revizija-pocetni-bilans.pdf",
+			"class": "official",
+			"sha256": "f07b6b4008370739b5092f96aff00fcdab31e81a02c3f3a0ac5804e73f430111",
+			"bytes": 129030,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/oglas/246_1_oglas.pdf",
+			"source_sha256": "ca89b96ef4f3d98154dbced421026055ad72e27af0f12aed42370f892d59af3b",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-11-27-obavestenje-sefovi.pdf",
+			"class": "official",
+			"sha256": "8445342c8a1313ed81daac2a1c8f416b67b300cf3fb4587823fe406906a01ef1",
+			"bytes": 81925,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Obavestenje%20o%20sefovima%20CIR.pdf",
+			"source_sha256": "a22e8abc22044352208f2d069c7d4b849d878dacf928eb8d336b37f53821630c",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-12-04-obavestenje-sefovi-centrala-vrsac.pdf",
+			"class": "official",
+			"sha256": "f2d93a2ace0660b7f2e67fa4f39747678c8cc6a068f35773abd276c756888f98",
+			"bytes": 95081,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Obavestenje_klijentima_licni_sefovi_Vrsac-Centrala%20CIR.pdf",
+			"source_sha256": "760f7de37bede8d6e3c324dbe041c8a6cc98663e3fa043332cf1dd00284e79ae",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-12-09-poziv-mali-investitori-fzi-korekcija.pdf",
+			"class": "official",
+			"sha256": "24a28d1a34feac1628374b5c3eea8ece9fd31b1ccbc4eee2e213224d32affea0",
+			"bytes": 240997,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Poziv%20za%20podno%C5%A1enje%20zahteva%20za%20isplatu%20za%C5%A1ti%C4%87enog%20potra%C5%BEivanja_6.11.2026_korekcija.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-12-10-obavestenje-maloletni-deponenti.pdf",
+			"class": "official",
+			"sha256": "4cf354b5d155ddf032f6e3c1d83e89d248d5a4495c2043ab2a1318d5e50ad585",
+			"bytes": 174722,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/Obaveštenje%20za%20zakonske%20zastupnike%20maloletnih%20lica%20deponentata%20Alta%20banke%20CIR.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-2026-12-10-odgovori-deponentima.docx",
+			"class": "received",
+			"sha256": "41daa64a903658d1f2ed00f2ef16c28bf63cadef0381cf4194ff18464c65743b",
+			"bytes": 20716,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "email from AOD to the site maintainers, 2026-12-10"
+		},
+		{
+			"file": "aod-2026-12-10-odgovori-deponentima.pdf",
+			"class": "own",
+			"sha256": "b66b34aaf1f8d8a284b476187be33feb8c7f4397ce42d0011e11a9d042c0f24c",
+			"bytes": 29657,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "converted-from-word",
+			"signed": false
+		},
+		{
+			"file": "aod-univerzal-2026-q1-kvartalni-izvestaj.pdf",
+			"class": "official",
+			"sha256": "e52c1dbd69f542956320989657c08c33a85460781f4eff5a09cb079621a51412",
+			"bytes": 286269,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/kvartalniizvestaj/Univerzal%20banka_1%20kvartal%202026.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "aod-zahtev-isplata-zasticenog-potrazivanja.pdf",
+			"class": "official",
+			"sha256": "a684ef6cd374f078774b54c69c6adc632106393303904d1af96cd3ccb23f958e",
+			"bytes": 649145,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/pravnareg/40_pravnareg.pdf",
+			"source_sha256": "3001d7d598f28f7c94d642c480b88fae6d86d6c854a45ea8ff9e2d3f62b1eaf0",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "banks/adriatic-kyc-upitnik-pravna-lica.pdf",
+			"class": "received",
+			"sha256": "b8f527eaa45200e2444e704a94909f56cd4efc608a7a3b564fe4017876c5c29c",
+			"bytes": 479995,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "b8f527eaa45200e2444e704a94909f56cd4efc608a7a3b564fe4017876c5c29c",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/adriatic-sajt-form8054-zahtev.pdf",
+			"class": "official",
+			"sha256": "e0672d9365872cd9e0807fb6e086c7bc2ec2966efe58008de3e025cbc85bbf3b",
+			"bytes": 561264,
+			"source_url": "https://www.adriaticbank.rs/pdf/Dokumenti/Form8054.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/adriatic-sajt-form8077-dokumentacija.pdf",
+			"class": "official",
+			"sha256": "b23be7c422c9e34e9c6b23fffd279e26d71db1cff8901c2ca19d5b351dacad8c",
+			"bytes": 398936,
+			"source_url": "https://www.adriaticbank.rs/pdf/Dokumenti/Form8077_SR_REZIDENTI.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/adriatic-sajt-karton-potpisa.pdf",
+			"class": "official",
+			"sha256": "6fb446f27d3f9866f1c6c7b6b22f9490a575aff25e23c06d0eb4156f069b8146",
+			"bytes": 99074,
+			"source_url": "https://www.adriaticbank.rs/pdf/Dokumenti/Karton_deponovanih_potpisa.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/adriatic-sajt-preliminarni-kyc.pdf",
+			"class": "official",
+			"sha256": "7eb0fe7d399971e62a14b8668c20310124025ed84dd41966b954934b49a70844",
+			"bytes": 363238,
+			"source_url": "https://www.adriaticbank.rs/pdf/Dokumenti/Preliminary-KYC-upitnik-questionnaire.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/postanska-komplet-preduzetnik-din.pdf",
+			"class": "received",
+			"sha256": "257dcf8eb0265505de352822740ca3e539069a399c46fa2e814f5808b91e7d90",
+			"bytes": 3508172,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "257dcf8eb0265505de352822740ca3e539069a399c46fa2e814f5808b91e7d90",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/postanska-komplet-preduzetnik-eur.pdf",
+			"class": "received",
+			"sha256": "e90cc381680ca212596f2ebeedce54f9621f379144886af36c1d7441d9c88034",
+			"bytes": 3908946,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "e90cc381680ca212596f2ebeedce54f9621f379144886af36c1d7441d9c88034",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/postanska-sajt-501-zahtev.pdf",
+			"class": "official",
+			"sha256": "2993aaa4a05e04e6490adbf721c653c3bd0d15eea31e5558249f89558e2e2780",
+			"bytes": 578390,
+			"source_url": "https://www.posted.co.rs/obrasci/privreda/501_Zahtev_otvaranje_racuna.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/postanska-sajt-507-karton-potpisa.pdf",
+			"class": "official",
+			"sha256": "5145af48d6f68258f49c5927e1fcdba71d1f824dbf39e7a33573da56ddd73ec2",
+			"bytes": 716241,
+			"source_url": "https://www.posted.co.rs/obrasci/privreda/507_Karton_deponovanih_potpisa.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/postanska-sajt-513-lica-za-izvode.pdf",
+			"class": "official",
+			"sha256": "82a0be9492b90248eb802fdb367145f3cf29f8a9e6a63d42ad70f861b9dae8d3",
+			"bytes": 728059,
+			"source_url": "https://www.posted.co.rs/obrasci/privreda/513-Podaci-o-licima-koja-ce-podizati-izvode.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/postanska-sajt-trp-507-karton-srp-eng.pdf",
+			"class": "official",
+			"sha256": "927ac9173401cc8228ab1809b292f2153c546de83e1ac39800b74b5004a3dfd5",
+			"bytes": 297718,
+			"source_url": "https://www.posted.co.rs/obrasci/privreda/nerezidenti/TRP-507-Karton-deponovanih-potpisa-srp-eng.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/postanska-sajt-trp-571-izjava-preduzetnik.pdf",
+			"class": "official",
+			"sha256": "2d87de48a975046a05db31dcb94cea5169e612fbca982b14cab1c7185622bdc1",
+			"bytes": 745220,
+			"source_url": "https://www.posted.co.rs/obrasci/privreda/TRP-571-Izjava-o-preuzimanju-nacrta-okvirnog-ugovora-preduzetnici.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/procredit-izjava-funkcioner.pdf",
+			"class": "received",
+			"sha256": "348c50153dc65aa668e4d53e2cbec71e6b4ecb5bf6a3ebaf077db95f94d09e1c",
+			"bytes": 90885,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "348c50153dc65aa668e4d53e2cbec71e6b4ecb5bf6a3ebaf077db95f94d09e1c",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/procredit-izjava-poreklo-sredstava.pdf",
+			"class": "received",
+			"sha256": "8d4c7fbb2a0975f1706b705649ba3037bf97bd68b66b062fb704f3b6b97ab99f",
+			"bytes": 28132,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "8d4c7fbb2a0975f1706b705649ba3037bf97bd68b66b062fb704f3b6b97ab99f",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/procredit-karton-potpisa-pravna-lica.pdf",
+			"class": "received",
+			"sha256": "512820b7e390eea61beadc8b68a5c5e8cfa2dd38e86d1c41b98aa55d31207f26",
+			"bytes": 875073,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "512820b7e390eea61beadc8b68a5c5e8cfa2dd38e86d1c41b98aa55d31207f26",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/procredit-pismo-dobrodoslice.pdf",
+			"class": "received",
+			"sha256": "c1bee0ee53de866497976066d9926ae61aebde6ca4c89ad3a75135c924ebdc8e",
+			"bytes": 753512,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "c1bee0ee53de866497976066d9926ae61aebde6ca4c89ad3a75135c924ebdc8e",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/procredit-sajt-izjava-zakonskog-zastupnika.pdf",
+			"class": "official",
+			"sha256": "5aa4ef26e3f661969f9ce865924ffd646e1714ca4ce240088cfbfd22d94b7abf",
+			"bytes": 1419620,
+			"source_url": "https://www.procreditbank.rs/sites/default/files/files/Izjava-zakonskog-zastupnika.PDF",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/procredit-sajt-karton-potpisa.pdf",
+			"class": "official",
+			"sha256": "d0bb75ef9de85cc5bcf1a83a42d44bfb552f9c803f5ece0cefea9ddd1686ba82",
+			"bytes": 771819,
+			"source_url": "https://www.procreditbank.rs/sites/default/files/files/Karton-deponovanih-potpisa_0.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/procredit-sajt-spisak-dokumentacije.pdf",
+			"class": "official",
+			"sha256": "0b10a6f8197e259e58a3e0621ee5ab18b098fc9589dfed42ee77329afa8f8f11",
+			"bytes": 543411,
+			"source_url": "https://www.procreditbank.rs/sites/default/files/files/Spisak-neophodne-dokumentacije-za-otvaranje-racuna-rezidenti.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/procredit-sajt-zahtev-rezidenti.pdf",
+			"class": "official",
+			"sha256": "c86c20b0e4d086e953a6a042ca998843332f180bb440a4407d4b7d555e30cc6b",
+			"bytes": 1221300,
+			"source_url": "https://www.procreditbank.rs/sites/default/files/files/Zahtev-za-otvaranje-racuna-rezidenti.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/procredit-uputstvo-pravna-lica.pdf",
+			"class": "received",
+			"sha256": "76ae5453b69ad0e06d1694468bf3e742620cb5cfcb4b9cb76f158d176f0bca2f",
+			"bytes": 594300,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "76ae5453b69ad0e06d1694468bf3e742620cb5cfcb4b9cb76f158d176f0bca2f",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/procredit-zahtev-pravna-lica.pdf",
+			"class": "received",
+			"sha256": "bd3d1b4ed6049261536a40d13ed24760fed28a112d48884431e8823fa982c9a4",
+			"bytes": 550486,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "bd3d1b4ed6049261536a40d13ed24760fed28a112d48884431e8823fa982c9a4",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/unicredit-sajt-karton-potpisa.pdf",
+			"class": "official",
+			"sha256": "05af0bca662349af1b503f16e88878b449b71e3c3f350101071db42d1e2ee667",
+			"bytes": 129230,
+			"source_url": "https://www.unicreditbank.rs/content/dam/cee2020-pws-rs/Download%20list/corporate/account/Karton%20deponovanih%20potpisa%20rezidenata.doc",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/unicredit-sajt-zahtev-rezidenti.pdf",
+			"class": "official",
+			"sha256": "29b43b55374e2d938a95eeeb9dc68032310447b11c87b24bec21a2a2b907a094",
+			"bytes": 263660,
+			"source_url": "https://www.unicreditbank.rs/content/dam/cee2020-pws-rs/Download%20list/corporate/account/Zahtev%20za%20otvarane%20ra%C4%8Duna%20rezidenata.doc",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "banks/unicredit-upitnik-pravna-lica.pdf",
+			"class": "received",
+			"sha256": "570f4f35338f4570b13d1ea81a43bcc8da8dccfe582ed494a75d1c26ac1c0da5",
+			"bytes": 1009067,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "570f4f35338f4570b13d1ea81a43bcc8da8dccfe582ed494a75d1c26ac1c0da5",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "banks/unicredit-upitnik-preduzetnici.pdf",
+			"class": "received",
+			"sha256": "bb9e60db368b9cdd041aad3a9177c82427bb63f6d61b48190bc99bd1f8949f90",
+			"bytes": 392657,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "bb9e60db368b9cdd041aad3a9177c82427bb63f6d61b48190bc99bd1f8949f90",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "nbrm-2026-11-16-kursna-lista.pdf",
+			"class": "own",
+			"sha256": "abd3d2671520363735964f722e7b1b89a2f5a7415e14a38c29e1b3ebe1b1ad57",
+			"bytes": 24627,
+			"source_url": "https://www.nbrm.mk/KLServiceNOV/GetExchangeRate?StartDate=16.11.2026&EndDate=16.11.2026&format=json",
+			"source_sha256": null,
+			"changes": "printed-from-web",
+			"signed": false
+		},
+		{
+			"file": "nbrm-2026-11-16-soopstenie-alta-bitola.pdf",
+			"class": "own",
+			"sha256": "d0f8bc6fd578228b40a33f0746beefad58b6a81589cd2a62461609b4a38f4999",
+			"bytes": 527472,
+			"source_url": "https://www.nbrm.mk/ns-newsarticle-soopstenie-16112026.nspx",
+			"source_sha256": null,
+			"changes": "printed-from-web",
+			"signed": false
+		},
+		{
+			"file": "nbs-2012-zakon-preuzimanje-banaka.pdf",
+			"class": "official",
+			"sha256": "8f678ec4444be70a9710e2d25d302c892f046cd0e9d5034d145927e13855fc79",
+			"bytes": 101977,
+			"source_url": "https://www.nbs.rs/export/sites/NBS_site/documents/propisi/zakoni/kpb_banke_preuzimanje.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "nbs-2025-zakon-zastita-korisnika-finansijskih-usluga.pdf",
+			"class": "official",
+			"sha256": "9fdf181cd62fc3bf87f9586212d470841334bc9069d5845ddd6869174e96a301",
+			"bytes": 408058,
+			"source_url": "https://nbs.rs/export/sites/NBS_site/documents/propisi/zakoni/zastita_korisnika_finansijskih_usluga_2025.pdf",
+			"source_sha256": "8cb5b6e4e384e07ae95228d78b5a31c91ba74ec45cc51e427d1e6ef378478c7d",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "obracanje-aod-savetodavna-grupa-ru.pdf",
+			"class": "own",
+			"sha256": "98e4a7cf788f8f400cb038869fbc731ec65f47814fb975fcff071cecfff54070",
+			"bytes": 81978,
+			"source_url": null,
+			"source_sha256": "1d7de0ef82fd72dbd758b755f2961ee5c900b4f306601f8e28d735885e5cf5a8",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "obracanje-aod-savetodavna-grupa-sr.pdf",
+			"class": "own",
+			"sha256": "fc037597bdcc13f7174fd2d90a67827d5d00fd8872823523085a9c70b3f9cab4",
+			"bytes": 72929,
+			"source_url": null,
+			"source_sha256": "42a5e3aa68c6a1596b245aede63289af165d47ea003a4a49ebefc3803e40a399",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
+			"file": "obracanje-nbs-racuni-ru.pdf",
+			"class": "own",
+			"sha256": "7d733f847d9e8aed7b6c8a06dc32236ed69c764f7ad1561b3745652ed52c5a48",
+			"bytes": 151326,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "obracanje-nbs-racuni-sr.pdf",
+			"class": "own",
+			"sha256": "0ba0439d291bfbb302a381ae881ab3006e89f43867b4e93792ac7a66b53a7c5e",
+			"bytes": 132597,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "postanska-2025-pregled-naknada-devizni-tekuci-racun-rezidenta.pdf",
+			"class": "official",
+			"sha256": "5758b75c783162019de6d2583c097d749931089efd47bbdf395a497cd1237572",
+			"bytes": 205253,
+			"source_url": "https://www.posted.co.rs/korisno/doc/PUN/PUN_Devizni_tekuci_racuni.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "postanska-2026-obavestenje-prigovori.pdf",
+			"class": "official",
+			"sha256": "ecb34415da01b631c74eb25891cabb404453ccee2c1c94a7df61425607ac09ce",
+			"bytes": 388419,
+			"source_url": "https://www.posted.co.rs/o-nama/doc/Obavestenje-o-nacinu-podnosenja-prigovora.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "postanska-2026-tarifa-fizicka-lica.pdf",
+			"class": "official",
+			"sha256": "9ddf65169dc287101aac3da655cf89eb7c24cab67591d7edb6dfbcd22364b4bb",
+			"bytes": 576900,
+			"source_url": "https://www.posted.co.rs/korisno/doc/Tarifa/Tarifa-naknada-za-usluge-u-radu-sa-fizickim-licima.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "primer-popunjene-prijave-potrazivanja.pdf",
+			"class": "received",
+			"sha256": "a10d086efd74c9c248ff4dc803421f5d95c527d6d429f93b90280446d426c749",
+			"bytes": 91718,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "a10d086efd74c9c248ff4dc803421f5d95c527d6d429f93b90280446d426c749",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "privredni-sud-2026-11-03-resenje-10-st-275-2026.pdf",
+			"class": "official",
+			"sha256": "8ba255d88bac03f800fe825364cd448f315f096fb7ab40d9a22f796c6bf9a6fe",
+			"bytes": 794843,
+			"source_url": "http://www.bg.pr.sud.rs/docs/dokument_03112026_104425437.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "privredni-sud-2026-11-06-saopstenje-alta.pdf",
+			"class": "official",
+			"sha256": "65c4b000362fb958e613faa5f35883487c5f0014d1721c36e8cbdbd4125eb00a",
+			"bytes": 200887,
+			"source_url": "http://www.bg.pr.sud.rs/files/files/Saopstenje(1).pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "tok-2026-10-31-saopstenje.pdf",
+			"class": "official",
+			"sha256": "241f15fb9d7fd24cfb03496e44c003150ee5001f38f270b9e9185df9dcae5b8c",
+			"bytes": 193677,
+			"source_url": "https://www.tok.jt.rs/html_tok/saopstenja/saopstenje_20261031_cir.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "tok-2026-11-02-saopstenje.pdf",
+			"class": "official",
+			"sha256": "335952d8aaf50964bc92542163326ae90641791205a8e586032822365c450d9c",
+			"bytes": 194424,
+			"source_url": "https://www.tok.jt.rs/html_tok/saopstenja/saopstenje_20261102_1_cir.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "uprava-za-javni-dug-2025-05-lista-ovlascenih-ucesnika.pdf",
+			"class": "official",
+			"sha256": "70ad213ca35caf7d41d72e93e1aa1fa5c27cbd46cb60ee1916291c7e2ea2c3aa",
+			"bytes": 335113,
+			"source_url": "https://www.javnidug.gov.rs/static/uploads/Lista%20ovlascenih%20ucesnika_cir.pdf",
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false
+		},
+		{
+			"file": "uzorak-deponenata-prijava-potrazivanja.docx",
+			"class": "received",
+			"sha256": "9ccc8ab0da664c14e7cbfc1b52faf32bbbac82647d7b09ddb240c54cdc112e60",
+			"bytes": 38900,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "9ccc8ab0da664c14e7cbfc1b52faf32bbbac82647d7b09ddb240c54cdc112e60",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		},
+		{
+			"file": "uzorak-deponenata-prijava-potrazivanja.pdf",
+			"class": "received",
+			"sha256": "15e2f3a05c22253f2a6771349ce1c2bf09129c88afddac934fc484a75ed14cbd",
+			"bytes": 58603,
+			"source_url": null,
+			"source_sha256": null,
+			"changes": "none",
+			"signed": false,
+			"origin": "depositor",
+			"review": {
+				"date": "2026-12-10",
+				"by": "maintainer",
+				"sha256": "15e2f3a05c22253f2a6771349ce1c2bf09129c88afddac934fc484a75ed14cbd",
+				"note": "Received from depositors; kept public by maintainer decision of 2026-12-10: personal data in the file is already redacted."
+			}
+		}
+	]
+}

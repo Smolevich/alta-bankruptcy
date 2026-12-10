@@ -26,8 +26,10 @@ Code rules and tests: `docs/coding-standards.md`. Deploy: `docs/deploy.md`. Data
 - **Every external source has a backup.** A PDF goes to `public/docs/` and `src/data/pdfs.ts` (the
   build fails on a PDF without one; AOD documents live in `backend/src/alta_feedback/data/aod_archive.json`);
   a web page gets a web.archive.org or archive.ph snapshot in the source's `copy`. A document naming
-  private persons is `public: false` and stays an external link. A file with no official original
-  (e.g. sent by a depositor) is not published as a document.
+  private persons is `public: false` and stays an external link. Every file in `public/docs` has an
+  entry in `docs/public-docs.json` (class, hash, source); a file with no official original
+  (e.g. sent by a depositor) is published only as class `received` with a review mark bound to its
+  hash. Rules and private storage: `docs/public-documents.md`.
 - **External links only to trusted domains** from `src/data/trusted-domains.yaml` (`name`, `proof`),
   https only, no shorteners.
 - **Three languages move together**: a fact, figure, date or link changed in one language changes in
