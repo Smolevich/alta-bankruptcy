@@ -1,10 +1,8 @@
 #!/bin/sh
 # docs-guard before anything reaches the public remote: CI runs only after the push, when a file is
-# already visible. Checks every document in every commit being pushed. Install: scripts/install-hooks.sh
-root=$(git rev-parse --show-toplevel) || exit 1
-cd "$root" || exit 1
-if [ ! -d node_modules/pdf-lib ]; then
-	echo "docs-guard: run npm ci first (the check needs pdf-lib); push blocked" >&2
-	exit 1
-fi
-exec node scripts/check-docs.mjs --push "$1"
+# already visible. Checks every document in every commit being pushed.
+# Installed by scripts/install-hooks.sh into .git/docs-guard/ together with check-docs.mjs, so it also runs
+# when an old branch without these files is checked out. pdf-lib resolves from the main clone's node_modules.
+here=$(dirname "$0")
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec node "$here/check-docs.mjs" --push "$1"

@@ -43,21 +43,29 @@ derived from the registry later.
 
 ## Checks (docs-guard)
 
-`scripts/check-docs.mjs` runs in two places: the opt-in pre-push hook (`scripts/install-hooks.sh`,
-then `.githooks/pre-push` checks every document blob in every commit being pushed, so an old local
-branch with pre-cleaning files is caught too) and the CI job `docs-guard` on every PR and push to
-main. The `build` job also checks that `dist/docs` holds only registered files. It blocks when:
+`scripts/check-docs.mjs` runs in two places: the opt-in pre-push hook and the CI job `docs-guard` on
+every PR and push to main. The `build` job also checks that the built site serves no document outside
+the registry.
 
-1. a file is in `public/docs` without a registry entry, or an entry has no file; a document anywhere
-   else in the repository is blocked by the hook;
+The hook is installed with `npm ci && scripts/install-hooks.sh`, which copies `.githooks/pre-push` and
+the checker into `.git/docs-guard/`: it keeps running when an old branch without these files is checked
+out. Re-run the script after either file changes. It checks every document blob in every commit being
+pushed, merge commits included, each against the registry of its own commit, and compares a new branch
+with the remote's live heads rather than possibly stale `origin/*` refs, so an old local branch with
+pre-cleaning files is caught. It blocks when:
+
+1. a file is in `public/docs` without a registry entry, or an entry has no file; a PDF, DOCX or DOC
+   anywhere else in the repository or the built site;
 2. sha256 or size differs from the registry;
 3. the type is not PDF, DOCX or DOC, the content does not match the extension, or the file is over 20 MB;
 4. author-type metadata (PDF Author and XMP `dc:creator`, DOCX creator, last modified by, company,
    manager) names anyone but an institution or a machine default from the allowlist in the script,
-   or any metadata holds an email address;
-5. a PDF has embedded files, JavaScript, comment annotations, filled form fields, or a signature
-   that the registry's `signed` flag does not declare;
-6. a DOCX has comments, tracked changes, hidden text or embedded objects; a DOC passes only as an
+   or any metadata holds an email address; for a PDF this covers every earlier revision kept in the
+   file by incremental saves;
+5. a PDF is encrypted, or has embedded files, JavaScript, annotations other than links and form
+   widgets, filled form fields, or a signature that the registry's `signed` flag does not declare;
+6. a DOCX has comments or a people list, tracked changes (formatting changes too), hidden text,
+   embedded objects or embedded documents; a DOC passes only as an
    `official` copy (as published or metadata-cleaned), since its metadata cannot be inspected reliably;
 7. a `received` file has no review mark for its current sha256.
 

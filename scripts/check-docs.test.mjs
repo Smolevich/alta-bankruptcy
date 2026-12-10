@@ -5,8 +5,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
-import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import { applyExceptions, checkDist, checkFiles, inspectFile, pushedDocBlobs, sha256 } from './check-docs.mjs';
+import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { applyExceptions, checkDist, checkFiles, checkPush, inspectFile, parseDiffTree, pushedDocBlobs, sha256 } from './check-docs.mjs';
 
 // Test values are synthetic: no real person, address or number.
 const PERSON = 'Petar Testovic';
@@ -222,7 +222,8 @@ test('the built site may serve only registered documents', async () => {
 		mkdirSync(join(dir, 'docs'));
 		writeFileSync(join(dir, 'docs', 'a.pdf'), a);
 		writeFileSync(join(dir, 'docs', 'extra.pdf'), a);
-		assert.deepEqual(checkDist(dir, { files: [entry('a.pdf', a)] }), ['extra.pdf']);
+		writeFileSync(join(dir, 'stray.docx'), docx());
+		assert.deepEqual(checkDist(dir, { files: [entry('a.pdf', a)] }).sort(), ['docs/extra.pdf', 'stray.docx']);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
@@ -251,4 +252,109 @@ test('pre-push sees every document blob in the pushed commits, not only the tip'
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test('a name left in an earlier revision of an incrementally saved PDF is blocked', async () => {
+	const original = await pdf((d) => d.setAuthor(PERSON));
+	const doc = await PDFDocument.load(original, { updateMetadata: false });
+	const infoRef = doc.context.trailerInfo.Info;
+	const update = `\n${infoRef.objectNumber} 0 obj\n<< /Author (NBS) >>\nendobj\n%%EOF\n`;
+	const appended = Buffer.concat([original, Buffer.from(update, 'latin1')]);
+	assert.ok((await inspectFile('a.pdf', appended)).includes('meta-author'));
+});
+
+test('a value in a child field that inherits its type from the parent is blocked', async () => {
+	const file = await pdf((d) => {
+		const parent = d.context.register(d.context.obj({ FT: 'Tx', T: PDFString.of('ime') }));
+		const kid = d.context.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 10, 10], Parent: parent, V: PDFHexString.fromText(PERSON) });
+		d.getPage(0).node.addAnnot(d.context.register(kid));
+	});
+	assert.deepEqual(await inspectFile('a.pdf', file), ['form-filled']);
+});
+
+test('a shape annotation with an author is blocked as a comment', async () => {
+	const file = await pdf((d) => {
+		const annot = d.context.obj({ Type: 'Annot', Subtype: 'Square', Rect: [10, 10, 30, 30], T: PDFString.of(PERSON) });
+		d.getPage(0).node.addAnnot(d.context.register(annot));
+	});
+	assert.deepEqual(await inspectFile('a.pdf', file), ['comment']);
+});
+
+test('an XMP author in attribute form is blocked', async () => {
+	const file = await pdf((d) => {
+		const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:Description pdf:Author="${PERSON}"/></x:xmpmeta>`;
+		const stream = d.context.stream(xmp, { Type: 'Metadata', Subtype: 'XML' });
+		d.catalog.set(PDFName.of('Metadata'), d.context.register(stream));
+	});
+	assert.deepEqual(await inspectFile('a.pdf', file), ['meta-author']);
+});
+
+test('a DOCX with a tracked formatting change or a people list is blocked', async () => {
+	const format = docx({ body: `<w:p><w:r><w:rPr><w:b/><w:rPrChange w:author="${PERSON}"/></w:rPr><w:t>x</w:t></w:r></w:p>` });
+	assert.deepEqual(await inspectFile('a.docx', format), ['tracked-changes']);
+	const people = docx({ extra: { 'word/people.xml': `<w15:people><w15:person w15:author="${PERSON}"/></w15:people>` } });
+	assert.deepEqual(await inspectFile('a.docx', people), ['comment']);
+});
+
+test('diff-tree parsing handles renames and paths that start with a colon', () => {
+	const sha = (c) => c.repeat(40);
+	const raw = [`:100644 100644 ${sha('a')} ${sha('b')} R090`, 'old.pdf', 'public/docs/new.pdf', `:000000 100644 ${sha('0')} ${sha('c')} A`, ':odd.pdf', ''].join('\0');
+	assert.deepEqual(parseDiffTree(raw), [
+		{ blob: sha('b'), path: 'public/docs/new.pdf' },
+		{ blob: sha('c'), path: ':odd.pdf' },
+	]);
+});
+
+async function withRepo(fn) {
+	const dir = mkdtempSync(join(tmpdir(), 'docs-guard-push-'));
+	const git = (...args) => execFileSync('git', args, { cwd: dir }).toString().trim();
+	git('init', '-q', '-b', 'main');
+	git('config', 'user.email', 'test@example.org');
+	git('config', 'user.name', 'test');
+	mkdirSync(join(dir, 'public/docs'), { recursive: true });
+	mkdirSync(join(dir, 'docs'));
+	try {
+		await fn(dir, git);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+const pushLine = (tip) => `refs/heads/main ${tip} refs/heads/main ${'0'.repeat(40)}\n`;
+
+test('pre-push sees a document added while resolving a merge', async () => {
+	await withRepo(async (dir, git) => {
+		writeFileSync(join(dir, 'base.txt'), 'x');
+		git('add', '.');
+		git('commit', '-q', '-m', 'base');
+		git('switch', '-q', '-c', 'side');
+		writeFileSync(join(dir, 'side.txt'), 'x');
+		git('add', '.');
+		git('commit', '-q', '-m', 'side');
+		git('switch', '-q', 'main');
+		writeFileSync(join(dir, 'main.txt'), 'x');
+		git('add', '.');
+		git('commit', '-q', '-m', 'main');
+		git('merge', '-q', '--no-commit', 'side');
+		writeFileSync(join(dir, 'public/docs/m.pdf'), await pdf());
+		git('add', '.');
+		git('commit', '-q', '-m', 'merge');
+		const blobs = pushedDocBlobs(pushLine(git('rev-parse', 'HEAD')), dir, []);
+		assert.deepEqual(blobs.map((b) => b.file), ['public/docs/m.pdf']);
+	});
+});
+
+test('pre-push judges each version by the registry of its own commit', async () => {
+	await withRepo(async (dir, git) => {
+		const commitVersion = async (title) => {
+			const bytes = await pdf((d) => d.setTitle(title));
+			writeFileSync(join(dir, 'public/docs/a.pdf'), bytes);
+			writeFileSync(join(dir, 'docs/public-docs.json'), JSON.stringify({ files: [entry('a.pdf', bytes)] }));
+			git('add', '.');
+			git('commit', '-q', '-m', title);
+		};
+		await commitVersion('v1');
+		await commitVersion('v2');
+		assert.equal(await checkPush(pushLine(git('rev-parse', 'HEAD')), null, dir), 0);
+	});
 });

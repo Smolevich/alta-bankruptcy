@@ -62,12 +62,10 @@ const MACHINE_AUTHORS = [/^PC( \d+)?$/i, /^python-docx$/i];
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 
-// PDF annotation types that carry a reviewer's or editor's note rather than page content.
-const COMMENT_ANNOTS = new Set(
-	['Text', 'FreeText', 'Popup', 'Highlight', 'Underline', 'StrikeOut', 'Squiggly', 'Ink', 'Caret', 'FileAttachment', 'Sound', 'Stamp'].map(
-		(n) => PDFName.of(n),
-	),
-);
+// Annotations that are page content: every other type (markup, notes, shapes, redactions) carries an author
+// in /T or a note, so it is treated as a comment.
+const CONTENT_ANNOTS = new Set(['Link', 'Widget'].map((n) => PDFName.of(n)));
+const AUTHOR_KEYS = ['/Author', '/Company', '/Manager', '/LastModifiedBy'];
 
 /** Each rule a finding can carry; the text is what CI prints. */
 export const RULES = {
@@ -83,6 +81,8 @@ export const RULES = {
 	'javascript': 'PDF contains JavaScript',
 	'comment': 'document has comments or annotation notes',
 	'form-filled': 'PDF form fields hold values',
+	'encrypted': 'PDF is encrypted, so its contents cannot be checked',
+	'outside-docs': 'a document outside public/docs is not served through the registry',
 	'signature-unexpected': 'PDF signature state differs from the registry `signed` flag',
 	'tracked-changes': 'DOCX has tracked insertions or deletions',
 	'hidden-text': 'DOCX has hidden text',
@@ -98,7 +98,7 @@ const ext = (name) => name.split('.').pop().toLowerCase();
 
 const decodeText = (obj) => (obj instanceof PDFString || obj instanceof PDFHexString ? obj.decodeText() : undefined);
 
-/** Values of XML elements, e.g. every <rdf:li> under <dc:creator>. */
+/** Values of an XML property in element form (every <rdf:li> under <dc:creator>) and attribute form (pdf:Author="…"). */
 function xmlValues(xml, tag) {
 	const out = [];
 	const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g');
@@ -106,6 +106,7 @@ function xmlValues(xml, tag) {
 		const inner = m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 		if (inner) out.push(inner);
 	}
+	for (const m of xml.matchAll(new RegExp(`\\b${tag}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'g'))) out.push(m[1] ?? m[2]);
 	return out;
 }
 
@@ -125,17 +126,22 @@ function inspectPdf(bytes, signed) {
 	return doc.then((pdf) => {
 		const found = [];
 		const ctx = pdf.context;
+		if (pdf.isEncrypted) found.push('encrypted');
 		const info = ctx.lookup(ctx.trailerInfo.Info);
 		if (info instanceof PDFDict) {
-			const authors = [];
-			for (const [key, value] of info.entries()) {
+			for (const [, value] of info.entries()) {
 				const text = decodeText(ctx.lookup(value));
-				if (text === undefined) continue;
-				if (EMAIL.test(text)) found.push('meta-email');
-				if (['/Author', '/Company', '/Manager', '/LastModifiedBy'].includes(key.asString())) authors.push(text);
+				if (text !== undefined && EMAIL.test(text)) found.push('meta-email');
 			}
-			found.push(...authorFindings(authors));
 		}
+		// Field type is inheritable: a child widget may hold /V while /FT sits on its parent.
+		const fieldType = (dict) => {
+			for (let d = dict, depth = 0; d instanceof PDFDict && depth < 32; d = ctx.lookup(d.get(PDFName.of('Parent'))), depth++) {
+				const ft = d.get(PDFName.of('FT'));
+				if (ft) return ft;
+			}
+			return undefined;
+		};
 		let hasSignature = false;
 		const seen = new Set();
 		const visit = (obj) => {
@@ -157,21 +163,30 @@ function inspectPdf(bytes, signed) {
 			if (!(obj instanceof PDFDict) || seen.has(obj)) return;
 			seen.add(obj);
 			const get = (k) => obj.get(PDFName.of(k));
+			// Any dictionary with author keys, not only the trailer's Info: an orphaned old Info keeps its values.
+			const authors = [];
+			for (const [key, value] of obj.entries()) {
+				if (!AUTHOR_KEYS.includes(key.asString())) continue;
+				const text = decodeText(ctx.lookup(value));
+				if (text !== undefined) authors.push(text);
+			}
+			found.push(...authorFindings(authors));
 			if (get('EmbeddedFiles') || get('EF') || get('Type') === PDFName.of('EmbeddedFile')) found.push('embedded-file');
 			if (get('JS') || get('JavaScript') || get('S') === PDFName.of('JavaScript')) found.push('javascript');
-			if (get('Type') === PDFName.of('Annot') || get('Subtype')) {
-				const sub = get('Subtype');
+			const sub = get('Subtype');
+			if (sub && (get('Type') === PDFName.of('Annot') || get('Rect'))) {
 				if (sub === PDFName.of('FileAttachment')) found.push('embedded-file');
-				else if (COMMENT_ANNOTS.has(sub)) found.push('comment');
+				else if (!CONTENT_ANNOTS.has(sub)) found.push('comment');
 			}
-			const ft = get('FT');
 			const v = ctx.lookup(get('V'));
-			if (ft === PDFName.of('Sig')) {
-				if (v) hasSignature = true;
-			} else if (ft && v !== undefined) {
-				const text = decodeText(v);
-				const filled = text !== undefined ? text.trim() !== '' : v instanceof PDFName ? v !== PDFName.of('Off') : v instanceof PDFArray && v.size() > 0;
-				if (filled) found.push('form-filled');
+			if (v !== undefined && (get('FT') || get('Parent') || get('T'))) {
+				if (fieldType(obj) === PDFName.of('Sig')) hasSignature = true;
+				else {
+					const text = decodeText(v);
+					const empty =
+						text !== undefined ? text.trim() === '' : v instanceof PDFName ? v === PDFName.of('Off') : v instanceof PDFArray ? v.size() === 0 : false;
+					if (!empty) found.push('form-filled');
+				}
 			}
 			for (const [, value] of obj.entries()) if (!(value instanceof PDFRef)) visit(value);
 		};
@@ -179,6 +194,26 @@ function inspectPdf(bytes, signed) {
 		if (hasSignature !== Boolean(signed)) found.push('signature-unexpected');
 		return { findings: found, signed: hasSignature };
 	});
+}
+
+/**
+ * Metadata of every earlier revision. An incremental save appends new objects and leaves the old ones in the
+ * file, so a name "removed" that way is still in the bytes; parsing the file up to each %%EOF sees it.
+ */
+async function earlierRevisions(buf) {
+	const found = [];
+	const marker = Buffer.from('%%EOF');
+	const ends = [];
+	for (let i = buf.indexOf(marker); i >= 0; i = buf.indexOf(marker, i + 1)) ends.push(i + marker.length);
+	for (const end of ends.slice(0, -1)) {
+		try {
+			const { findings } = await inspectPdf(buf.subarray(0, end), undefined);
+			found.push(...findings.filter((f) => f === 'meta-author' || f === 'meta-email'));
+		} catch {
+			// A linearized first part or a partial update does not always parse on its own.
+		}
+	}
+	return found;
 }
 
 /** Minimal ZIP reader (central directory, stored and deflate entries): enough for DOCX without a dependency. */
@@ -206,7 +241,7 @@ export function readZip(bytes) {
 		const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
 		const dataStart = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
 		const raw = buf.subarray(dataStart, dataStart + size);
-		entries.set(name, () => (method === 0 ? raw : inflateRawSync(raw)));
+		entries.set(name.toLowerCase(), () => (method === 0 ? raw : inflateRawSync(raw)));
 		p += 46 + nameLen + extraLen + commentLen;
 	}
 	return entries;
@@ -214,7 +249,7 @@ export function readZip(bytes) {
 
 function inspectDocx(bytes) {
 	const zip = readZip(bytes);
-	const text = (name) => (zip.has(name) ? zip.get(name)().toString('utf8') : '');
+	const text = (name) => (zip.has(name.toLowerCase()) ? zip.get(name.toLowerCase())().toString('utf8') : '');
 	const found = [];
 	const core = text('docProps/core.xml');
 	const app = text('docProps/app.xml');
@@ -229,10 +264,12 @@ function inspectDocx(bytes) {
 		]),
 	);
 	const names = [...zip.keys()];
-	if (names.some((n) => /^word\/(comments|commentsExtended|commentsIds|commentsExtensible)\.xml$/.test(n))) found.push('comment');
-	if (names.some((n) => n.startsWith('word/embeddings/') || /oleObject/i.test(n))) found.push('embedded-file');
-	const parts = names.filter((n) => /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(n)).map(text).join('');
-	if (/<w:(ins|del|moveFrom|moveTo)\b/.test(parts)) found.push('tracked-changes');
+	// people.xml lists everyone who commented or edited with tracked changes.
+	if (names.some((n) => /^word\/(comments\w*|people)\.xml$/.test(n))) found.push('comment');
+	if (names.some((n) => n.startsWith('word/embeddings/') || /oleobject|afchunk/.test(n))) found.push('embedded-file');
+	const parts = names.filter((n) => /^word\/(document|header\d*|footer\d*|footnotes|endnotes|styles)\.xml$/.test(n)).map(text).join('');
+	if (/<w:altChunk\b/.test(parts)) found.push('embedded-file');
+	if (/<w:(ins|del|moveFrom|moveTo|\w+PrChange)\b/.test(parts)) found.push('tracked-changes');
 	if (/<w:(vanish|specVanish)\b(?![^>]*w:val="(0|false)")/.test(parts)) found.push('hidden-text');
 	if (/<w:(comment(Reference|RangeStart))\b/.test(parts)) found.push('comment');
 	return { findings: found };
@@ -252,7 +289,7 @@ export async function inspectFile(name, bytes, entry = {}) {
 	if (!EXTENSIONS.includes(type) || buf.length < 8 || !MAGIC[type](buf)) return ['type'];
 	if (buf.length > MAX_BYTES) found.push('too-large');
 	try {
-		if (type === 'pdf') found.push(...(await inspectPdf(buf, entry.signed)).findings);
+		if (type === 'pdf') found.push(...(await inspectPdf(buf, entry.signed)).findings, ...(await earlierRevisions(buf)));
 		else if (type === 'docx') found.push(...inspectDocx(buf).findings);
 		else if (entry.class !== 'official' || !['none', 'metadata-cleaned'].includes(entry.changes)) found.push('doc-not-official');
 	} catch {
@@ -343,7 +380,8 @@ function report(results, exceptions, { quiet = false } = {}) {
 	for (const { file, findings } of left) {
 		for (const rule of findings) {
 			failures++;
-			console.log(`::error file=${DOCS_DIR}/${file}::${rule}: ${RULES[rule]}`);
+			const path = rule === 'outside-docs' ? file : `${DOCS_DIR}/${file}`;
+			console.log(`::error file=${path}::${rule}: ${RULES[rule]}`);
 		}
 	}
 	for (const e of exceptions.filter((x) => !stale.includes(x))) {
@@ -362,27 +400,42 @@ async function checkTree(root, { reportOnly }) {
 	const registry = readJson(join(root, REGISTRY_PATH));
 	const exceptions = existsSync(join(root, EXCEPTIONS_PATH)) ? readJson(join(root, EXCEPTIONS_PATH)).exceptions : [];
 	const results = await checkFiles(listDocs(root), registry, (f) => readFileSync(join(root, DOCS_DIR, f)));
+	for (const file of trackedOutsideDocs(root)) results.push({ file, sha: '', findings: ['outside-docs'] });
 	const failures = report(results, reportOnly ? [] : exceptions);
 	return reportOnly ? 0 : failures;
 }
 
-/** The built site must not serve a document outside the registry, nor a different version of one. */
+/** Tracked PDF/DOCX/DOC files outside public/docs: they would be in the public repo without any check. */
+function trackedOutsideDocs(root) {
+	let listed;
+	try {
+		listed = git(['ls-files', '-z'], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+	} catch {
+		return [];
+	}
+	return listed.split('\0').filter((f) => f && EXTENSIONS.includes(ext(f)) && !f.startsWith(`${DOCS_DIR}/`));
+}
+
+/**
+ * The built site must not serve a document outside the registry, nor a different version of one: anything in
+ * dist/docs, and any PDF/DOCX/DOC elsewhere in dist. Paths are relative to dist.
+ */
 export function checkDist(distDir, registry) {
 	const byFile = new Map(registry.files.map((e) => [e.file, e]));
-	const dir = join(distDir, 'docs');
 	const problems = [];
 	const walk = (d) => {
 		for (const name of readdirSync(d)) {
 			const p = join(d, name);
+			const rel = relative(distDir, p).split(sep).join('/');
+			const inDocs = rel.startsWith('docs/');
 			if (statSync(p).isDirectory()) walk(p);
-			else if (EXTENSIONS.includes(ext(name)) || !/\.(html|json|txt|xml)$/.test(name)) {
-				const file = relative(dir, p).split(sep).join('/');
-				const entry = byFile.get(file);
-				if (!entry || entry.sha256 !== sha256(readFileSync(p))) problems.push(file);
+			else if (EXTENSIONS.includes(ext(name)) || (inDocs && !/\.(html|json|txt|xml)$/.test(name))) {
+				const entry = inDocs ? byFile.get(rel.slice(5)) : undefined;
+				if (!entry || entry.sha256 !== sha256(readFileSync(p))) problems.push(rel);
 			}
 		}
 	};
-	if (existsSync(dir)) walk(dir);
+	if (existsSync(distDir)) walk(distDir);
 	return problems;
 }
 
@@ -417,7 +470,25 @@ const hasCommit = (sha, cwd) => {
 	}
 };
 
-/** Document blobs added or changed by the commits a push sends: [{commit, file, blob, tip}]. */
+/** `git diff-tree -r -z` raw output: a header, then one path (two for renames and copies). */
+export function parseDiffTree(raw) {
+	const parts = raw.split('\0');
+	const out = [];
+	let i = 0;
+	while (i < parts.length) {
+		if (!parts[i].startsWith(':')) {
+			i++;
+			continue;
+		}
+		const [, , , blob, status] = parts[i].slice(1).split(' ');
+		const twoPaths = status.startsWith('R') || status.startsWith('C');
+		out.push({ blob, path: parts[i + (twoPaths ? 2 : 1)] });
+		i += twoPaths ? 3 : 2;
+	}
+	return out;
+}
+
+/** Document blobs added or changed by the commits a push sends: [{commit, file, blob}]. */
 export function pushedDocBlobs(stdin, cwd = process.cwd(), heads = null) {
 	const ZERO = /^0+$/;
 	const out = [];
@@ -429,18 +500,13 @@ export function pushedDocBlobs(stdin, cwd = process.cwd(), heads = null) {
 		const range = known ? [localSha, `^${remoteSha}`] : [localSha, '--not', ...(heads ?? [])];
 		const commits = git(['rev-list', ...range], { cwd }).toString().split('\n').filter(Boolean);
 		for (const commit of commits) {
-			const raw = git(['diff-tree', '-r', '--root', '--no-commit-id', '--diff-filter=ACMR', '-z', commit], { cwd }).toString();
-			const parts = raw.split('\0').filter(Boolean);
-			for (let i = 0; i < parts.length; i++) {
-				if (!parts[i].startsWith(':')) continue;
-				const fields = parts[i].slice(1).split(' ');
-				const blob = fields[3];
-				const status = fields[4];
-				const path = status.startsWith('R') || status.startsWith('C') ? parts[i + 2] : parts[i + 1];
+			// -m: a file added while resolving a merge shows only against each parent separately.
+			const raw = git(['diff-tree', '-r', '-m', '--root', '--no-commit-id', '--diff-filter=ACMR', '-z', commit], { cwd }).toString();
+			for (const { blob, path } of parseDiffTree(raw)) {
 				const isDoc = path.startsWith(`${DOCS_DIR}/`) || EXTENSIONS.includes(ext(path));
 				if (isDoc && !seen.has(`${blob}:${path}`)) {
 					seen.add(`${blob}:${path}`);
-					out.push({ commit, file: path, blob, tip: localSha });
+					out.push({ commit, file: path, blob });
 				}
 			}
 		}
@@ -448,32 +514,34 @@ export function pushedDocBlobs(stdin, cwd = process.cwd(), heads = null) {
 	return out;
 }
 
-async function checkPush(stdin, remote, cwd = process.cwd()) {
+export async function checkPush(stdin, remote, cwd = process.cwd()) {
 	const blobs = pushedDocBlobs(stdin, cwd, remoteHeads(remote, cwd));
 	if (blobs.length === 0) return 0;
+	// Each blob is judged by the registry of the commit that introduced it: a document changed twice in one
+	// push has an older version that the tip's registry no longer lists.
 	const registries = new Map();
-	const registryAt = (tip) => {
-		if (!registries.has(tip)) {
+	const registryAt = (commit) => {
+		if (!registries.has(commit)) {
 			let reg = { files: [] };
 			let exc = [];
 			try {
-				reg = JSON.parse(git(['show', `${tip}:${REGISTRY_PATH}`], { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString());
+				reg = JSON.parse(git(['show', `${commit}:${REGISTRY_PATH}`], { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString());
 			} catch {}
 			try {
-				exc = JSON.parse(git(['show', `${tip}:${EXCEPTIONS_PATH}`], { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString()).exceptions;
+				exc = JSON.parse(git(['show', `${commit}:${EXCEPTIONS_PATH}`], { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString()).exceptions;
 			} catch {}
-			registries.set(tip, { reg, exc });
+			registries.set(commit, { reg, exc });
 		}
-		return registries.get(tip);
+		return registries.get(commit);
 	};
 	let failures = 0;
-	for (const { commit, file, blob, tip } of blobs) {
-		const { reg, exc } = registryAt(tip);
+	for (const { commit, file, blob } of blobs) {
+		const { reg, exc } = registryAt(commit);
 		const bytes = git(['cat-file', 'blob', blob], { cwd });
 		const docFile = file.startsWith(`${DOCS_DIR}/`) ? file.slice(DOCS_DIR.length + 1) : null;
 		const sha = sha256(bytes);
 		let findings;
-		if (docFile === null) findings = ['not-registered'];
+		if (docFile === null) findings = ['outside-docs'];
 		else {
 			const [r] = await checkFiles([docFile], { files: reg.files.filter((e) => e.file === docFile) }, () => bytes);
 			findings = r.findings.filter((f) => f !== 'missing-file');
@@ -497,7 +565,7 @@ async function main(argv) {
 	}
 	if (argv[0] === '--dist') {
 		const problems = checkDist(argv[1] ?? 'dist', readJson(join(root, REGISTRY_PATH)));
-		for (const f of problems) console.log(`::error file=${argv[1] ?? 'dist'}/docs/${f}::built site serves a document outside the registry`);
+		for (const f of problems) console.log(`::error file=${argv[1] ?? 'dist'}/${f}::built site serves a document outside the registry`);
 		return problems.length;
 	}
 	if (argv[0] === '--push') return checkPush(readFileSync(0, 'utf8'), argv[1], root);
