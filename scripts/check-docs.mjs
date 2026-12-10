@@ -179,8 +179,9 @@ function inspectPdf(bytes, signed) {
 				else if (!CONTENT_ANNOTS.has(sub)) found.push('comment');
 			}
 			const v = ctx.lookup(get('V'));
-			if (v !== undefined && (get('FT') || get('Parent') || get('T'))) {
-				if (fieldType(obj) === PDFName.of('Sig')) hasSignature = true;
+			const ft = v !== undefined ? fieldType(obj) : undefined;
+			if (ft) {
+				if (ft === PDFName.of('Sig')) hasSignature = true;
 				else {
 					const text = decodeText(v);
 					const empty =
@@ -196,19 +197,23 @@ function inspectPdf(bytes, signed) {
 	});
 }
 
+const MAX_REVISIONS = 32;
+
 /**
- * Metadata of every earlier revision. An incremental save appends new objects and leaves the old ones in the
- * file, so a name "removed" that way is still in the bytes; parsing the file up to each %%EOF sees it.
+ * Findings of every earlier revision. An incremental save appends new objects and leaves the old ones in the
+ * file, so a name, form value or note "removed" that way is still in the bytes; parsing the file up to each
+ * revision end sees it. A revision ends at %%EOF right after a startxref offset, not at any %%EOF bytes
+ * inside a binary stream. Too many revisions count as unparsable rather than as clean.
  */
 async function earlierRevisions(buf) {
 	const found = [];
-	const marker = Buffer.from('%%EOF');
-	const ends = [];
-	for (let i = buf.indexOf(marker); i >= 0; i = buf.indexOf(marker, i + 1)) ends.push(i + marker.length);
+	const text = buf.toString('latin1');
+	const ends = [...text.matchAll(/startxref\s+\d+\s+%%EOF/g)].map((m) => m.index + m[0].length);
+	if (ends.length > MAX_REVISIONS) return ['unparsable'];
 	for (const end of ends.slice(0, -1)) {
 		try {
 			const { findings } = await inspectPdf(buf.subarray(0, end), undefined);
-			found.push(...findings.filter((f) => f === 'meta-author' || f === 'meta-email'));
+			found.push(...findings.filter((f) => f !== 'signature-unexpected'));
 		} catch {
 			// A linearized first part or a partial update does not always parse on its own.
 		}

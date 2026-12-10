@@ -258,7 +258,7 @@ test('a name left in an earlier revision of an incrementally saved PDF is blocke
 	const original = await pdf((d) => d.setAuthor(PERSON));
 	const doc = await PDFDocument.load(original, { updateMetadata: false });
 	const infoRef = doc.context.trailerInfo.Info;
-	const update = `\n${infoRef.objectNumber} 0 obj\n<< /Author (NBS) >>\nendobj\n%%EOF\n`;
+	const update = `\n${infoRef.objectNumber} 0 obj\n<< /Author (NBS) >>\nendobj\nstartxref\n0\n%%EOF\n`;
 	const appended = Buffer.concat([original, Buffer.from(update, 'latin1')]);
 	assert.ok((await inspectFile('a.pdf', appended)).includes('meta-author'));
 });
@@ -357,4 +357,16 @@ test('pre-push judges each version by the registry of its own commit', async () 
 		await commitVersion('v2');
 		assert.equal(await checkPush(pushLine(git('rev-parse', 'HEAD')), null, dir), 0);
 	});
+});
+
+test('a form value emptied by an incremental save is still blocked', async () => {
+	const doc = await PDFDocument.create();
+	doc.addPage([200, 200]);
+	const field = doc.context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Tx', Rect: [0, 0, 10, 10], V: PDFString.of(PERSON) });
+	const ref = doc.context.register(field);
+	doc.getPage(0).node.addAnnot(ref);
+	const original = Buffer.from(await doc.save({ useObjectStreams: false }));
+	const update = `\n${ref.objectNumber} 0 obj\n<< /Type /Annot /Subtype /Widget /FT /Tx /Rect [0 0 10 10] /V () >>\nendobj\nstartxref\n0\n%%EOF\n`;
+	const appended = Buffer.concat([original, Buffer.from(update, 'latin1')]);
+	assert.deepEqual(await inspectFile('a.pdf', appended), ['form-filled']);
 });

@@ -2,11 +2,12 @@
 # Opt-in: install the docs-guard pre-push hook into this clone's git directory (shared by its worktrees).
 # The hook and the checker are copied into .git/docs-guard/ rather than used from the working tree, so the
 # check still runs when an old branch without them is checked out. Run again after either file changes.
+# core.hooksPath replaces .git/hooks, so hooks kept there stop running.
 set -e
 root=$(git rev-parse --show-toplevel)
 common=$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)
 current=$(git config --get core.hooksPath || true)
-if [ -n "$current" ] && [ "$current" != "$common/docs-guard" ]; then
+if [ -n "$current" ] && [ "$current" != "$common/docs-guard" ] && [ "$current" != ".githooks" ]; then
 	echo "core.hooksPath is already '$current'; not changing it" >&2
 	exit 1
 fi

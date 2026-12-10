@@ -49,7 +49,8 @@ the registry.
 
 The hook is installed with `npm ci && scripts/install-hooks.sh`, which copies `.githooks/pre-push` and
 the checker into `.git/docs-guard/`: it keeps running when an old branch without these files is checked
-out. Re-run the script after either file changes. It checks every document blob in every commit being
+out. Re-run the script after either file changes (the copy does not update itself). `core.hooksPath`
+replaces `.git/hooks`, so hooks kept there stop running. It checks every document blob in every commit being
 pushed, merge commits included, each against the registry of its own commit, and compares a new branch
 with the remote's live heads rather than possibly stale `origin/*` refs, so an old local branch with
 pre-cleaning files is caught. It blocks when:
@@ -61,7 +62,7 @@ pre-cleaning files is caught. It blocks when:
 4. author-type metadata (PDF Author and XMP `dc:creator`, DOCX creator, last modified by, company,
    manager) names anyone but an institution or a machine default from the allowlist in the script,
    or any metadata holds an email address; for a PDF this covers every earlier revision kept in the
-   file by incremental saves;
+   file by incremental saves (rule 5 too);
 5. a PDF is encrypted, or has embedded files, JavaScript, annotations other than links and form
    widgets, filled form fields, or a signature that the registry's `signed` flag does not declare;
 6. a DOCX has comments or a people list, tracked changes (formatting changes too), hidden text,
