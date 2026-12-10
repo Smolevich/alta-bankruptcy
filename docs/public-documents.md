@@ -41,6 +41,43 @@ included. The lists that drive the pages (`src/data/pdfs.ts`, `documents.ts`, `a
 `backend/src/alta_feedback/data/bank_forms.json`) still name files separately; they are to be
 derived from the registry later.
 
+## Checks (docs-guard)
+
+`scripts/check-docs.mjs` runs in two places: the opt-in pre-push hook and the CI job `docs-guard` on
+every PR and push to main. The `build` job also checks that the built site serves no document outside
+the registry.
+
+The hook is installed with `npm ci && scripts/install-hooks.sh`, which copies `.githooks/pre-push` and
+the checker into `.git/docs-guard/`: it keeps running when an old branch without these files is checked
+out. Re-run the script after either file changes (the copy does not update itself). `core.hooksPath`
+replaces `.git/hooks`, so hooks kept there stop running. It checks every document blob in every commit being
+pushed, merge commits included, each against the registry of its own commit, and compares a new branch
+with the remote's live heads rather than possibly stale `origin/*` refs, so an old local branch with
+pre-cleaning files is caught. It blocks when:
+
+1. a file is in `public/docs` without a registry entry, or an entry has no file; a PDF, DOCX or DOC
+   anywhere else in the repository or the built site;
+2. sha256 or size differs from the registry;
+3. the type is not PDF, DOCX or DOC, the content does not match the extension, or the file is over 20 MB;
+4. author-type metadata (PDF Author and XMP `dc:creator`, DOCX creator, last modified by, company,
+   manager) names anyone but an institution or a machine default from the allowlist in the script,
+   or any metadata holds an email address; for a PDF this covers every earlier revision kept in the
+   file by incremental saves (rule 5 too);
+5. a PDF is encrypted, or has embedded files, JavaScript, annotations other than links and form
+   widgets, filled form fields, or a signature that the registry's `signed` flag does not declare;
+6. a DOCX has comments or a people list, tracked changes (formatting changes too), hidden text,
+   embedded objects or embedded documents; a DOC passes only as an
+   `official` copy (as published or metadata-cleaned), since its metadata cannot be inspected reliably;
+7. a `received` file has no review mark for its current sha256.
+
+Findings name the file and the rule, never the value found: CI logs are public.
+
+**Known exceptions** wait for a decision in `scripts/docs-guard-exceptions.json`: file, sha256, rule
+and a TODO note. CI prints them as warnings. Each is bound to the file's hash, so once the file is
+cleaned or replaced the entry goes stale and fails the check until it is removed.
+
+Never push with `--no-verify`. To publish a new document, add its registry entry in the same commit.
+
 ## What a human checks
 
 No automatic check can say a file is clean. Before a `received` file or a new kind of document is
