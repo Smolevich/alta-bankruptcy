@@ -75,6 +75,9 @@ const EXTRA_COPIES: Record<string, string> = {
 		'aod-2026-12-09-poziv-mali-investitori-fzi-korekcija.pdf',
 	'https://www.aod.rs/uploads/dokumenti/pravnareg/40_pravnareg.pdf':
 		'aod-zahtev-isplata-zasticenog-potrazivanja.pdf',
+	// AOD's emailed answer exists only as a Word file; the PDF is our conversion of it.
+	'https://alta.smolevich.com/docs/aod-2026-12-10-odgovori-deponentima.pdf':
+		'aod-2026-12-10-odgovori-deponentima.pdf',
 	'https://www.javnidug.gov.rs/static/uploads/Lista%20ovlascenih%20ucesnika_cir.pdf':
 		'uprava-za-javni-dug-2025-05-lista-ovlascenih-ucesnika.pdf',
 	'https://www.posted.co.rs/korisno/doc/Tarifa/Tarifa-naknada-za-usluge-u-radu-sa-fizickim-licima.pdf':
