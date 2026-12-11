@@ -790,6 +790,16 @@
 			"signed": false
 		},
 		{
+			"file": "nbs-2009-odluka-licni-fizicki-prenosi.pdf",
+			"class": "official",
+			"sha256": "116ad96d6dacaa07dd502a26d75c5fa56947b7793fc8a31ff433c5c626d64948",
+			"bytes": 178190,
+			"source_url": "https://www.nbs.rs/export/sites/NBS_site/documents/propisi/propisi-dev/ds_licni_i_fizicki_prenos_sredstava_placanja.pdf",
+			"source_sha256": "4a62b521a86602f8006bcc172edde7a199415e4405711ea0748a1b9d64da1c5b",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
 			"file": "nbs-2012-zakon-preuzimanje-banaka.pdf",
 			"class": "official",
 			"sha256": "8f678ec4444be70a9710e2d25d302c892f046cd0e9d5034d145927e13855fc79",

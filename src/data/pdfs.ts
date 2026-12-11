@@ -25,6 +25,8 @@ const EXTRA_COPIES: Record<string, string> = {
 	'https://www.aod.rs/uploads/dokumenti/altabanka/Obavestenje%20o%20sefovima%20CIR.pdf': 'aod-2026-11-27-obavestenje-sefovi.pdf',
 	'https://www.nbs.rs/export/sites/NBS_site/documents/propisi/zakoni/kpb_banke_preuzimanje.pdf':
 		'nbs-2012-zakon-preuzimanje-banaka.pdf',
+	'https://www.nbs.rs/export/sites/NBS_site/documents/propisi/propisi-dev/ds_licni_i_fizicki_prenos_sredstava_placanja.pdf':
+		'nbs-2009-odluka-licni-fizicki-prenosi.pdf',
 	'https://web.archive.org/web/20161116045606/http://aod.rs/pdf/godisnji_finansijski_izvestaj_za_2013.pdf':
 		'aod-2013-godisnji-finansijski-izvestaj.pdf',
 	'https://web.archive.org/web/20160831012046/http://aod.rs/pdf/2014-02-06-uputstvo-za-podnosenje-prijave-potrazivanja.pdf':
@@ -54,6 +56,9 @@ const EXTRA_COPIES: Record<string, string> = {
 	'https://www.aod.rs/uploads/dokumenti/altabanka/Uputstvo%20za%20podno%C5%A1enje%20reklamacija_CIR.pdf':
 		'aod-2026-11-18-uputstvo-reklamacije.pdf',
 	'https://www.aod.rs/uploads/dokumenti/altabanka/Obaveštenje%20za%20zakonske%20zastupnike%20maloletnih%20lica%20deponentata%20Alta%20banke%20CIR.pdf':
+		'aod-2026-12-10-obavestenje-maloletni-deponenti.pdf',
+	// Markdown links reach the build percent-encoded.
+	'https://www.aod.rs/uploads/dokumenti/altabanka/Obave%C5%A1tenje%20za%20zakonske%20zastupnike%20maloletnih%20lica%20deponentata%20Alta%20banke%20CIR.pdf':
 		'aod-2026-12-10-obavestenje-maloletni-deponenti.pdf',
 	'https://www.aod.rs/uploads/dokumenti/altabanka/kontakti_alta.pdf':
 		'aod-2026-11-24-kontakti-alta.pdf',
