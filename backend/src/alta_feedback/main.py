@@ -201,11 +201,16 @@ templates = Environment(
 )
 
 
+# One year, no includeSubDomains: other smolevich.com hosts are not ours to pin to https from here.
+HSTS = "max-age=31536000"
+
+
 class SecurityHeaders(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        response.headers.setdefault("Strict-Transport-Security", HSTS)
         return response
 
 
