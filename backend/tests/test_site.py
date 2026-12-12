@@ -130,3 +130,9 @@ def test_page_without_trailing_slash_redirects_permanently(client) -> None:
     response = client.get("/trebovanie", follow_redirects=False)
 
     assert (response.status_code, response.headers["location"]) == (308, "http://testserver/trebovanie/")
+
+
+@pytest.mark.parametrize("path", ["/", "/trebovanie/", "/healthz", "/fix"])
+def test_every_response_asks_for_https_for_a_year(client, path) -> None:
+    hsts = client.get(path).headers["strict-transport-security"]
+    assert hsts == "max-age=31536000"
