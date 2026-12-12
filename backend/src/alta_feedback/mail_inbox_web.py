@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from markupsafe import Markup
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
@@ -15,11 +16,12 @@ from alta_feedback.mail_inbound import (
     parse_message,
     signature_ok,
 )
+from alta_feedback.mail_letter import letter_document, linkify_text
 
 PREFIX = "/pochta"
 INBOUND_PATH = "/api/mail/inbound"
-# The letter's own HTML is shown in a sandboxed frame: no scripts, and no remote images, so opening a
-# letter does not tell its sender that it was read.
+# The letter's own HTML is shown cleaned in a sandboxed frame: no scripts, and no remote images, so opening
+# a letter does not tell its sender that it was read. Popups are allowed so its links open in a new tab.
 LETTER_CSP = (
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
@@ -51,7 +53,11 @@ def inbox_routes(render: Callable, guarded: Callable, state_of: Callable) -> lis
         incoming = store.incoming(int(request.path_params["inbox_id"]))
         if incoming is None:
             return render("mail_denied.html", status_code=404, viewer=viewer)
-        return render("mail_letter.html", csp=LETTER_CSP, viewer=viewer, letter=incoming, inbox=store.inbox())
+        return render(
+            "mail_letter.html", csp=LETTER_CSP, viewer=viewer, letter=incoming, inbox=store.inbox(),
+            letter_html=letter_document(incoming.get("html") or ""),
+            letter_text=Markup(linkify_text(incoming.get("text") or "")),
+        )
 
     async def letter_file(request: Request, viewer) -> Response:
         found = state_of(request).store.file_of(

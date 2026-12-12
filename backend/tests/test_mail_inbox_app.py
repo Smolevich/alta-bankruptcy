@@ -1,3 +1,4 @@
+import html
 import re
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
@@ -131,7 +132,8 @@ def test_letter_html_is_shown_only_in_a_sandboxed_frame_without_remote_images(cl
     sign_in(client, clock, MEMBER_ID)
     response = client.get("/pochta/inbox/1")
     csp = response.headers["content-security-policy"]
-    assert "sandbox srcdoc=" in response.text and "img-src 'self' data:;" in csp
+    frame = 'sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc='
+    assert frame in response.text and "img-src 'self' data:;" in csp
 
 
 def test_attachment_is_always_downloaded_never_rendered(client, clock) -> None:
@@ -186,3 +188,80 @@ def test_answered_letter_is_marked(client, clock) -> None:
     as_role(client, clock, "replier")
     reply(client, 1)
     assert "отвечено" in client.get("/pochta/").text
+
+
+def raw_html_letter(html_part: str, text_part: str | None = None) -> bytes:
+    message = EmailMessage()
+    message["From"] = "Facebook <notification@facebookmail.com>"
+    message["To"] = "contact@alta.smolevich.com"
+    message["Subject"] = "Confirm your business email"
+    message["Message-ID"] = "<fb1@example.com>"
+    message.set_content(text_part or "Confirm your business email")
+    message.add_alternative(html_part, subtype="html")
+    return message.as_bytes()
+
+
+def letter_page(client: TestClient, clock: Clock, raw: bytes) -> str:
+    deliver(client, clock, raw)
+    sign_in(client, clock, MEMBER_ID)
+    return client.get("/pochta/inbox/1").text
+
+
+def frame_document(page: str) -> str:
+    return html.unescape(re.search(r'srcdoc="([^"]*)"', page).group(1))
+
+
+# Regression (PP-2237): «Confirm now» in a Facebook letter could not be clicked.
+def test_link_in_html_letter_opens_in_a_new_tab(client, clock) -> None:
+    facebook = (
+        "<table><tr><td><h1>Confirm your business email</h1>"
+        "<p style='color:red'>Hi, confirm this address.</p>"
+        "<a href='https://business.facebook.com/confirm?code=1&amp;x=2' style='x'>"
+        "Confirm now</a>"
+        "</td></tr></table>"
+    )
+    document = frame_document(letter_page(client, clock, raw_html_letter(facebook)))
+    expected = (
+        '<a href="https://business.facebook.com/confirm?code=1&amp;x=2" '
+        'target="_blank" rel="noopener noreferrer nofollow">Confirm now</a>'
+    )
+    assert expected in document
+
+
+def test_frame_allows_links_to_open_but_not_scripts(client, clock) -> None:
+    page = letter_page(client, clock, raw_html_letter("<a href='https://example.com'>x</a>"))
+    assert 'sandbox="allow-popups allow-popups-to-escape-sandbox"' in page
+
+
+@pytest.mark.parametrize("attack", [
+    "<script>alert(1)</script>",
+    "<img src=x onerror=alert(1)>",
+    "<a href='javascript:alert(1)'>go</a>",
+    "<a href='JaVaScRiPt:alert(1)'>go</a>",
+    "<iframe src='https://evil.example'></iframe>",
+    "<form action='https://evil.example'><input name=p></form>",
+    "<svg onload=alert(1)></svg>",
+    "<p onclick=alert(1)>hi</p>",
+])
+def test_letter_html_drops_active_content(client, clock, attack) -> None:
+    document = frame_document(letter_page(client, clock, raw_html_letter(f"<p>hello</p>{attack}")))
+    assert not re.search(r"<script|<iframe|<form|<svg|\son\w+=|javascript:", document, re.IGNORECASE)
+
+
+def test_only_https_images_are_kept(client, clock) -> None:
+    letter = "<img src='http://a.example/1.png'><img src='https://b.example/2.png'><img src='data:x'>"
+    document = frame_document(letter_page(client, clock, raw_html_letter(letter)))
+    assert re.findall(r'<img src="([^"]+)"', document) == ["https://b.example/2.png"]
+
+
+def test_url_in_text_only_letter_is_a_link(client, clock) -> None:
+    message = EmailMessage()
+    message["From"] = "ivan@example.com"
+    message["To"] = "contact@alta.smolevich.com"
+    message["Message-ID"] = "<t1@example.com>"
+    message.set_content("Confirm: https://example.com/c?a=1&b=2. <b>not bold</b>")
+    page = letter_page(client, clock, message.as_bytes())
+    assert (
+        '<a href="https://example.com/c?a=1&amp;b=2" target="_blank" rel="noopener noreferrer nofollow">'
+        "https://example.com/c?a=1&amp;b=2</a>. &lt;b&gt;not bold&lt;/b&gt;"
+    ) in page

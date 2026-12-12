@@ -20,7 +20,7 @@
   }
   details.html-view { margin-top: 18px; }
   details.html-view summary { cursor: pointer; font-weight: 600; color: var(--accent); }
-  details.html-view .frame { height: 640px; margin-top: 10px; background: #fff; }
+  .letter-frame { display: block; width: 100%; height: 640px; margin-top: 18px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   @media (max-width: 900px) { .sheet { padding: 16px; } .letter-head h1 { font-size: 23px; } }
 {% endblock %}
 {% block mail_content %}
@@ -44,13 +44,16 @@
     <ul class="files">{% for file in letter.files %}<li><a href="/pochta/inbox/{{ letter.id }}/files/{{ file.id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>{{ file.name }} <span class="muted">{{ (file.bytes / 1024) | round(1) }} КБ</span></a></li>{% endfor %}</ul>
     <p class="muted" style="font-size:13px;margin:8px 0 0">Файлы скачиваются, а не открываются в браузере. Не открывайте вложения от незнакомых отправителей.</p>
     {% endif %}
-    {% if letter.text %}<div class="sheet">{{ letter.text }}</div>{% else %}<p class="muted">Текстовой версии нет.</p>{% endif %}
-    {% if letter.html %}
-    <details class="html-view"{% if not letter.text %} open{% endif %}>
-      <summary>Как оформлено письмо (картинки из интернета не загружаются)</summary>
-      <iframe class="frame" sandbox srcdoc="{{ letter.html }}" title="Письмо в оформлении отправителя"></iframe>
+    {% if letter_html %}
+    <iframe class="frame letter-frame" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="{{ letter_html }}" title="Письмо"></iframe>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">Ссылки открываются в новой вкладке. Картинки из интернета не загружаются.</p>
+    {% if letter.text %}
+    <details class="html-view">
+      <summary>Текстовая версия</summary>
+      <div class="sheet">{{ letter_text }}</div>
     </details>
     {% endif %}
+    {% elif letter.text %}<div class="sheet">{{ letter_text }}</div>{% else %}<p class="muted">Текста в письме нет.</p>{% endif %}
   </article>
 </div>
 {% endblock %}
