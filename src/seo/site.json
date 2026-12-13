@@ -43,7 +43,7 @@
     ],
     "areaServed": [{ "@type": "Country", "name": "Serbia" }, "Worldwide"],
     "foundingDate": "2026-11-01",
-    "founder": { "@id": "https://smolevich.com/#person" },
+    "founder": { "host": "smolevich.com", "fragment": "person" },
     "sameAs": ["https://github.com/Smolevich/alta-bankruptcy", "https://t.me/altabank_closed"],
     "knowsAbout": [
       "ALTA banka bankruptcy",

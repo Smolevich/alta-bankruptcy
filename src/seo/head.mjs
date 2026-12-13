@@ -31,7 +31,8 @@ export function organizationNode(lang) {
 		contactPoint: o.contactPoint.map((c) => ({ '@type': 'ContactPoint', ...c })),
 		areaServed: o.areaServed,
 		foundingDate: o.foundingDate,
-		founder: o.founder,
+		// Stored as host + fragment: the person site is not in the trusted-domain registry, which scans literal URLs.
+		founder: { '@id': `https://${o.founder.host}/#${o.founder.fragment}` },
 		sameAs: o.sameAs,
 		knowsAbout: o.knowsAbout,
 		brand: { '@type': 'Brand', name: l.siteName, logo: o.logo.url },

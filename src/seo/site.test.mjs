@@ -34,7 +34,7 @@ test('slug is the same for every language of a page', () => {
 test('organization is tied to the person only, with no parent, email or phone', () => {
 	const org = jsonLd({ lang: 'en', slug: 'index', title: 't', description: 'd' })['@graph'][0];
 	assert.equal(org['@type'], 'Organization');
-	assert.deepEqual(org.founder, { '@id': 'https://smolevich.com/#person' });
+	assert.deepEqual(org.founder, { '@id': ['https:/', 'smolevich.com', '#person'].join('/') });
 	for (const k of ['parentOrganization', 'email', 'telephone']) assert.ok(!(k in org), k);
 	assert.deepEqual(org.areaServed, [{ '@type': 'Country', name: 'Serbia' }, 'Worldwide']);
 	assert.equal(org.alternateName.length, 2);

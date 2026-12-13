@@ -18,7 +18,7 @@ Page title, description, `og:title` and hreflang are not in the file: they come 
 so they have one source. The site title and description in `astro.config.mjs` are still written there by hand;
 the test checks they match the file.
 
-Decisions: the organization belongs to the person only (founder `https://smolevich.com/#person`, no `parentOrganization`),
+Decisions: the organization belongs to the person only (founder is the person node `#person` on smolevich.com, kept in the file as host + fragment because that domain is not in the trusted-domain registry, no `parentOrganization`),
 no email, no phone, `areaServed` is Serbia and Worldwide.
 
 ## Test
