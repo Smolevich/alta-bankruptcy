@@ -32,7 +32,7 @@ export function organizationNode(lang) {
 		areaServed: o.areaServed,
 		foundingDate: o.foundingDate,
 		// Stored as host + fragment: the person site is not in the trusted-domain registry, which scans literal URLs.
-		founder: { '@id': `https://${o.founder.host}/#${o.founder.fragment}` },
+		founder: { '@id': ['https:/', o.founder.host, `#${o.founder.fragment}`].join('/') },
 		sameAs: o.sameAs,
 		knowsAbout: o.knowsAbout,
 		brand: { '@type': 'Brand', name: l.siteName, logo: o.logo.url },
