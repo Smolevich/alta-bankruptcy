@@ -41,7 +41,7 @@ test('the project is a WebSite by the person, with no organization node or paren
 	assert.deepEqual(web.author, person);
 	assert.deepEqual(web.spatialCoverage, { '@type': 'Country', name: 'Serbia' });
 	assert.equal(web.about.length, 4);
-	assert.ok(!web.sameAs.some((u) => u.includes('github.com')), 'source code is not the resource');
+	assert.ok(!web.sameAs.some((u) => new URL(u).hostname === 'github.com'), 'source code is not the resource');
 	for (const k of ['areaServed', 'knowsAbout', 'email', 'slogan', 'logo', 'brand', 'contactPoint']) assert.ok(!(k in web), k);
 	assert.ok(!graph.some((n) => n['@type'] === 'Organization'));
 	assert.ok(!('parentOrganization' in web));
