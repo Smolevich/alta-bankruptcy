@@ -31,18 +31,25 @@ test('slug is the same for every language of a page', () => {
 	assert.equal(pageSlug('vyplata', 'ru'), 'vyplata');
 });
 
-test('organization is tied to the person only, with no parent, email or phone', () => {
-	const org = jsonLd({ lang: 'en', slug: 'index', title: 't', description: 'd' })['@graph'][0];
-	assert.equal(org['@type'], 'Organization');
-	assert.deepEqual(org.founder, { '@id': ['https:/', 'smolevich.com', '#person'].join('/') });
-	for (const k of ['parentOrganization', 'email', 'telephone']) assert.ok(!(k in org), k);
-	assert.deepEqual(org.areaServed, [{ '@type': 'Country', name: 'Serbia' }, 'Worldwide']);
-	assert.equal(org.alternateName.length, 2);
+test('the project is a WebSite by the person, with no organization node or parent', () => {
+	const graph = jsonLd({ lang: 'en', slug: 'index', title: 't', description: 'd' })['@graph'];
+	const web = graph[0];
+	const person = { '@id': ['https:/', 'smolevich.com', '#person'].join('/') };
+	assert.equal(web['@type'], 'WebSite');
+	assert.deepEqual(web.creator, person);
+	assert.deepEqual(web.publisher, person);
+	assert.ok(!graph.some((n) => n['@type'] === 'Organization'));
+	assert.ok(!('parentOrganization' in web));
+	assert.equal(web.alternateName.length, 2);
 });
 
-test('inner pages get only a WebPage node; home pages get all three', () => {
+test('the schema description is permanent: no payout sums or dates', () => {
+	for (const l of Object.values(site.langs)) assert.doesNotMatch(l.schemaDescription, /€|\d{2}\.\d{2}\.\d{4}/);
+});
+
+test('inner pages get only a WebPage node; home pages also get the WebSite', () => {
 	assert.equal(jsonLd({ lang: 'sr-Latn', slug: 'vyplata', title: 't', description: 'd' })['@graph'].length, 1);
-	assert.equal(jsonLd({ lang: 'ru', slug: 'index', title: 't', description: 'd' })['@graph'].length, 3);
+	assert.equal(jsonLd({ lang: 'ru', slug: 'index', title: 't', description: 'd' })['@graph'].length, 2);
 	assert.equal(jsonLd({ lang: 'ru', slug: 'novosti', title: 't', description: 'd' })['@graph'][0]['@type'], 'CollectionPage');
 });
 

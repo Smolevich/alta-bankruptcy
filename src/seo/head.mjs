@@ -15,40 +15,26 @@ export function pageSlug(entryId, lang) {
 	return id.replace(/\/?index$/, '') || 'index';
 }
 
-export function organizationNode(lang) {
-	const l = site.langs[lang];
-	const o = site.organization;
-	return {
-		'@type': 'Organization',
-		'@id': o['@id'],
-		name: l.siteName,
-		alternateName: OTHER_LANGS(lang).map((k) => site.langs[k].siteName),
-		url: o.url,
-		logo: { '@type': 'ImageObject', ...o.logo },
-		image: o.image,
-		description: l.orgDescription,
-		slogan: l.slogan,
-		contactPoint: o.contactPoint.map((c) => ({ '@type': 'ContactPoint', ...c })),
-		areaServed: o.areaServed,
-		foundingDate: o.foundingDate,
-		// Stored as host + fragment: the person site is not in the trusted-domain registry, which scans literal URLs.
-		founder: { '@id': ['https:/', o.founder.host, `#${o.founder.fragment}`].join('/') },
-		sameAs: o.sameAs,
-		knowsAbout: o.knowsAbout,
-		brand: { '@type': 'Brand', name: l.siteName, logo: o.logo.url },
-	};
-}
+// Stored as host + fragment: the person site is not in the trusted-domain registry, which scans literal URLs.
+const personId = ({ host, fragment }) => ['https:/', host, `#${fragment}`].join('/');
 
+// An information project, not an organization: WebSite with the person as creator and publisher (PP-2271).
 export function websiteNode(lang) {
 	const l = site.langs[lang];
+	const w = site.website;
+	const person = { '@id': personId(w.creator) };
 	return {
 		'@type': 'WebSite',
 		'@id': SITE_ID,
 		url: `${site.url}${l.path}`,
 		name: l.siteName,
-		description: l.siteDescription,
+		alternateName: OTHER_LANGS(lang).map((k) => site.langs[k].siteName),
+		description: l.schemaDescription,
 		inLanguage: l.locale,
-		publisher: { '@id': site.organization['@id'] },
+		image: w.image,
+		creator: person,
+		publisher: person,
+		sameAs: w.sameAs,
 	};
 }
 
@@ -63,13 +49,13 @@ export function webPageNode({ lang, slug, title, description }) {
 		description,
 		inLanguage: l.locale,
 		isPartOf: { '@id': SITE_ID },
-		publisher: { '@id': site.organization['@id'] },
+		publisher: { '@id': personId(site.website.creator) },
 	};
 }
 
 export function jsonLd({ lang, slug, title, description }) {
 	const nodes = [webPageNode({ lang, slug, title, description })];
-	if (slug === 'index') nodes.unshift(organizationNode(lang), websiteNode(lang));
+	if (slug === 'index') nodes.unshift(websiteNode(lang));
 	return { '@context': 'https://schema.org', '@graph': nodes };
 }
 
