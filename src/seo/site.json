@@ -42,8 +42,17 @@
       "fragment": "person"
     },
     "sameAs": [
-      "https://github.com/Smolevich/alta-bankruptcy",
       "https://t.me/altabank_closed"
+    ],
+    "spatialCoverage": {
+      "@type": "Country",
+      "name": "Serbia"
+    },
+    "about": [
+      "ALTA banka bankruptcy",
+      "Deposit insurance in Serbia",
+      "Claims in bank bankruptcy",
+      "Payouts at Banka Poštanska štedionica"
     ]
   },
   "pages": {

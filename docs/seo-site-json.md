@@ -7,7 +7,7 @@ All site-level SEO values live in `src/seo/site.json`; nothing else in the repo 
 | `url`, `verification` | site origin, Bing verification tag |
 | `ogImage`, `twitterCard` | `og:image` (+ width/height), `twitter:image`, `twitter:card` |
 | `langs.<ru, en, sr-Latn>` | per language: path, locale, site name, site description, JSON-LD description (`schemaDescription`, permanent: no sums or dates), `og:image:alt` |
-| `website` | JSON-LD `WebSite` extras: image, creator (also publisher), `sameAs` |
+| `website` | JSON-LD `WebSite` extras: image, creator (also author and publisher), `sameAs` (no source-code repos), `spatialCoverage`, `about` topics |
 | `pages` | JSON-LD type per page slug (`default` is `WebPage`, news and cases are `CollectionPage`) |
 
 Generation: `src/route-data.ts` (Starlight route middleware) calls `src/seo/head.mjs`, which builds the head tags
