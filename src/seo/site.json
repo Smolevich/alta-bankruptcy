@@ -1,0 +1,60 @@
+{
+  "url": "https://alta.smolevich.com",
+  "verification": { "msvalidate.01": "F904AA02101BD3884A4A984CD73C8E57" },
+  "twitterCard": "summary_large_image",
+  "ogImage": { "url": "https://alta.smolevich.com/og.png", "width": 1200, "height": 630 },
+  "langs": {
+    "ru": {
+      "path": "/",
+      "locale": "ru",
+      "siteName": "Вкладчики ALTA: что дальше",
+      "siteDescription": "Справочник для вкладчиков банка ALTA (Сербия), у которых на счетах больше 50 000 €: стадия процедуры, сроки, требование в банкротстве, официальные новости.",
+      "orgDescription": "Некоммерческий открытый справочник для вкладчиков банка ALTA banka (Сербия), лицензия которого отозвана 30.10.2026: страховая выплата до 50 000 € в Banka Poštanska štedionica, требование в суд сверх 50 000 €, места выплаты, образцы требований, официальные источники.",
+      "slogan": "Нет источника — нет правки",
+      "ogAlt": "Вкладчики ALTA: что дальше. Страховая выплата, требование сверх 50 000 € и сроки"
+    },
+    "en": {
+      "path": "/en/",
+      "locale": "en",
+      "siteName": "ALTA depositors: what's next",
+      "siteDescription": "A guide for depositors of ALTA bank (Serbia) with more than €50,000 on their accounts: procedure stage, deadlines, the claim in bankruptcy, official news.",
+      "orgDescription": "Non-commercial open guide for depositors of ALTA banka (Serbia), whose licence was revoked on 30.10.2026: the insured payout of up to €50,000 at Banka Poštanska štedionica, the court claim above €50,000, payout locations, sample claims, with official sources.",
+      "slogan": "No source, no edit",
+      "ogAlt": "ALTA depositors: what’s next. Insurance payout, claim above €50,000 and deadlines"
+    },
+    "sr-Latn": {
+      "path": "/sr/",
+      "locale": "sr-Latn",
+      "siteName": "Štediše ALTA banke: šta dalje",
+      "siteDescription": "Vodič za štediše ALTA banke (Srbija) sa više od 50.000 € na računima: faza postupka, rokovi, prijava potraživanja u stečaju, zvanične vesti.",
+      "orgDescription": "Nekomercijalni otvoreni vodič za štediše ALTA banke (Srbija) kojoj je licenca oduzeta 30.10.2026: isplata osiguranog iznosa do 50.000 € u Banci Poštanskoj štedionici, potraživanje sudu iznad 50.000 €, mesta isplate, primeri prijava, sa zvaničnim izvorima.",
+      "slogan": "Nema izvora, nema izmene",
+      "ogAlt": "Štediše ALTA banke: šta dalje. Isplata osiguranog iznosa, potraživanje iznad 50.000 € i rokovi"
+    }
+  },
+  "organization": {
+    "@id": "https://alta.smolevich.com/#org",
+    "url": "https://alta.smolevich.com/",
+    "logo": { "url": "https://alta.smolevich.com/apple-touch-icon.png", "width": 180, "height": 180 },
+    "image": "https://alta.smolevich.com/og.png",
+    "contactPoint": [
+      { "contactType": "corrections", "url": "https://alta.smolevich.com/pomoch/" },
+      { "contactType": "community chat", "url": "https://t.me/Altadef50k" }
+    ],
+    "areaServed": [{ "@type": "Country", "name": "Serbia" }, "Worldwide"],
+    "foundingDate": "2026-11-01",
+    "founder": { "@id": "https://smolevich.com/#person" },
+    "sameAs": ["https://github.com/Smolevich/alta-bankruptcy", "https://t.me/altabank_closed"],
+    "knowsAbout": [
+      "ALTA banka bankruptcy",
+      "Deposit insurance in Serbia",
+      "Claims in bank bankruptcy",
+      "Payouts at Banka Poštanska štedionica"
+    ]
+  },
+  "pages": {
+    "default": { "schemaType": "WebPage" },
+    "novosti": { "schemaType": "CollectionPage" },
+    "kejsy": { "schemaType": "CollectionPage" }
+  }
+}
