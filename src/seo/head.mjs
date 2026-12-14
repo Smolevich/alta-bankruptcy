@@ -86,6 +86,7 @@ export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnR
 			meta('name', 'twitter:image', img.url),
 		);
 	}
+	head.push({ tag: 'link', attrs: { rel: 'describedby', href: `${site.url}/llms.txt` } });
 	head.push({
 		tag: 'script',
 		attrs: { type: 'application/ld+json' },
