@@ -137,9 +137,12 @@ def test_app_refuses_to_start_without_salt(tmp_path) -> None:
         create_app(data_dir=tmp_path, admin_token=TOKEN, ip_salt="")
 
 
-def test_form_pages_carry_the_analytics_beacon(client) -> None:
-    assert 'data-cf-beacon=\'{"token": "fe16933a65524594b31524da4c01f99c"}\'' in client.get("/").text
-    assert "data-cf-beacon" in client.get("/account").text
+# Visits are counted by the site's own traffic beacon; the Cloudflare Web Analytics counter is off (PP-2271).
+@pytest.mark.parametrize("path", ["/", "/account"])
+def test_form_pages_carry_no_cloudflare_web_analytics(client, path) -> None:
+    html = client.get(path).text
+    assert "beacon.min.js" not in html
+    assert "data-cf-beacon" not in html
 
 
 def test_form_pages_link_the_site_favicon(client) -> None:
