@@ -2,7 +2,7 @@
 // Built from the rendered pages in dist/ like llms-full.txt, so components, FAQ answers and sources read
 // exactly as on the page. Which pages get a twin is decided once, in route-data.ts: a page whose <head>
 // links a text/markdown alternate gets the file, every other page (404, noindex) gets neither.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fromHtml } from 'hast-util-from-html';
 import { select } from 'hast-util-select';
@@ -69,8 +69,10 @@ function contentFiles(docsDir) {
 export function writeMarkdownMirrors({ distDir, docsDir, log = console.log }) {
 	let count = 0;
 	for (const file of contentFiles(docsDir)) {
-		const html = readFileSync(join(distDir, pagePath(file), 'index.html'), 'utf8');
-		const mirror = pageMirror({ file, src: readFileSync(join(docsDir, file), 'utf8'), html });
+		const htmlFile = join(distDir, pagePath(file), 'index.html');
+		// A draft is not built, so it has nothing to mirror.
+		if (!existsSync(htmlFile)) continue;
+		const mirror = pageMirror({ file, src: readFileSync(join(docsDir, file), 'utf8'), html: readFileSync(htmlFile, 'utf8') });
 		if (!mirror) continue;
 		const target = join(distDir, mirror.path);
 		mkdirSync(dirname(target), { recursive: true });
