@@ -22,7 +22,9 @@ dates in the sitemap crawlers could not tell fresh pages from old ones. #175 not
 - Page descriptions carry the key date or figure that is already on the page and sourced (#174).
 - Sitemap `lastmod` comes from the page `checked` date (#174); CI requires a `lastmod` on every Astro
   page.
-- `llms.txt` is built and checked in CI (language sections, `/account/stats` listed) (#174, `ci.yml`).
+- `llms.txt` is built and checked in CI (one English version with links to the Russian and Serbian pages, `/account/stats` listed) (#174, `ci.yml`).
+- `llms-full.txt` is generated after the build from the English pages in the sitemap (`src/llms.mjs`); noindex pages stay out.
+- `robots.txt` carries `Content-Signal: search=yes, ai-input=yes`; `ai-train` is not declared.
 - `/account/stats` is indexable with an answer on top, canonical link and en/sr redirects (#175).
 - Pages without a trailing slash redirect permanently (#180).
 

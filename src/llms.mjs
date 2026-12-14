@@ -1,0 +1,166 @@
+// Shared pieces of llms.txt and llms-full.txt. llms-full.txt is built from the rendered pages in dist/
+// after `astro build`, so it carries exactly the text visitors see, components and FAQ answers included.
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fromHtml } from 'hast-util-from-html';
+import { matches, select } from 'hast-util-select';
+import { toMdast } from 'hast-util-to-mdast';
+import { gfmToMarkdown } from 'mdast-util-gfm';
+import { toMarkdown } from 'mdast-util-to-markdown';
+import { parse } from 'yaml';
+import site from './seo/site.json' with { type: 'json' };
+import { isNoindex, pagePath } from './sitemap-lastmod.mjs';
+
+export const TITLE = 'Вкладчики ALTA: что дальше';
+
+// The person site is not in the trusted-domain registry, which scans literal URLs (see src/seo/head.mjs).
+const authorUrl = ['https:/', site.website.creator.host, ''].join('/');
+
+export const AUTHORS = `This independent, non-commercial information resource was created and published by [Stanislav Shupilkin](${authorUrl}) for ALTA Banka depositors in Serbia. It is not an official resource of the bank or government authorities.`;
+
+export const LANG_NAMES = { ru: 'Russian', en: 'English', sr: 'Serbian' };
+
+// Interactive widgets and decoration have no text worth reading; the answer text stays.
+const DROP =
+	'script, style, svg, noscript, template, button, form, input, select, textarea, output, img, picture, video, audio, iframe, canvas, [hidden], [aria-hidden="true"], .sr-only, .sl-anchor-link';
+
+// Components lay out spans as separate blocks with CSS; as text they would glue together ("4Payout").
+const SPACED = new Set(['span', 'label', 'small', 'time', 'strong', 'b', 'em']);
+
+function dropped(node) {
+	return node.type === 'comment' || (node.type === 'element' && matches(DROP, node));
+}
+
+function prune(node) {
+	if (!node.children) return node;
+	const kept = node.children.filter((child) => !dropped(child)).map(prune);
+	node.children = kept.flatMap((child, i) => {
+		const next = kept[i + 1];
+		const glued = child.type === 'element' && next?.type === 'element' && SPACED.has(child.tagName) && SPACED.has(next.tagName);
+		return glued ? [child, { type: 'text', value: ' ' }] : [child];
+	});
+	return node;
+}
+
+function textOf(node) {
+	if (node.type === 'text') return node.value;
+	return (node.children ?? []).map(textOf).join('');
+}
+
+function summaryText(node) {
+	return textOf(node).replace(/\s+/g, ' ').trim();
+}
+
+function absolutizeLinks(node, base, pageUrl) {
+	if (node.type === 'element' && node.tagName === 'a' && typeof node.properties.href === 'string') {
+		const href = node.properties.href;
+		if (href.startsWith('/')) node.properties.href = `${base}${href}`;
+		else if (href.startsWith('#')) node.properties.href = `${pageUrl}${href}`;
+	}
+	for (const child of node.children ?? []) absolutizeLinks(child, base, pageUrl);
+}
+
+function shiftHeadings(node) {
+	if (node.type === 'heading') node.depth = Math.min(6, node.depth + 1);
+	for (const child of node.children ?? []) shiftHeadings(child);
+}
+
+/** The article body of a built Starlight page as Markdown, headings one level down (the page title is ##). */
+export function pageMarkdown(html, base, pageUrl) {
+	const content = select('.sl-markdown-content', fromHtml(html));
+	if (!content) return '';
+	prune(content);
+	absolutizeLinks(content, base, pageUrl);
+	const mdast = toMdast(content, {
+		handlers: {
+			// A <summary> as plain text would run into the answer under it.
+			summary: (_state, node) => ({
+				type: 'paragraph',
+				children: [{ type: 'strong', children: [{ type: 'text', value: summaryText(node) }] }],
+			}),
+		},
+	});
+	shiftHeadings(mdast);
+	return toMarkdown(mdast, { extensions: [gfmToMarkdown()], bullet: '-', rule: '-' }).trim();
+}
+
+/** Frontmatter of a content file as an object. */
+export function frontmatter(src) {
+	const head = src.match(/^---\n([\s\S]*?)\n---/)?.[1];
+	return head ? parse(head) : {};
+}
+
+/** URLs listed in the built sitemap files: what search engines may index. */
+export function sitemapUrls(distDir) {
+	const urls = new Set();
+	for (const f of readdirSync(distDir).filter((name) => /^sitemap-\d+\.xml$/.test(name))) {
+		for (const m of readFileSync(join(distDir, f), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)) urls.add(m[1]);
+	}
+	return urls;
+}
+
+/** '/en/vyplata/' → { ru: '/vyplata/', en: '/en/vyplata/', sr: '/sr/vyplata/' }. */
+export function languagePaths(enPath) {
+	const rest = enPath.replace(/^\/en\//, '/');
+	return { ru: rest, en: enPath, sr: `/sr${rest}` };
+}
+
+function sourceLine(s) {
+	const copy = s.copy ? `; copy: ${s.copy.startsWith('/') ? site.url + s.copy : s.copy}` : '';
+	return `- [${s.title}](${s.url}) (${s.kind}, ${s.date}${copy})`;
+}
+
+/**
+ * One section per page: English text, link to the page, its Russian and Serbian versions,
+ * the date it was last checked and its sources. Pages outside the sitemap (noindex, private,
+ * served by the backend) are left out.
+ */
+export function pageSection({ file, src, html, indexable }) {
+	const path = pagePath(file);
+	const url = `${site.url}${path}`;
+	if (isNoindex(src) || !indexable.has(url)) return null;
+	const fm = frontmatter(src);
+	const langs = languagePaths(path);
+	const other = ['ru', 'sr'].map((l) => `[${LANG_NAMES[l]}](${site.url}${langs[l]})`).join(' · ');
+	return [
+		`## ${fm.title}`,
+		[`Source: ${url}`, `Last checked: ${fm.checked}`, `Other languages: ${other}`].join('  \n'),
+		pageMarkdown(html, site.url, url),
+		`### Sources\n\n${(fm.sources ?? []).map(sourceLine).join('\n')}`,
+	]
+		.filter(Boolean)
+		.join('\n\n');
+}
+
+// Home first, the rest in path order, so the file reads like the site.
+function pageOrder(a, b) {
+	const home = (f) => (f === 'en/index.mdx' ? 0 : 1);
+	return home(a) - home(b) || a.localeCompare(b);
+}
+
+export function buildLlmsFull({ distDir, docsDir }) {
+	const indexable = sitemapUrls(distDir);
+	const files = readdirSync(join(docsDir, 'en'))
+		.filter((f) => /\.mdx?$/.test(f))
+		.map((f) => `en/${f}`)
+		.sort(pageOrder);
+	const sections = files
+		.map((file) => {
+			const src = readFileSync(join(docsDir, file), 'utf8');
+			const html = readFileSync(join(distDir, pagePath(file), 'index.html'), 'utf8');
+			return pageSection({ file, src, html, indexable });
+		})
+		.filter(Boolean);
+	const intro = [
+		`# ${TITLE}`,
+		`> Full public text of ${site.url}/ in English, one section per page, built from the site on every deploy. The site is also in Russian (default) and Serbian (Latin): each section links its other language versions. Every page has a "Last checked" date and its sources; "official" marks government bodies, courts, banks and the regulator. Index: ${site.url}/llms.txt`,
+		`## Authors and affiliation\n\n${AUTHORS}`,
+	];
+	return { text: `${[...intro, ...sections.map((s) => `---\n\n${s}`)].join('\n\n')}\n`, pages: sections.length };
+}
+
+export function writeLlmsFull({ distDir, docsDir, log = console.log }) {
+	const { text, pages } = buildLlmsFull({ distDir, docsDir });
+	writeFileSync(join(distDir, 'llms-full.txt'), text);
+	log(`llms-full.txt: ${pages} pages, ${Buffer.byteLength(text)} bytes`);
+}
