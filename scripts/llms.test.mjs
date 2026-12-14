@@ -75,6 +75,18 @@ test('spans laid out as blocks do not glue into one word', () => {
 	assert.equal(md, '4 Payout');
 });
 
+test('a word next to a span laid out as a block does not glue to it', () => {
+	const md = pageMarkdown(page('<p>Loans to customers<span class="assets-note">What people owe the bank.</span></p>'), BASE, `${BASE}/en/`);
+	assert.equal(md, 'Loans to customers What people owe the bank.');
+	const after = pageMarkdown(page('<p><span>Label</span>value</p>'), BASE, `${BASE}/en/`);
+	assert.equal(after, 'Label value');
+});
+
+test('inline emphasis keeps its punctuation and existing spaces', () => {
+	const md = pageMarkdown(page('<p>Ask <strong>AOD</strong>, then wait.</p>'), BASE, `${BASE}/en/`);
+	assert.equal(md, 'Ask **AOD**, then wait.');
+});
+
 test('links print as [text](url), never as <url> autolinks or with empty text', () => {
 	const md = pageMarkdown(
 		page('<p>Write to <a href="mailto:info@example.com">info@example.com</a>.</p><p><a href="/img/a.webp" title="Click to enlarge"><img src="/img/a.webp"></a></p>'),
