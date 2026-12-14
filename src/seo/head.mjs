@@ -63,9 +63,9 @@ export function webPageNode({ lang, slug, title, description }) {
 		inLanguage: site.langs[lang].locale,
 		isPartOf: { '@id': SITE_ID },
 	};
-	// An AboutPage tells who makes the site and by which rules, so its subject is the WebSite itself.
-	if (page.schemaType === 'AboutPage') node.about = { '@id': SITE_ID };
-	else if (page.about) node.about = page.about.map((name) => ({ '@type': 'Thing', name }));
+	// Topics are inline Things: an @id here would have to resolve in this page's graph, and inner pages
+	// carry no WebSite node (isPartOf already names the site).
+	if (page.about) node.about = page.about.map((name) => ({ '@type': 'Thing', name }));
 	return node;
 }
 

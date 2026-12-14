@@ -17,8 +17,9 @@ and `description` in Russian, the en/sr names and the domain in `alternateName`,
 `WebPage.isPartOf` points to it (PP-2294). A page with its own `og:image` in frontmatter keeps it.
 
 The page node (PP-2295) has only `@type`, `@id` (`<canonical>#webpage`), `url` (= canonical), `name` (frontmatter
-title), `description` (frontmatter description), `inLanguage` (the page locale, a string), `isPartOf` and `about`.
-The `AboutPage` is about the `WebSite` itself. No `mainEntity` (FAQ blocks are separate nodes without an `@id`), no
+title), `description` (frontmatter description), `inLanguage` (the page locale, a string), `isPartOf` and `about` (inline topics).
+The `AboutPage` (`/pomoch/`) has no `about`: `isPartOf` already names the site, and an `@id` reference has to
+resolve in the page's own graph, which has no `WebSite` node on inner pages. No `mainEntity` (FAQ blocks are separate nodes without an `@id`), no
 `primaryImageOfPage` (og images are social cards), no `breadcrumb` (no BreadcrumbList), no `dateModified`.
 `/account/stats` is rendered by the backend (`backend/src/`), not by this generator.
 
