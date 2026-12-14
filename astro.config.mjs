@@ -11,6 +11,7 @@ import rehypeHeadingIds from './src/rehype-heading-ids.mjs';
 import rehypeNbspPercent from './src/rehype-nbsp-percent.mjs';
 import { lastmodByPath, noindexPaths } from './src/sitemap-lastmod.mjs';
 import { writeLlmsFull } from './src/llms.mjs';
+import { writeMarkdownMirrors } from './src/markdown-mirrors.mjs';
 
 const SITE = 'https://alta.smolevich.com';
 const LASTMOD = lastmodByPath('./src/content/docs', './src/content/news');
@@ -140,6 +141,13 @@ export default defineConfig({
 			hooks: {
 				'astro:build:done': ({ dir, logger }) =>
 					writeLlmsFull({ distDir: fileURLToPath(dir), docsDir: './src/content/docs', log: (m) => logger.info(m) }),
+			},
+		},
+		{
+			name: 'markdown-mirrors',
+			hooks: {
+				'astro:build:done': ({ dir, logger }) =>
+					writeMarkdownMirrors({ distDir: fileURLToPath(dir), docsDir: './src/content/docs', log: (m) => logger.info(m) }),
 			},
 		},
 	],

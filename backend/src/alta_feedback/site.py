@@ -42,6 +42,9 @@ EDGE_CACHE = "max-age=86400"
 # the manifest can be pointed at another one, hence a day, not immutable.
 ARCHIVE_CACHE = "public, max-age=86400"
 CONDITIONAL_HEADERS = {b"if-none-match", b"if-modified-since"}
+# The Markdown twins of the pages (/vyplata.md): set here rather than guessed from the host's mime database,
+# which may not know .md or leave out the charset agents need for Cyrillic and Serbian Latin.
+MARKDOWN_TYPE = "text/markdown; charset=utf-8"
 
 
 def without_conditionals_on_range(scope: Scope) -> Scope:
@@ -71,6 +74,8 @@ class SiteFiles(StaticFiles):
             # move signals to the slash variant rather than treat it as temporary.
             response.status_code = 308
         response.headers["Content-Security-Policy"] = PDF_CSP if path.endswith(".pdf") else SITE_CSP
+        if path.endswith(".md") and response.status_code == 200:
+            response.headers["Content-Type"] = MARKDOWN_TYPE
         hashed = path.startswith("_astro/")
         cache = IMMUTABLE if hashed and response.status_code == 200 else REVALIDATE
         response.headers["Cache-Control"] = cache

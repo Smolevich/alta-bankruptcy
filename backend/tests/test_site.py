@@ -11,6 +11,7 @@ def site(tmp_path):
     (root / "trebovanie").mkdir()
     (root / "index.html").write_text("<h1>Справочник</h1>", encoding="utf-8")
     (root / "trebovanie" / "index.html").write_text("<h1>Требование</h1>", encoding="utf-8")
+    (root / "trebovanie.md").write_text("# Требование\n", encoding="utf-8")
     (root / "404.html").write_text("<h1>Нет такой страницы</h1>", encoding="utf-8")
     (root / "_astro" / "app.abc123.js").write_text("1", encoding="utf-8")
     (root / "map").mkdir()
@@ -63,6 +64,13 @@ def test_site_csp_allows_own_scripts_and_wasm_search(client) -> None:
 
 def test_form_csp_is_not_loosened_by_the_site(client) -> None:
     assert "unsafe-inline" not in client.get("/fix").headers["content-security-policy"].split("style-src")[0]
+
+
+def test_markdown_twin_of_a_page_is_served_as_utf8_markdown(client) -> None:
+    response = client.get("/trebovanie.md")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "text/markdown; charset=utf-8"
+    assert response.text == "# Требование\n"
 
 
 def test_hashed_assets_are_cached_and_pages_are_not(client) -> None:

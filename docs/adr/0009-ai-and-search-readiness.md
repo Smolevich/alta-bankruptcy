@@ -24,6 +24,8 @@ dates in the sitemap crawlers could not tell fresh pages from old ones. #175 not
   page.
 - `llms.txt` is built and checked in CI (one English version with links to the Russian and Serbian pages, `/account/stats` listed) (#174, `ci.yml`).
 - `llms-full.txt` is generated after the build from the English pages in the sitemap (`src/llms.mjs`); noindex pages stay out.
+- Every indexable page in all three languages has a Markdown twin (`/vyplata/` → `/vyplata.md`, a language home → `/en/index.md`) built from the rendered page (`src/markdown-mirrors.mjs`) and linked from its `<head>` as an absolute `rel="alternate" type="text/markdown"`; the 404 and noindex pages get neither. `/account/stats` is rendered by the backend from live data and has no twin. The backend serves `.md` as `text/markdown; charset=utf-8` (`site.py`).
+- Pages carry no `generator` meta tags (`src/route-data.ts`).
 - `robots.txt` carries `Content-Signal: search=yes, ai-input=yes`; `ai-train` is not declared.
 - `/account/stats` is indexable with an answer on top, canonical link and en/sr redirects (#175).
 - Pages without a trailing slash redirect permanently (#180).

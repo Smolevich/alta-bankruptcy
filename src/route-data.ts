@@ -1,5 +1,6 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
-import { buildHead, modernizeFavicon, pageSlug, twitterCard } from './seo/head.mjs';
+import { buildHead, modernizeFavicon, pageSlug, pageUrl, twitterCard } from './seo/head.mjs';
+import { markdownLink } from './markdown-mirrors.mjs';
 
 // All site-level SEO values live in src/seo/site.json (docs/seo-site-json.md).
 // Starlight links the site title to "/en" and "/sr"; the server answers those with a 307 to the
@@ -13,9 +14,13 @@ export const onRequest = defineRouteMiddleware((context) => {
 	// The 404 page is not indexable, so it gets no robots standard either.
 	const hasOwnRobots = route.entry.id === '404' || route.head.some((h) => h.tag === 'meta' && h.attrs?.name === 'robots');
 	const { title, description } = route.entry.data as { title: string; description?: string };
-	route.head.push(
-		...buildHead({ lang: route.lang, slug: pageSlug(route.entry.id, route.lang), title, description, hasOwnImage, hasOwnRobots }),
-	);
+	const slug = pageSlug(route.entry.id, route.lang);
+	route.head.push(...buildHead({ lang: route.lang, slug, title, description, hasOwnImage, hasOwnRobots }));
+	// A Markdown twin only for pages search engines may index: not the 404, not a noindex page.
+	const closed = route.head.some((h) => h.tag === 'meta' && h.attrs?.name === 'robots' && String(h.attrs.content).includes('noindex'));
+	if (route.entry.id !== '404' && !closed) route.head.push(markdownLink(pageUrl(route.lang, slug)));
+	// The generator tags advertise the exact Astro and Starlight versions and nothing reads them.
+	route.head = route.head.filter((h) => !(h.tag === 'meta' && h.attrs?.name === 'generator'));
 	modernizeFavicon(route.head);
 	const card = route.head.find((h) => h.tag === 'meta' && h.attrs?.name === 'twitter:card');
 	if (card?.attrs) card.attrs.content = twitterCard;
