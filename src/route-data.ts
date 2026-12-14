@@ -21,6 +21,8 @@ export const onRequest = defineRouteMiddleware((context) => {
 	if (route.entry.id !== '404' && !closed) route.head.push(markdownLink(pageUrl(route.lang, slug)));
 	// The generator tags advertise the exact Astro and Starlight versions and nothing reads them.
 	route.head = route.head.filter((h) => !(h.tag === 'meta' && h.attrs?.name === 'generator'));
+	// Starlight adds <link rel="sitemap">; the sitemap is announced in robots.txt only, the same way on every site.
+	route.head = route.head.filter((h) => !(h.tag === 'link' && h.attrs?.rel === 'sitemap'));
 	modernizeFavicon(route.head);
 	const card = route.head.find((h) => h.tag === 'meta' && h.attrs?.name === 'twitter:card');
 	if (card?.attrs) card.attrs.content = twitterCard;
