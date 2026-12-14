@@ -2,5 +2,7 @@ User-agent: *
 Allow: /
 # Cloudflare подменяет e-mail ссылкой /cdn-cgi/l/email-protection, у краулера это 404.
 Disallow: /cdn-cgi/
+# Search and AI answers may use the public content; ai-train is not declared.
+Content-Signal: search=yes, ai-input=yes
 
 Sitemap: https://alta.smolevich.com/sitemap-index.xml
