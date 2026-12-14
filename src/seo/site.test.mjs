@@ -220,10 +220,10 @@ test('the page node is in the page language as a string, never the list of site 
 	}
 });
 
-test('the page about the site is an AboutPage whose subject is the WebSite', () => {
+test('the page about the site is an AboutPage with no about: isPartOf already names the site', () => {
 	const node = jsonLd({ lang: 'sr-Latn', slug: 'pomoch', title: 't', description: 'd' })['@graph'][0];
 	assert.equal(node['@type'], 'AboutPage');
-	assert.deepEqual(node.about, { '@id': `${site.url}/#website` });
+	assert.ok(!('about' in node));
 });
 
 test('page topics are taken only from the site topics, a page without topics has no about', () => {
@@ -261,9 +261,11 @@ test('built pages: exactly one page node that matches the page head (needs npm r
 		assert.equal(page.inLanguage, html.match(/<html lang="([^"]+)"/)[1], file);
 		assert.deepEqual(page.isPartOf, { '@id': `${site.url}/#website` }, file);
 		assert.equal(page.name, unescapeHtml(html.match(/<title>(.*?) \|/)[1]), file);
-		const known = new Set([`${site.url}/#website`, ...nodes.map((n) => n['@id']).filter(Boolean)]);
-		const refs = [...JSON.stringify(page).matchAll(/"@id":"([^"]+)"/g)].map((m) => m[1]).filter((id) => id !== page['@id']);
-		for (const id of refs) assert.ok(known.has(id), `${file}: ${id}`);
+		// isPartOf is the only reference allowed to point outside the page graph: inner pages have no WebSite node.
+		const defined = new Set(nodes.map((n) => n['@id']).filter(Boolean));
+		const { isPartOf, '@id': own, ...rest } = page;
+		const refs = [...JSON.stringify(rest).matchAll(/"@id":"([^"]+)"/g)].map((m) => m[1]);
+		for (const id of refs) assert.ok(defined.has(id), `${file}: ${id} is not defined in the page graph`);
 		assert.ok(!('dateModified' in page), file);
 	}
 });
