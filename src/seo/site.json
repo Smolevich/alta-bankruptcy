@@ -4,6 +4,9 @@
     "msvalidate.01": "F904AA02101BD3884A4A984CD73C8E57"
   },
   "twitterCard": "summary_large_image",
+  "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+  "themeColor": "#fbf8f0",
+  "author": "Stanislav Shupilkin",
   "ogImage": {
     "url": "https://alta.smolevich.com/og.png",
     "width": 1200,

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import site from './site.json' with { type: 'json' };
-import { pageSlug, jsonLd, buildHead } from './head.mjs';
+import { pageSlug, jsonLd, buildHead, modernizeFavicon } from './head.mjs';
 
 const config = readFileSync('astro.config.mjs', 'utf8');
 
@@ -72,5 +72,27 @@ test('built pages carry the same tags (needs npm run build first)', { skip: !exi
 		assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image"/>'), file);
 		const url = `${site.url}${site.langs[l].path}#webpage`;
 		assert.ok(html.includes(`"@id":"${url}"`), file);
+	}
+});
+
+test('indexable pages get the shared robots standard, a page with its own noindex keeps it', () => {
+	const robots = (head) => head.filter((h) => h.attrs?.name === 'robots').map((h) => h.attrs.content);
+	const open = buildHead({ lang: 'ru', slug: 'x', title: 't', description: 'd', hasOwnImage: false });
+	assert.deepEqual(robots(open), [site.robots]);
+	const closed = buildHead({ lang: 'ru', slug: 'x', title: 't', description: 'd', hasOwnImage: false, hasOwnRobots: true });
+	assert.deepEqual(robots(closed), []);
+});
+
+test('Starlight shortcut icon becomes rel="icon"', () => {
+	const head = [{ tag: 'link', attrs: { rel: 'shortcut icon', href: '/favicon.svg', type: 'image/svg+xml' } }];
+	modernizeFavicon(head);
+	assert.deepEqual(head[0].attrs, { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml', sizes: 'any' });
+});
+
+test('built pages: one robots tag, noindex pages stay closed, no shortcut icon (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
+	for (const [file, content] of [['dist/index.html', site.robots], ['dist/kejsy/index.html', 'noindex, follow']]) {
+		const html = readFileSync(file, 'utf8');
+		assert.deepEqual([...html.matchAll(/<meta name="robots" content="([^"]*)"/g)].map((m) => m[1]), [content], file);
+		assert.ok(!html.includes('rel="shortcut icon"'), file);
 	}
 });

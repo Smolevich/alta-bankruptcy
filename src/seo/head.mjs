@@ -63,9 +63,11 @@ export function jsonLd({ lang, slug, title, description }) {
 }
 
 // hasOwnImage: the page sets og:image in frontmatter and keeps it.
-export function buildHead({ lang, slug, title, description, hasOwnImage }) {
+// hasOwnRobots: the page closes itself (noindex) in frontmatter; that restriction wins.
+export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnRobots = false }) {
 	const l = site.langs[lang] ?? site.langs.ru;
-	const head = [];
+	const head = [meta('name', 'theme-color', site.themeColor), meta('name', 'author', site.author)];
+	if (!hasOwnRobots) head.push(meta('name', 'robots', site.robots));
 	if (!hasOwnImage) {
 		const img = site.ogImage;
 		head.push(
@@ -85,3 +87,10 @@ export function buildHead({ lang, slug, title, description, hasOwnImage }) {
 }
 
 export const twitterCard = site.twitterCard;
+
+// Starlight emits the SVG favicon as the legacy rel="shortcut icon"; the shared standard is rel="icon".
+export function modernizeFavicon(head) {
+	for (const h of head) {
+		if (h.tag === 'link' && h.attrs?.rel === 'shortcut icon') Object.assign(h.attrs, { rel: 'icon', sizes: 'any' });
+	}
+}
