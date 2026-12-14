@@ -109,6 +109,15 @@ test('a page with its own og:image keeps it', () => {
 	assert.ok(dflt.some((h) => h.attrs?.property === 'og:image' && h.attrs.content === site.langs.ru.ogImage));
 });
 
+test('twitter:image is the same file as og:image in every language', () => {
+	for (const lang of Object.keys(site.langs)) {
+		const head = buildHead({ lang, slug: 'x', title: 't', description: 'd', hasOwnImage: false });
+		const content = (key, value) => head.find((h) => h.attrs?.[key] === value)?.attrs.content;
+		assert.equal(content('name', 'twitter:image'), content('property', 'og:image'), lang);
+		assert.equal(content('name', 'twitter:image'), site.langs[lang].ogImage, lang);
+	}
+});
+
 test('built pages carry the same tags (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
 	for (const [file, l] of [['dist/index.html', 'ru'], ['dist/en/index.html', 'en'], ['dist/sr/index.html', 'sr-Latn']]) {
 		const html = readFileSync(file, 'utf8');
@@ -117,6 +126,7 @@ test('built pages carry the same tags (needs npm run build first)', { skip: !exi
 		assert.ok(html.includes(`<meta property="og:locale" content="${site.langs[l].ogLocale}"/>`), file);
 		assert.equal([...html.matchAll(/property="og:locale:alternate"/g)].length, 2, file);
 		assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image"/>'), file);
+		assert.ok(html.includes(`<meta name="twitter:image" content="${site.langs[l].ogImage}"/>`), file);
 		const url = `${site.url}${site.langs[l].path}#webpage`;
 		assert.ok(html.includes(`"@id":"${url}"`), file);
 	}

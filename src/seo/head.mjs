@@ -84,8 +84,8 @@ export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnR
 			meta('property', 'og:image:width', img.width),
 			meta('property', 'og:image:height', img.height),
 			meta('property', 'og:image:alt', l.ogAlt),
-			// twitter:* was left out of the Open Graph pass (PP-2287): it keeps the original image.
-			meta('name', 'twitter:image', site.langs.ru.ogImage),
+			// Same file as og:image: X reads twitter:image first, so a Serbian or English page must not show the Russian card.
+			meta('name', 'twitter:image', l.ogImage),
 		);
 	}
 	head.push({ tag: 'link', attrs: { rel: 'describedby', href: `${site.url}/llms.txt` } });
