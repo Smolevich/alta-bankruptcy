@@ -95,4 +95,5 @@ test('built pages: one robots tag, noindex pages stay closed, no shortcut icon (
 		assert.deepEqual([...html.matchAll(/<meta name="robots" content="([^"]*)"/g)].map((m) => m[1]), [content], file);
 		assert.ok(!html.includes('rel="shortcut icon"'), file);
 	}
+	assert.ok(!readFileSync('dist/404.html', 'utf8').includes('name="robots"'));
 });

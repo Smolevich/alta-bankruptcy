@@ -10,7 +10,8 @@ export const onRequest = defineRouteMiddleware((context) => {
 
 	// Default preview image; a page that sets its own og:image in frontmatter keeps it.
 	const hasOwnImage = route.head.some((h) => h.tag === 'meta' && h.attrs?.property === 'og:image');
-	const hasOwnRobots = route.head.some((h) => h.tag === 'meta' && h.attrs?.name === 'robots');
+	// The 404 page is not indexable, so it gets no robots standard either.
+	const hasOwnRobots = route.entry.id === '404' || route.head.some((h) => h.tag === 'meta' && h.attrs?.name === 'robots');
 	const { title, description } = route.entry.data as { title: string; description?: string };
 	route.head.push(
 		...buildHead({ lang: route.lang, slug: pageSlug(route.entry.id, route.lang), title, description, hasOwnImage, hasOwnRobots }),
