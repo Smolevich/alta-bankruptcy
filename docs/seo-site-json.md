@@ -6,13 +6,15 @@ All site-level SEO values live in `src/seo/site.json`; nothing else in the repo 
 |---|---|
 | `url`, `verification` | site origin, Bing verification tag |
 | `ogImage`, `twitterCard` | `og:image:type`, `og:image:width`, `og:image:height` shared by all languages, `twitter:card` |
-| `langs.<ru, en, sr-Latn>` | per language: path, locale, `og:locale` (`ogLocale`, ll_CC), site name, site description, JSON-LD description (`schemaDescription`, permanent: no sums or dates), `og:image` (`ogImage`) and `og:image:alt` |
-| `website` | JSON-LD `WebSite` extras: image, creator (also author and publisher), `sameAs` (no source-code repos), `spatialCoverage`, `about` topics |
+| `langs.<ru, en, sr-Latn>` | per language: path, locale, `og:locale` (`ogLocale`, ll_CC), site name, site description, `og:image` (`ogImage`) and `og:image:alt` |
+| `website` | JSON-LD `WebSite`: one `description` in the main language (permanent: no sums or dates), image, creator (written as `author` and `publisher`), `sameAs` (no source-code repos), `spatialCoverage`, `about` topics |
 | `pages` | JSON-LD type per page slug (`default` is `WebPage`, news and cases are `CollectionPage`) |
 
 Generation: `src/route-data.ts` (Starlight route middleware) calls `src/seo/head.mjs`, which builds the head tags
 and the JSON-LD `@graph`. `astro.config.mjs` is not touched. Home pages (`/`, `/en/`, `/sr/`) get `WebSite`
-and `WebPage`; inner pages get `WebPage`. A page with its own `og:image` in frontmatter keeps it.
+and `WebPage`; inner pages get `WebPage`. `WebSite` is one node with the same `@id` and values in every language: `name`, `url`
+and `description` in Russian, the en/sr names and the domain in `alternateName`, all locales in `inLanguage`; every
+`WebPage.isPartOf` points to it (PP-2294). A page with its own `og:image` in frontmatter keeps it.
 
 Open Graph: Starlight writes `og:title`, `og:description`, `og:url` (= canonical) and `og:site_name`; `fixOpenGraph`
 sets `og:type` to `website` on home pages (`article` elsewhere), `og:locale` to `ru_RU`/`en_US`/`sr_RS` and adds one
@@ -26,7 +28,7 @@ so they have one source. The site title and description in `astro.config.mjs` ar
 the test checks they match the file.
 
 Decisions: the site is an information project, so JSON-LD has a `WebSite`, not an `Organization` (review PP-2271).
-Creator and publisher are the person node `#person` on smolevich.com, kept in the file as host + fragment because that
+Author and publisher are the person node `#person` on smolevich.com, kept in the file as host + fragment because that
 domain is not in the trusted-domain registry; no `parentOrganization`, no email, no phone.
 
 ## Test

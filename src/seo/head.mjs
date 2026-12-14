@@ -18,24 +18,25 @@ export function pageSlug(entryId, lang) {
 // Stored as host + fragment: the person site is not in the trusted-domain registry, which scans literal URLs.
 const personId = ({ host, fragment }) => ['https:/', host, `#${fragment}`].join('/');
 
-// An information project, not an organization: WebSite with the person as creator and publisher (PP-2271).
-export function websiteNode(lang) {
-	const l = site.langs[lang];
+// An information project, not an organization: WebSite with the person as author and publisher (PP-2271).
+// One node for the whole site (PP-2294): every language emits the same values under the same @id,
+// so name, url and description stay in the main language (ru) and the other names go to alternateName.
+export function websiteNode() {
+	const main = site.langs.ru;
 	const w = site.website;
 	const person = { '@id': personId(w.creator) };
 	return {
 		'@type': 'WebSite',
 		'@id': SITE_ID,
-		url: `${site.url}${l.path}`,
-		name: l.siteName,
-		alternateName: OTHER_LANGS(lang).map((k) => site.langs[k].siteName),
-		description: l.schemaDescription,
-		inLanguage: l.locale,
+		url: `${site.url}${main.path}`,
+		name: main.siteName,
+		alternateName: [...OTHER_LANGS('ru').map((k) => site.langs[k].siteName), new URL(site.url).host],
+		description: w.description,
+		inLanguage: Object.values(site.langs).map((l) => l.locale),
 		image: w.image,
 		spatialCoverage: w.spatialCoverage,
 		about: w.about.map((name) => ({ '@type': 'Thing', name })),
 		author: person,
-		creator: person,
 		publisher: person,
 		sameAs: w.sameAs,
 	};
@@ -64,7 +65,7 @@ export function webPageNode({ lang, slug, title, description }) {
 
 export function jsonLd({ lang, slug, title, description }) {
 	const nodes = [webPageNode({ lang, slug, title, description })];
-	if (slug === 'index') nodes.unshift(websiteNode(lang));
+	if (slug === 'index') nodes.unshift(websiteNode());
 	return { '@context': 'https://schema.org', '@graph': nodes };
 }
 

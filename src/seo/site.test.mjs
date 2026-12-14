@@ -80,7 +80,7 @@ test('the project is a WebSite by the person, with no organization node or paren
 	const web = graph[0];
 	const person = { '@id': ['https:/', 'smolevich.com', '#person'].join('/') };
 	assert.equal(web['@type'], 'WebSite');
-	assert.deepEqual(web.creator, person);
+	assert.ok(!('creator' in web), 'author already names the person');
 	assert.deepEqual(web.publisher, person);
 	assert.deepEqual(web.author, person);
 	assert.deepEqual(web.spatialCoverage, { '@type': 'Country', name: 'Serbia' });
@@ -89,11 +89,35 @@ test('the project is a WebSite by the person, with no organization node or paren
 	for (const k of ['areaServed', 'knowsAbout', 'email', 'slogan', 'logo', 'brand', 'contactPoint']) assert.ok(!(k in web), k);
 	assert.ok(!graph.some((n) => n['@type'] === 'Organization'));
 	assert.ok(!('parentOrganization' in web));
-	assert.equal(web.alternateName.length, 2);
+});
+
+const PERSON = { '@id': ['https:/', 'smolevich.com', '#person'].join('/') };
+const EXPECTED_WEBSITE = {
+	'@id': `${site.url}/#website`,
+	url: `${site.url}/`,
+	name: 'Вкладчики ALTA: что дальше',
+	alternateName: ["ALTA depositors: what's next", 'Štediše ALTA banke: šta dalje', 'alta.smolevich.com'],
+	description:
+		'Независимый некоммерческий информационный ресурс для вкладчиков ALTA banka в Сербии: страховые выплаты, процедура банкротства, документы и официальные источники.',
+	inLanguage: ['ru', 'en', 'sr-Latn'],
+	author: PERSON,
+	publisher: PERSON,
+};
+
+function assertWebsite(web, where) {
+	for (const [k, v] of Object.entries(EXPECTED_WEBSITE)) assert.deepEqual(web[k], v, `${where}: ${k}`);
+	assert.ok(!('creator' in web) && !('dateModified' in web), where);
+	assert.ok(web.about.length > 0 && web.about.every((t) => t['@type'] === 'Thing' && t.name && !t['@id']), where);
+}
+
+test('every language emits the same single WebSite node', () => {
+	for (const lang of Object.keys(site.langs)) {
+		assertWebsite(jsonLd({ lang, slug: 'index', title: 't', description: 'd' })['@graph'][0], lang);
+	}
 });
 
 test('the schema description is permanent: no payout sums or dates', () => {
-	for (const l of Object.values(site.langs)) assert.doesNotMatch(l.schemaDescription, /€|\d{2}\.\d{2}\.\d{4}/);
+	assert.doesNotMatch(site.website.description, /€|\d{2}\.\d{2}\.\d{4}/);
 });
 
 test('inner pages get only a WebPage node; home pages also get the WebSite', () => {
@@ -159,4 +183,25 @@ test('built pages: one robots tag, noindex pages stay closed, no shortcut icon (
 		assert.ok(!html.includes('rel="shortcut icon"'), file);
 	}
 	assert.ok(!readFileSync('dist/404.html', 'utf8').includes('name="robots"'));
+});
+
+test('built pages: one WebSite per home page, every WebPage is part of it, no studio (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
+	const graph = (file) =>
+		[...readFileSync(file, 'utf8').matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)]
+			.flatMap((m) => JSON.parse(m[1])['@graph'] ?? [JSON.parse(m[1])]);
+	for (const [file, lang] of [['dist/index.html', 'ru'], ['dist/en/index.html', 'en'], ['dist/sr/index.html', 'sr-Latn']]) {
+		const nodes = graph(file);
+		const sites = nodes.filter((n) => n['@type'] === 'WebSite');
+		assert.equal(sites.length, 1, file);
+		assertWebsite(sites[0], file);
+		assert.match(readFileSync(file, 'utf8'), new RegExp(`<html lang="${lang}"`), file);
+	}
+	for (const file of ['dist/index.html', 'dist/en/index.html', 'dist/sr/index.html', 'dist/sr/vyplata/index.html']) {
+		const nodes = graph(file);
+		assert.ok(!JSON.stringify(nodes).toLowerCase().includes('laviolab'), file);
+		const pages = nodes.filter((n) => n['@id']?.endsWith('#webpage'));
+		assert.equal(pages.length, 1, file);
+		assert.deepEqual(pages[0].isPartOf, { '@id': `${site.url}/#website` }, file);
+	}
+	assert.equal(graph('dist/sr/vyplata/index.html').filter((n) => n['@type'] === 'WebSite').length, 0);
 });
