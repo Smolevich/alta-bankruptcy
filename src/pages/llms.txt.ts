@@ -30,7 +30,7 @@ export const GET: APIRoute = async ({ site }) => {
 		'',
 		'> Open reference for depositors of ALTA bank (Serbia), especially those with more than EUR 50,000: up to EUR 50,000 is repaid by AOD, the rest goes through the bank bankruptcy. Every figure has a source. Languages: ru (default), en, sr (Latin); the pages below are in English, each with links to its Russian and Serbian versions.',
 		'',
-		'## Authors and affiliation',
+		'### Authors and affiliation',
 		'',
 		AUTHORS,
 		'',
@@ -48,9 +48,13 @@ export const GET: APIRoute = async ({ site }) => {
 	}
 	lines.push(
 		'',
-		'## Additional resources',
-		'- [Full content](/llms-full.txt): Extended public website content.',
+		'## Source code',
+		'',
 		'- [Source code](https://github.com/Smolevich/alta-bankruptcy): the site repository on GitHub.',
+		'',
+		'## Full content',
+		'',
+		'- [Full website content](/llms-full.txt): Extended public website content in Markdown format.',
 		'',
 	);
 	return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { languagePaths, pageMarkdown, pageSection } from '../src/llms.mjs';
+import { commonBlocks, dedupeBlocks, languagePaths, pageEntry, pageMarkdown, pageSection } from '../src/llms.mjs';
 
 const BASE = 'https://alta.smolevich.com';
 
@@ -23,12 +23,9 @@ test('every English page links its Russian and Serbian versions, home included',
 });
 
 test('a page section keeps the source URL, the check date and the official sources', () => {
-	const section = pageSection({
-		file: 'en/vyplata.mdx',
-		src: src(),
-		html: page('<p>Text.</p>'),
-		indexable: new Set([`${BASE}/en/vyplata/`]),
-	});
+	const section = pageSection(
+		pageEntry({ file: 'en/vyplata.mdx', src: src(), html: page('<p>Text.</p>'), indexable: new Set([`${BASE}/en/vyplata/`]) }),
+	);
 	assert.match(section, /^## Payout\n/);
 	assert.match(section, /Source: https:\/\/alta\.smolevich\.com\/en\/vyplata\//);
 	assert.match(section, /Last checked: 2026-12-01/);
@@ -37,7 +34,7 @@ test('a page section keeps the source URL, the check date and the official sourc
 });
 
 test('pages with robots noindex are left out of llms-full.txt', () => {
-	const section = pageSection({
+	const section = pageEntry({
 		file: 'en/kejsy.mdx',
 		src: src(NOINDEX_HEAD),
 		html: page('<p>Case.</p>'),
@@ -47,7 +44,7 @@ test('pages with robots noindex are left out of llms-full.txt', () => {
 });
 
 test('pages missing from the sitemap are left out of llms-full.txt', () => {
-	const section = pageSection({ file: 'en/vyplata.mdx', src: src(), html: page('<p>Text.</p>'), indexable: new Set() });
+	const section = pageEntry({ file: 'en/vyplata.mdx', src: src(), html: page('<p>Text.</p>'), indexable: new Set() });
 	assert.equal(section, null);
 });
 
@@ -76,4 +73,23 @@ test('a FAQ question stays a separate bold line above its answer', () => {
 test('spans laid out as blocks do not glue into one word', () => {
 	const md = pageMarkdown(page('<p><span>4</span><span>Payout</span></p>'), BASE, `${BASE}/en/`);
 	assert.equal(md, '4 Payout');
+});
+
+test('links print as [text](url), never as <url> autolinks or with empty text', () => {
+	const md = pageMarkdown(
+		page('<p>Write to <a href="mailto:info@example.com">info@example.com</a>.</p><p><a href="/img/a.webp" title="Click to enlarge"><img src="/img/a.webp"></a></p>'),
+		BASE,
+		`${BASE}/en/`,
+	);
+	assert.equal(md, 'Write to [info@example.com](mailto:info@example.com).');
+});
+
+test('a block shared by every page is dropped, a block only some pages have stays', () => {
+	const shared = commonBlocks(['Intro A\n\nShared tail', 'Intro B\n\nShared tail\n\nOnly B']);
+	assert.deepEqual([...shared], ['Shared tail']);
+	assert.equal(dedupeBlocks('Intro B\n\nShared tail\n\nOnly B', shared), 'Intro B\n\nOnly B');
+});
+
+test('a block repeated right after itself is kept once, a later repeat stays', () => {
+	assert.equal(dedupeBlocks('A\n\nA\n\n\n\nB\n\nA'), 'A\n\nB\n\nA');
 });

@@ -60,6 +60,20 @@ function absolutizeLinks(node, base, pageUrl) {
 	for (const child of node.children ?? []) absolutizeLinks(child, base, pageUrl);
 }
 
+// Image zoom links have no text left once the image is dropped.
+function dropEmptyLinks(node) {
+	if (!node.children) return;
+	node.children = node.children.filter((child) => !(child.type === 'link' && !mdText(child).trim()));
+	for (const child of node.children) {
+		if (child.type === 'link') delete child.title;
+		dropEmptyLinks(child);
+	}
+}
+
+function mdText(node) {
+	return node.value ?? (node.children ?? []).map(mdText).join('');
+}
+
 function shiftHeadings(node) {
 	if (node.type === 'heading') node.depth = Math.min(6, node.depth + 1);
 	for (const child of node.children ?? []) shiftHeadings(child);
@@ -81,7 +95,9 @@ export function pageMarkdown(html, base, pageUrl) {
 		},
 	});
 	shiftHeadings(mdast);
-	return toMarkdown(mdast, { extensions: [gfmToMarkdown()], bullet: '-', rule: '-' }).trim();
+	dropEmptyLinks(mdast);
+	// resourceLink: an autolink would print the bare URL in angle brackets, which reads as leftover markup.
+	return toMarkdown(mdast, { extensions: [gfmToMarkdown()], bullet: '-', rule: '-', resourceLink: true }).trim();
 }
 
 /** Frontmatter of a content file as an object. */
@@ -110,23 +126,51 @@ function sourceLine(s) {
 	return `- [${s.title}](${s.url}) (${s.kind}, ${s.date}${copy})`;
 }
 
+/** Markdown blocks separated by blank lines. */
+function blocks(md) {
+	return md.split(/\n{2,}/).filter((b) => b.trim());
+}
+
+/** Blocks found in every page body: a shared tail or caption, not page content. */
+export function commonBlocks(bodies) {
+	if (bodies.length < 2) return new Set();
+	const [first, ...rest] = bodies.map((b) => new Set(blocks(b)));
+	return new Set([...first].filter((b) => rest.every((set) => set.has(b))));
+}
+
+/** Drops shared blocks and a block that repeats the one right before it. */
+export function dedupeBlocks(md, shared = new Set()) {
+	const kept = blocks(md).filter((b) => !shared.has(b));
+	return kept.filter((b, i) => i === 0 || b !== kept[i - 1]).join('\n\n');
+}
+
 /**
- * One section per page: English text, link to the page, its Russian and Serbian versions,
+ * A page for llms-full.txt: English text, link to the page, its Russian and Serbian versions,
  * the date it was last checked and its sources. Pages outside the sitemap (noindex, private,
- * served by the backend) are left out.
+ * served by the backend) give null.
  */
-export function pageSection({ file, src, html, indexable }) {
+export function pageEntry({ file, src, html, indexable }) {
 	const path = pagePath(file);
 	const url = `${site.url}${path}`;
 	if (isNoindex(src) || !indexable.has(url)) return null;
 	const fm = frontmatter(src);
 	const langs = languagePaths(path);
-	const other = ['ru', 'sr'].map((l) => `[${LANG_NAMES[l]}](${site.url}${langs[l]})`).join(' · ');
+	return {
+		title: fm.title,
+		url,
+		checked: fm.checked,
+		other: ['ru', 'sr'].map((l) => `[${LANG_NAMES[l]}](${site.url}${langs[l]})`).join(' · '),
+		body: pageMarkdown(html, site.url, url),
+		sources: fm.sources ?? [],
+	};
+}
+
+export function pageSection(entry, shared = new Set()) {
 	return [
-		`## ${fm.title}`,
-		[`Source: ${url}`, `Last checked: ${fm.checked}`, `Other languages: ${other}`].join('  \n'),
-		pageMarkdown(html, site.url, url),
-		`### Sources\n\n${(fm.sources ?? []).map(sourceLine).join('\n')}`,
+		`## ${entry.title}`,
+		[`Source: ${entry.url}`, `Last checked: ${entry.checked}`, `Other languages: ${entry.other}`].join('  \n'),
+		dedupeBlocks(entry.body, shared),
+		entry.sources.length > 0 && `### Sources\n\n${entry.sources.map(sourceLine).join('\n')}`,
 	]
 		.filter(Boolean)
 		.join('\n\n');
@@ -144,17 +188,19 @@ export function buildLlmsFull({ distDir, docsDir }) {
 		.filter((f) => /\.mdx?$/.test(f))
 		.map((f) => `en/${f}`)
 		.sort(pageOrder);
-	const sections = files
+	const entries = files
 		.map((file) => {
 			const src = readFileSync(join(docsDir, file), 'utf8');
 			const html = readFileSync(join(distDir, pagePath(file), 'index.html'), 'utf8');
-			return pageSection({ file, src, html, indexable });
+			return pageEntry({ file, src, html, indexable });
 		})
 		.filter(Boolean);
+	const shared = commonBlocks(entries.map((e) => e.body));
+	const sections = entries.map((e) => pageSection(e, shared));
 	const intro = [
 		`# ${TITLE}`,
 		`> Full public text of ${site.url}/ in English, one section per page, built from the site on every deploy. The site is also in Russian (default) and Serbian (Latin): each section links its other language versions. Every page has a "Last checked" date and its sources; "official" marks government bodies, courts, banks and the regulator. Index: ${site.url}/llms.txt`,
-		`## Authors and affiliation\n\n${AUTHORS}`,
+		`### Authors and affiliation\n\n${AUTHORS}`,
 	];
 	return { text: `${[...intro, ...sections.map((s) => `---\n\n${s}`)].join('\n\n')}\n`, pages: sections.length };
 }
