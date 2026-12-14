@@ -46,8 +46,10 @@ export default defineConfig({
 				{ tag: 'meta', attrs: { name: 'msvalidate.01', content: 'F904AA02101BD3884A4A984CD73C8E57' } },
 				// Commit of the build: the deploy checks through Cloudflare that the edge serves this build, not a cached one.
 				{ tag: 'meta', attrs: { name: 'alta-build', content: process.env.GITHUB_SHA ?? 'dev' } },
-				{ tag: 'link', attrs: { rel: 'icon', href: '/favicon.ico', sizes: '32x32' } },
-				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
+				{ tag: 'link', attrs: { rel: 'icon', href: '/favicon.ico', sizes: '32x32', type: 'image/x-icon' } },
+				// Square high-resolution raster for places that do not take the SVG.
+				{ tag: 'link', attrs: { rel: 'icon', href: '/favicon-192x192.png', sizes: '192x192', type: 'image/png' } },
+				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' } },
 				// Previously sent anchors lead to the new English ones (see src/heading-ids.mjs).
 				{ tag: 'script', attrs: { src: '/anchor-redirect.js', defer: true } },
 			],
