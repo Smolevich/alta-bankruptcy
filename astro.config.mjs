@@ -50,15 +50,6 @@ export default defineConfig({
 				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
 				// Previously sent anchors lead to the new English ones (see src/heading-ids.mjs).
 				{ tag: 'script', attrs: { src: '/anchor-redirect.js', defer: true } },
-				// Cloudflare Web Analytics counter; the token is public. CSP allows it in the backend (site.py).
-				{
-					tag: 'script',
-					attrs: {
-						type: 'module',
-						src: 'https://static.cloudflareinsights.com/beacon.min.js',
-						'data-cf-beacon': '{"token": "fe16933a65524594b31524da4c01f99c"}',
-					},
-				},
 			],
 			// Edit in two clicks through the GitHub web editor, without cloning the repository.
 			editLink: { baseUrl: 'https://github.com/Smolevich/alta-bankruptcy/edit/main/' },

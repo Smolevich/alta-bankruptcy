@@ -81,6 +81,8 @@ jobs:
           test "$(tail -3 dist/llms.txt)" = "$(printf '## Full content\n\n- [Full website content](/llms-full.txt): Extended public website content in Markdown format.')"
           # llms-full.txt is generated from the built pages; noindex pages (depositor cases) stay out of both files.
           test -s dist/llms-full.txt
+          # Visits are counted by our own traffic beacon; the Cloudflare Web Analytics counter stays off.
+          test -z "$(grep -rl 'static.cloudflareinsights.com/beacon.min.js' dist)"
           test "$(grep -cx '### Authors and affiliation' dist/llms-full.txt)" -eq 1
           test -z "$(grep -h 'smolevich.com/en/kejsy/' dist/llms.txt dist/llms-full.txt)"
           # Clean Markdown only: no tags, comments, JSON-LD or site chrome; every page appears once.
