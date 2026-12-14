@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import site from './site.json' with { type: 'json' };
-import { pageSlug, jsonLd, buildHead, modernizeFavicon } from './head.mjs';
+import { pageSlug, jsonLd, buildHead, modernizeFavicon, entryId, fixOpenGraph } from './head.mjs';
 
 const config = readFileSync('astro.config.mjs', 'utf8');
 
@@ -15,12 +15,56 @@ test('astro.config keeps the same site names, description and Bing tag as site.j
 	assert.ok(config.includes(`const SITE = '${site.url}'`));
 });
 
-test('og image file exists and has the declared size', () => {
-	const png = readFileSync('public/og.png');
-	assert.equal(png.readUInt32BE(16), site.ogImage.width);
-	assert.equal(png.readUInt32BE(20), site.ogImage.height);
-	assert.ok(site.ogImage.url.endsWith('/og.png'));
+test('each language has its own og image file with the declared type and size', () => {
+	assert.equal(site.ogImage.type, 'image/png');
+	for (const l of Object.values(site.langs)) {
+		assert.ok(l.ogImage.startsWith(`${site.url}/`), l.ogImage);
+		const png = readFileSync(`public/${l.ogImage.slice(site.url.length + 1)}`);
+		assert.equal(png.toString('latin1', 1, 4), 'PNG', l.ogImage);
+		assert.equal(png.readUInt32BE(16), site.ogImage.width, l.ogImage);
+		assert.equal(png.readUInt32BE(20), site.ogImage.height, l.ogImage);
+	}
 	assert.ok(existsSync('public/apple-touch-icon.png'));
+});
+
+// Starlight's own Open Graph tags, as it writes them on every page.
+const starlightOg = (lang) => [
+	{ tag: 'meta', attrs: { property: 'og:type', content: 'article' } },
+	{ tag: 'meta', attrs: { property: 'og:locale', content: lang } },
+	{ tag: 'meta', attrs: { property: 'og:site_name', content: 's' } },
+];
+const og = (head, name) => head.filter((h) => h.attrs?.property === name).map((h) => h.attrs.content);
+
+test('entry id of a page in each language', () => {
+	assert.equal(entryId('ru', 'index'), 'index');
+	assert.equal(entryId('en', 'index'), 'en');
+	assert.equal(entryId('sr-Latn', 'vyplata'), 'sr/vyplata');
+});
+
+test('home pages are og:type website, inner pages stay article', () => {
+	const home = starlightOg('en');
+	fixOpenGraph(home, { lang: 'en', slug: 'index', hasEntry: () => true });
+	assert.deepEqual(og(home, 'og:type'), ['website']);
+	const inner = starlightOg('en');
+	fixOpenGraph(inner, { lang: 'en', slug: 'pomoch', hasEntry: () => true });
+	assert.deepEqual(og(inner, 'og:type'), ['article']);
+});
+
+test('og:locale is ll_CC and alternates list only existing translations', () => {
+	const head = starlightOg('sr-Latn');
+	fixOpenGraph(head, { lang: 'sr-Latn', slug: 'vyplata', hasEntry: (id) => id === 'vyplata' });
+	assert.deepEqual(og(head, 'og:locale'), ['sr_RS']);
+	assert.deepEqual(og(head, 'og:locale:alternate'), ['ru_RU']);
+	const full = starlightOg('ru');
+	fixOpenGraph(full, { lang: 'ru', slug: 'index', hasEntry: () => true });
+	assert.deepEqual(og(full, 'og:locale:alternate'), ['en_US', 'sr_RS']);
+});
+
+test('og image tags follow the page language', () => {
+	const head = buildHead({ lang: 'en', slug: 'x', title: 't', description: 'd', hasOwnImage: false });
+	assert.deepEqual(og(head, 'og:image'), [`${site.url}/og-en.png`]);
+	assert.deepEqual(og(head, 'og:image:type'), ['image/png']);
+	assert.deepEqual(og(head, 'og:image:alt'), [site.langs.en.ogAlt]);
 });
 
 test('slug is the same for every language of a page', () => {
@@ -62,13 +106,16 @@ test('a page with its own og:image keeps it', () => {
 	const own = buildHead({ lang: 'ru', slug: 'x', title: 't', description: 'd', hasOwnImage: true });
 	assert.ok(!own.some((h) => h.attrs?.property === 'og:image'));
 	const dflt = buildHead({ lang: 'ru', slug: 'x', title: 't', description: 'd', hasOwnImage: false });
-	assert.ok(dflt.some((h) => h.attrs?.property === 'og:image' && h.attrs.content === site.ogImage.url));
+	assert.ok(dflt.some((h) => h.attrs?.property === 'og:image' && h.attrs.content === site.langs.ru.ogImage));
 });
 
 test('built pages carry the same tags (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
 	for (const [file, l] of [['dist/index.html', 'ru'], ['dist/en/index.html', 'en'], ['dist/sr/index.html', 'sr-Latn']]) {
 		const html = readFileSync(file, 'utf8');
-		assert.ok(html.includes(`<meta property="og:image" content="${site.ogImage.url}"/>`), file);
+		assert.ok(html.includes(`<meta property="og:image" content="${site.langs[l].ogImage}"/>`), file);
+		assert.ok(html.includes('<meta property="og:type" content="website"/>'), file);
+		assert.ok(html.includes(`<meta property="og:locale" content="${site.langs[l].ogLocale}"/>`), file);
+		assert.equal([...html.matchAll(/property="og:locale:alternate"/g)].length, 2, file);
 		assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image"/>'), file);
 		const url = `${site.url}${site.langs[l].path}#webpage`;
 		assert.ok(html.includes(`"@id":"${url}"`), file);

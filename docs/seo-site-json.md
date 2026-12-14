@@ -5,14 +5,21 @@ All site-level SEO values live in `src/seo/site.json`; nothing else in the repo 
 | Block | What it sets |
 |---|---|
 | `url`, `verification` | site origin, Bing verification tag |
-| `ogImage`, `twitterCard` | `og:image` (+ width/height), `twitter:image`, `twitter:card` |
-| `langs.<ru, en, sr-Latn>` | per language: path, locale, site name, site description, JSON-LD description (`schemaDescription`, permanent: no sums or dates), `og:image:alt` |
+| `ogImage`, `twitterCard` | `og:image:type`, `og:image:width`, `og:image:height` shared by all languages, `twitter:card` |
+| `langs.<ru, en, sr-Latn>` | per language: path, locale, `og:locale` (`ogLocale`, ll_CC), site name, site description, JSON-LD description (`schemaDescription`, permanent: no sums or dates), `og:image` (`ogImage`) and `og:image:alt` |
 | `website` | JSON-LD `WebSite` extras: image, creator (also author and publisher), `sameAs` (no source-code repos), `spatialCoverage`, `about` topics |
 | `pages` | JSON-LD type per page slug (`default` is `WebPage`, news and cases are `CollectionPage`) |
 
 Generation: `src/route-data.ts` (Starlight route middleware) calls `src/seo/head.mjs`, which builds the head tags
 and the JSON-LD `@graph`. `astro.config.mjs` is not touched. Home pages (`/`, `/en/`, `/sr/`) get `WebSite`
 and `WebPage`; inner pages get `WebPage`. A page with its own `og:image` in frontmatter keeps it.
+
+Open Graph: Starlight writes `og:title`, `og:description`, `og:url` (= canonical) and `og:site_name`; `fixOpenGraph`
+sets `og:type` to `website` on home pages (`article` elsewhere), `og:locale` to `ru_RU`/`en_US`/`sr_RS` and adds one
+`og:locale:alternate` per translation that exists in the docs collection. `twitter:image` stays `/og.png`.
+
+Preview images (`public/og.png`, `og-en.png`, `og-sr.png`, 1200x630) are rendered from `tools/og-image/og.html` by
+`tools/og-image/render.sh` (headless Chrome, PT Serif); the image texts match `ogAlt`.
 
 Page title, description, `og:title` and hreflang are not in the file: they come from the page frontmatter and Starlight,
 so they have one source. The site title and description in `astro.config.mjs` are still written there by hand;
@@ -29,7 +36,7 @@ npm run build
 node --test src/seo/site.test.mjs
 ```
 
-It checks that `astro.config.mjs` matches the file, the size of `public/og.png`, slugs, the WebSite shape, the permanent description and the
+It checks that `astro.config.mjs` matches the file, the type and size of each language's preview image, the Open Graph type and locales, slugs, the WebSite shape, the permanent description and the
 built `dist/` pages. It is not wired into CI on purpose: a new CI step or `package.json` script falls under CODEOWNERS
 (needs `--admin` to merge). To add it later, extend `test:scripts` with `src/seo/*.test.mjs`.
 

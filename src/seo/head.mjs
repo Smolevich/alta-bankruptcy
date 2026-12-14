@@ -79,11 +79,13 @@ export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnR
 	if (!hasOwnImage) {
 		const img = site.ogImage;
 		head.push(
-			meta('property', 'og:image', img.url),
+			meta('property', 'og:image', l.ogImage),
+			meta('property', 'og:image:type', img.type),
 			meta('property', 'og:image:width', img.width),
 			meta('property', 'og:image:height', img.height),
 			meta('property', 'og:image:alt', l.ogAlt),
-			meta('name', 'twitter:image', img.url),
+			// twitter:* was left out of the Open Graph pass (PP-2287): it keeps the original image.
+			meta('name', 'twitter:image', site.langs.ru.ogImage),
 		);
 	}
 	head.push({ tag: 'link', attrs: { rel: 'describedby', href: `${site.url}/llms.txt` } });
@@ -96,6 +98,28 @@ export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnR
 }
 
 export const twitterCard = site.twitterCard;
+
+/** Content collection id of a page: ('en', 'index') → 'en', ('sr-Latn', 'vyplata') → 'sr/vyplata'. */
+export function entryId(lang, slug) {
+	const dir = site.langs[lang].path.slice(1, -1);
+	if (!dir) return slug;
+	return slug === 'index' ? dir : `${dir}/${slug}`;
+}
+
+// Starlight writes og:type "article" and the bare lang ("sr-Latn") as og:locale on every page.
+// Home pages are the website itself; Open Graph wants ll_CC locales and one alternate per real translation.
+export function fixOpenGraph(head, { lang, slug, hasEntry }) {
+	const l = site.langs[lang];
+	if (!l) return;
+	const prop = (name) => head.find((h) => h.tag === 'meta' && h.attrs?.property === name);
+	if (slug === 'index') prop('og:type').attrs.content = 'website';
+	const locale = prop('og:locale');
+	locale.attrs.content = l.ogLocale;
+	const alternates = OTHER_LANGS(lang)
+		.filter((other) => hasEntry(entryId(other, slug)))
+		.map((other) => meta('property', 'og:locale:alternate', site.langs[other].ogLocale));
+	head.splice(head.indexOf(locale) + 1, 0, ...alternates);
+}
 
 // Starlight emits the SVG favicon as the legacy rel="shortcut icon"; the shared standard is rel="icon".
 export function modernizeFavicon(head) {
