@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8>
+<!-- Source of public/og.png, og-en.png and og-sr.png; render with tools/og-image/render.sh. -->
+<style>
+*{box-sizing:border-box;margin:0}body{width:1200px;height:630px;background:#f6f2e8;font-family:'PT Serif',Georgia,serif;color:#1b2430;position:relative;overflow:hidden}
+.top{position:absolute;left:0;right:0;top:0;height:300px;background:#9b2c22}
+.ic{position:absolute;left:80px;top:60px;width:100px;height:100px;box-shadow:0 0 0 4px #fffdf7;border-radius:14px}
+h1{position:absolute;left:80px;top:340px;width:1040px;font-size:88px;line-height:1.1;font-weight:700}
+p{position:absolute;left:80px;top:470px;font-size:40px;color:#5a5448}
+.d{position:absolute;left:80px;top:180px;font-size:44px;font-weight:700;color:#fffdf7;font-family:sans-serif}
+h1{top:322px;font-size:84px;line-height:1.08;width:1040px}p{top:512px;font-size:36px}
+</style><div class=top></div><svg class=ic viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#9b2c22"/><path d="M32 11 L50 53 H41.5 L37.7 43.5 H26.3 L22.5 53 H14 Z M32 25.5 L28.6 36.5 H35.4 Z" fill="#fffdf7" fill-rule="evenodd"/></svg><div class=d>alta.smolevich.com</div><h1 id=t></h1><p id=s></p>
+<script>
+// The texts match og:image:alt in src/seo/site.json.
+const texts = {
+	ru: ['Вкладчики ALTA:', 'что дальше', 'Страховая выплата, требование сверх 50 000 € и сроки'],
+	en: ['ALTA depositors:', 'what’s next', 'Insurance payout, claim above €50,000 and deadlines'],
+	sr: ['Štediše ALTA banke:', 'šta dalje', 'Isplata osiguranog iznosa, potraživanje iznad 50.000 € i rokovi'],
+};
+const [a, b, sub] = texts[location.hash.slice(1)] ?? texts.ru;
+document.getElementById('t').append(a, document.createElement('br'), b);
+document.getElementById('s').textContent = sub;
+</script>

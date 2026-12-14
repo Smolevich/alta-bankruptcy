@@ -9,7 +9,7 @@
   "themeColor": "#fbf8f0",
   "author": "Stanislav Shupilkin",
   "ogImage": {
-    "url": "https://alta.smolevich.com/og.png",
+    "type": "image/png",
     "width": 1200,
     "height": 630
   },
@@ -17,25 +17,31 @@
     "ru": {
       "path": "/",
       "locale": "ru",
+      "ogLocale": "ru_RU",
       "siteName": "Вкладчики ALTA: что дальше",
       "siteDescription": "Справочник для вкладчиков банка ALTA (Сербия), у которых на счетах больше 50 000 €: стадия процедуры, сроки, требование в банкротстве, официальные новости.",
       "schemaDescription": "Некоммерческий открытый справочник для вкладчиков банка ALTA banka (Сербия) после отзыва лицензии: страховая выплата, требование в процедуре банкротства, образцы документов и официальные источники.",
+      "ogImage": "https://alta.smolevich.com/og.png",
       "ogAlt": "Вкладчики ALTA: что дальше. Страховая выплата, требование сверх 50 000 € и сроки"
     },
     "en": {
       "path": "/en/",
       "locale": "en",
+      "ogLocale": "en_US",
       "siteName": "ALTA depositors: what's next",
       "siteDescription": "A guide for depositors of ALTA bank (Serbia) with more than €50,000 on their accounts: procedure stage, deadlines, the claim in bankruptcy, official news.",
       "schemaDescription": "Non-commercial open guide for depositors of ALTA banka (Serbia) after its licence was revoked: the insured payout, the claim in the bankruptcy procedure, sample documents and official sources.",
+      "ogImage": "https://alta.smolevich.com/og-en.png",
       "ogAlt": "ALTA depositors: what’s next. Insurance payout, claim above €50,000 and deadlines"
     },
     "sr-Latn": {
       "path": "/sr/",
       "locale": "sr-Latn",
+      "ogLocale": "sr_RS",
       "siteName": "Štediše ALTA banke: šta dalje",
       "siteDescription": "Vodič za štediše ALTA banke (Srbija) sa više od 50.000 € na računima: faza postupka, rokovi, prijava potraživanja u stečaju, zvanične vesti.",
       "schemaDescription": "Nekomercijalni otvoreni vodič za štediše ALTA banke (Srbija) nakon oduzimanja licence: isplata osiguranog iznosa, prijava potraživanja u stečajnom postupku, primeri dokumenata i zvanični izvori.",
+      "ogImage": "https://alta.smolevich.com/og-sr.png",
       "ogAlt": "Štediše ALTA banke: šta dalje. Isplata osiguranog iznosa, potraživanje iznad 50.000 € i rokovi"
     }
   },
