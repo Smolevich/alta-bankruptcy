@@ -733,7 +733,8 @@ def test_stats_page_without_answers_still_answers(client) -> None:
 
 def test_stats_page_is_indexable(client) -> None:
     html = client.get("/account/stats").text
-    assert '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">' in html
+    robots = "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    assert f'<meta name="robots" content="{robots}">' in html
     assert '<meta name="author" content="Stanislav Shupilkin">' in html
 
 
