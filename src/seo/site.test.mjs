@@ -83,6 +83,12 @@ test('indexable pages get the shared robots standard, a page with its own noinde
 	assert.deepEqual(robots(closed), []);
 });
 
+test('head points at llms.txt with rel=describedby and has no llms-full link', () => {
+	const head = buildHead({ lang: 'ru', slug: 'x', title: 't', description: 'd', hasOwnImage: false });
+	const links = head.filter((h) => h.tag === 'link' && /llms/.test(h.attrs?.href ?? ''));
+	assert.deepEqual(links.map((h) => h.attrs), [{ rel: 'describedby', href: `${site.url}/llms.txt` }]);
+});
+
 test('Starlight shortcut icon becomes rel="icon"', () => {
 	const head = [{ tag: 'link', attrs: { rel: 'shortcut icon', href: '/favicon.svg', type: 'image/svg+xml' } }];
 	modernizeFavicon(head);
