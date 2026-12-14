@@ -67,11 +67,108 @@
     "default": {
       "schemaType": "WebPage"
     },
+    "index": {
+      "schemaType": "WebPage",
+      "about": [
+        "ALTA banka bankruptcy",
+        "Deposit insurance in Serbia",
+        "Claims in bank bankruptcy",
+        "Payouts at Banka Poštanska štedionica"
+      ]
+    },
+    "pomoch": {
+      "schemaType": "AboutPage"
+    },
     "novosti": {
-      "schemaType": "CollectionPage"
+      "schemaType": "CollectionPage",
+      "about": [
+        "ALTA banka bankruptcy"
+      ]
     },
     "kejsy": {
-      "schemaType": "CollectionPage"
+      "schemaType": "CollectionPage",
+      "about": [
+        "Claims in bank bankruptcy"
+      ]
+    },
+    "advokat": {
+      "schemaType": "WebPage",
+      "about": [
+        "Claims in bank bankruptcy"
+      ]
+    },
+    "bank": {
+      "schemaType": "WebPage",
+      "about": [
+        "ALTA banka bankruptcy"
+      ]
+    },
+    "imushchestvo-banka": {
+      "schemaType": "WebPage",
+      "about": [
+        "ALTA banka bankruptcy"
+      ]
+    },
+    "kak-bylo": {
+      "schemaType": "WebPage",
+      "about": [
+        "Deposit insurance in Serbia",
+        "Claims in bank bankruptcy"
+      ]
+    },
+    "obrazcy-trebovaniya": {
+      "schemaType": "WebPage",
+      "about": [
+        "Claims in bank bankruptcy"
+      ]
+    },
+    "procedura": {
+      "schemaType": "WebPage",
+      "about": [
+        "ALTA banka bankruptcy",
+        "Deposit insurance in Serbia",
+        "Claims in bank bankruptcy"
+      ]
+    },
+    "slots": {
+      "schemaType": "WebPage",
+      "about": [
+        "Payouts at Banka Poštanska štedionica"
+      ]
+    },
+    "trebovanie": {
+      "schemaType": "WebPage",
+      "about": [
+        "Claims in bank bankruptcy"
+      ]
+    },
+    "voprosy": {
+      "schemaType": "WebPage",
+      "about": [
+        "Claims in bank bankruptcy",
+        "Payouts at Banka Poštanska štedionica"
+      ]
+    },
+    "vypiski": {
+      "schemaType": "WebPage",
+      "about": [
+        "Deposit insurance in Serbia",
+        "Claims in bank bankruptcy"
+      ]
+    },
+    "vyplata": {
+      "schemaType": "WebPage",
+      "about": [
+        "Deposit insurance in Serbia",
+        "Payouts at Banka Poštanska štedionica"
+      ]
+    },
+    "zakony": {
+      "schemaType": "WebPage",
+      "about": [
+        "Deposit insurance in Serbia",
+        "Claims in bank bankruptcy"
+      ]
     }
   }
 }

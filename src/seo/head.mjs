@@ -48,19 +48,25 @@ export function pageUrl(lang, slug) {
 	return slug === 'index' ? `${site.url}${l.path}` : `${site.url}${l.path}${slug}/`;
 }
 
+// The page node carries only the shared page parameter set (PP-2295); author and publisher live on the WebSite.
+// No mainEntity: FAQ blocks are separate nodes without an @id. No image or breadcrumb: og images are social
+// cards and the site has no BreadcrumbList. No dateModified: there is no maintained per-page change date.
 export function webPageNode({ lang, slug, title, description }) {
-	const l = site.langs[lang];
+	const page = site.pages[slug] ?? site.pages.default;
 	const url = pageUrl(lang, slug);
-	return {
-		'@type': (site.pages[slug] ?? site.pages.default).schemaType,
+	const node = {
+		'@type': page.schemaType,
 		'@id': `${url}#webpage`,
 		url,
 		name: title,
 		description,
-		inLanguage: l.locale,
+		inLanguage: site.langs[lang].locale,
 		isPartOf: { '@id': SITE_ID },
-		publisher: { '@id': personId(site.website.creator) },
 	};
+	// An AboutPage tells who makes the site and by which rules, so its subject is the WebSite itself.
+	if (page.schemaType === 'AboutPage') node.about = { '@id': SITE_ID };
+	else if (page.about) node.about = page.about.map((name) => ({ '@type': 'Thing', name }));
+	return node;
 }
 
 export function jsonLd({ lang, slug, title, description }) {
