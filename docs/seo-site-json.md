@@ -8,13 +8,19 @@ All site-level SEO values live in `src/seo/site.json`; nothing else in the repo 
 | `ogImage`, `twitterCard` | `og:image:type`, `og:image:width`, `og:image:height` shared by all languages, `twitter:card` |
 | `langs.<ru, en, sr-Latn>` | per language: path, locale, `og:locale` (`ogLocale`, ll_CC), site name, site description, `og:image` (`ogImage`) and `og:image:alt` |
 | `website` | JSON-LD `WebSite`: one `description` in the main language (permanent: no sums or dates), image, creator (written as `author` and `publisher`), `sameAs` (no source-code repos), `spatialCoverage`, `about` topics |
-| `pages` | JSON-LD type per page slug (`default` is `WebPage`, news and cases are `CollectionPage`) |
+| `pages` | JSON-LD page node per slug: `schemaType` (`default` is `WebPage`, news and cases are `CollectionPage`, `pomoch` is `AboutPage`) and `about`: the page's topics, only names from `website.about` |
 
 Generation: `src/route-data.ts` (Starlight route middleware) calls `src/seo/head.mjs`, which builds the head tags
 and the JSON-LD `@graph`. `astro.config.mjs` is not touched. Home pages (`/`, `/en/`, `/sr/`) get `WebSite`
 and `WebPage`; inner pages get `WebPage`. `WebSite` is one node with the same `@id` and values in every language: `name`, `url`
 and `description` in Russian, the en/sr names and the domain in `alternateName`, all locales in `inLanguage`; every
 `WebPage.isPartOf` points to it (PP-2294). A page with its own `og:image` in frontmatter keeps it.
+
+The page node (PP-2295) has only `@type`, `@id` (`<canonical>#webpage`), `url` (= canonical), `name` (frontmatter
+title), `description` (frontmatter description), `inLanguage` (the page locale, a string), `isPartOf` and `about`.
+The `AboutPage` is about the `WebSite` itself. No `mainEntity` (FAQ blocks are separate nodes without an `@id`), no
+`primaryImageOfPage` (og images are social cards), no `breadcrumb` (no BreadcrumbList), no `dateModified`.
+`/account/stats` is rendered by the backend (`backend/src/`), not by this generator.
 
 Open Graph: Starlight writes `og:title`, `og:description`, `og:url` (= canonical) and `og:site_name`; `fixOpenGraph`
 sets `og:type` to `website` on home pages (`article` elsewhere), `og:locale` to `ru_RU`/`en_US`/`sr_RS` and adds one

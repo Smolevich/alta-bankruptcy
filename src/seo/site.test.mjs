@@ -2,7 +2,8 @@
 // It is not in CI: a new CI step or a package.json script would need CODEOWNERS approval (see docs/seo-site-json.md).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import site from './site.json' with { type: 'json' };
 import { pageSlug, jsonLd, buildHead, modernizeFavicon, entryId, fixOpenGraph } from './head.mjs';
 
@@ -204,4 +205,65 @@ test('built pages: one WebSite per home page, every WebPage is part of it, no st
 		assert.deepEqual(pages[0].isPartOf, { '@id': `${site.url}/#website` }, file);
 	}
 	assert.equal(graph('dist/sr/vyplata/index.html').filter((n) => n['@type'] === 'WebSite').length, 0);
+});
+
+const PAGE_KEYS = ['@type', '@id', 'url', 'name', 'description', 'inLanguage', 'isPartOf', 'mainEntity', 'about', 'primaryImageOfPage', 'breadcrumb', 'dateModified'];
+
+test('the page node carries only the shared page parameter set', () => {
+	const node = jsonLd({ lang: 'en', slug: 'vyplata', title: 't', description: 'd' })['@graph'][0];
+	assert.deepEqual(Object.keys(node).filter((k) => !PAGE_KEYS.includes(k)), []);
+});
+
+test('the page node is in the page language as a string, never the list of site languages', () => {
+	for (const [lang, l] of Object.entries(site.langs)) {
+		assert.equal(jsonLd({ lang, slug: 'zakony', title: 't', description: 'd' })['@graph'][0].inLanguage, l.locale);
+	}
+});
+
+test('the page about the site is an AboutPage whose subject is the WebSite', () => {
+	const node = jsonLd({ lang: 'sr-Latn', slug: 'pomoch', title: 't', description: 'd' })['@graph'][0];
+	assert.equal(node['@type'], 'AboutPage');
+	assert.deepEqual(node.about, { '@id': `${site.url}/#website` });
+});
+
+test('page topics are taken only from the site topics, a page without topics has no about', () => {
+	for (const [slug, page] of Object.entries(site.pages)) {
+		for (const name of page.about ?? []) assert.ok(site.website.about.includes(name), `${slug}: ${name}`);
+	}
+	assert.ok(!('about' in jsonLd({ lang: 'ru', slug: 'ssylki', title: 't', description: 'd' })['@graph'][0]));
+});
+
+const ENTITIES = { amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' };
+// One pass, so an escaped "&amp;quot;" stays "&quot;" instead of turning into a quote.
+const unescapeHtml = (s) => s.replace(/&(amp|quot|#39|lt|gt);/g, (_, e) => ENTITIES[e]);
+
+const PAGE_TYPES = ['WebPage', 'AboutPage', 'ProfilePage', 'CollectionPage'];
+const builtPages = (dir) =>
+	readdirSync(dir, { recursive: true })
+		.filter((f) => f.endsWith('index.html'))
+		.map((f) => join(dir, f));
+
+test('built pages: exactly one page node that matches the page head (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
+	const files = builtPages('dist');
+	assert.ok(files.length > 50, `only ${files.length} pages`);
+	for (const file of files) {
+		const html = readFileSync(file, 'utf8');
+		const nodes = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].flatMap(
+			(m) => JSON.parse(m[1])['@graph'] ?? [JSON.parse(m[1])],
+		);
+		// A node with its own url (an FAQPage, say) would also act as a page node, so it counts too.
+		const pages = nodes.filter((n) => PAGE_TYPES.includes(n['@type']) || (n.url && n['@type'] !== 'WebSite'));
+		assert.equal(pages.length, 1, file);
+		const [page] = pages;
+		const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)[1];
+		assert.equal(page.url, canonical, file);
+		assert.equal(page['@id'], `${canonical}#webpage`, file);
+		assert.equal(page.inLanguage, html.match(/<html lang="([^"]+)"/)[1], file);
+		assert.deepEqual(page.isPartOf, { '@id': `${site.url}/#website` }, file);
+		assert.equal(page.name, unescapeHtml(html.match(/<title>(.*?) \|/)[1]), file);
+		const known = new Set([`${site.url}/#website`, ...nodes.map((n) => n['@id']).filter(Boolean)]);
+		const refs = [...JSON.stringify(page).matchAll(/"@id":"([^"]+)"/g)].map((m) => m[1]).filter((id) => id !== page['@id']);
+		for (const id of refs) assert.ok(known.has(id), `${file}: ${id}`);
+		assert.ok(!('dateModified' in page), file);
+	}
 });
