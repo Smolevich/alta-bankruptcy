@@ -1,7 +1,8 @@
 {
   "url": "https://alta.smolevich.com",
   "verification": {
-    "msvalidate.01": "F904AA02101BD3884A4A984CD73C8E57"
+    "msvalidate.01": "F904AA02101BD3884A4A984CD73C8E57",
+    "yandex-verification": "27092261262b7481"
   },
   "twitterCard": "summary_large_image",
   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",

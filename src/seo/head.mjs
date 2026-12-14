@@ -73,6 +73,8 @@ export function jsonLd({ lang, slug, title, description }) {
 export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnRobots = false }) {
 	const l = site.langs[lang] ?? site.langs.ru;
 	const head = [meta('name', 'theme-color', site.themeColor), meta('name', 'author', site.author)];
+	// Yandex Webmaster ownership; the Bing tag sits in astro.config.mjs (code-owner file), this one is added here.
+	head.push(meta('name', 'yandex-verification', site.verification['yandex-verification']));
 	if (!hasOwnRobots) head.push(meta('name', 'robots', site.robots));
 	if (!hasOwnImage) {
 		const img = site.ogImage;
