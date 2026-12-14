@@ -280,10 +280,10 @@
 
 # --- This site ---
 - domain: smolevich.com
-  name: "alta.smolevich.com — этот сайт (скриншоты ответов AOD и служебные страницы)"
+  name: "alta.smolevich.com — этот сайт (скриншоты ответов AOD и служебные страницы); smolevich.com — личный сайт автора, Станислава Шупилкина (ссылка из блока «Кто делает сайт»)"
   category: own
-  proof: "Адрес сайта в astro.config.mjs (site), репозиторий github.com/Smolevich/alta-bankruptcy"
-  hosts: [alta.smolevich.com]
+  proof: "Адрес сайта в astro.config.mjs (site), репозиторий github.com/Smolevich/alta-bankruptcy; smolevich.com — адрес автора в src/seo/site.json (website.creator.host)"
+  hosts: [alta.smolevich.com, smolevich.com]
 
 # --- Technical ---
 - domain: google.com
