@@ -31,13 +31,25 @@ function dropped(node) {
 	return node.type === 'comment' || (node.type === 'element' && matches(DROP, node));
 }
 
+const spaced = (node) => node?.type === 'element' && SPACED.has(node.tagName);
+
+/* Two neighbours that would run together as text: two such spans, a word right before one
+   ("Loans to customers<span>What…</span>"), or one right before a word. Punctuation after a span
+   ("<strong>AOD</strong>,") and whitespace already there are left alone. */
+function glues(child, next) {
+	if (!next) return false;
+	if (spaced(child) && spaced(next)) return true;
+	if (child.type === 'text' && spaced(next)) return /\S$/.test(child.value);
+	if (spaced(child) && next.type === 'text') return /^[\p{L}\p{N}]/u.test(next.value);
+	return false;
+}
+
 function prune(node) {
 	if (!node.children) return node;
 	const kept = node.children.filter((child) => !dropped(child)).map(prune);
 	node.children = kept.flatMap((child, i) => {
 		const next = kept[i + 1];
-		const glued = child.type === 'element' && next?.type === 'element' && SPACED.has(child.tagName) && SPACED.has(next.tagName);
-		return glued ? [child, { type: 'text', value: ' ' }] : [child];
+		return glues(child, next) ? [child, { type: 'text', value: ' ' }] : [child];
 	});
 	return node;
 }
