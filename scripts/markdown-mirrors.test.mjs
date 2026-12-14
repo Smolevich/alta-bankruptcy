@@ -78,6 +78,11 @@ test('built pages carry no generator meta tags', built, () => {
 	assert.deepEqual(hits, []);
 });
 
+test('built pages carry no sitemap link, robots.txt announces the sitemap', built, () => {
+	const hits = htmlFiles(DIST).filter((f) => readFileSync(f, 'utf8').includes('rel="sitemap"'));
+	assert.deepEqual(hits, []);
+});
+
 test('every built text/markdown alternate points to a built twin, and closed pages link none', built, () => {
 	const missing = [];
 	for (const f of htmlFiles(DIST)) {
