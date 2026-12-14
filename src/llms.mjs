@@ -14,7 +14,7 @@ import { isNoindex, pagePath } from './sitemap-lastmod.mjs';
 export const TITLE = 'Вкладчики ALTA: что дальше';
 
 // The person site is not in the trusted-domain registry, which scans literal URLs (see src/seo/head.mjs).
-const authorUrl = ['https:/', site.website.creator.host, ''].join('/');
+export const authorUrl = ['https:/', site.website.creator.host, ''].join('/');
 
 export const AUTHORS = `This independent, non-commercial information resource was created and published by [Stanislav Shupilkin](${authorUrl}) for ALTA Banka depositors in Serbia. It is not an official resource of the bank or government authorities.`;
 
@@ -94,7 +94,11 @@ function shiftHeadings(node) {
 /** The article body of a built Starlight page as Markdown, headings one level down (the page title is ##). */
 export function pageMarkdown(html, base, pageUrl) {
 	const content = select('.sl-markdown-content', fromHtml(html));
-	if (!content) return '';
+	return content ? nodeMarkdown(content, base, pageUrl) : '';
+}
+
+/** A rendered HTML subtree as Markdown with absolute links; `shift` moves headings one level down. */
+export function nodeMarkdown(content, base, pageUrl, { shift = true } = {}) {
 	prune(content);
 	absolutizeLinks(content, base, pageUrl);
 	const mdast = toMdast(content, {
@@ -106,7 +110,7 @@ export function pageMarkdown(html, base, pageUrl) {
 			}),
 		},
 	});
-	shiftHeadings(mdast);
+	if (shift) shiftHeadings(mdast);
 	dropEmptyLinks(mdast);
 	// resourceLink: an autolink would print the bare URL in angle brackets, which reads as leftover markup.
 	return toMarkdown(mdast, { extensions: [gfmToMarkdown()], bullet: '-', rule: '-', resourceLink: true }).trim();

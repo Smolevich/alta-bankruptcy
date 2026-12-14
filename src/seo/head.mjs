@@ -41,9 +41,15 @@ export function websiteNode(lang) {
 	};
 }
 
+/** Absolute URL of a page: ('en', 'vyplata') → https://alta.smolevich.com/en/vyplata/. */
+export function pageUrl(lang, slug) {
+	const l = site.langs[lang];
+	return slug === 'index' ? `${site.url}${l.path}` : `${site.url}${l.path}${slug}/`;
+}
+
 export function webPageNode({ lang, slug, title, description }) {
 	const l = site.langs[lang];
-	const url = slug === 'index' ? `${site.url}${l.path}` : `${site.url}${l.path}${slug}/`;
+	const url = pageUrl(lang, slug);
 	return {
 		'@type': (site.pages[slug] ?? site.pages.default).schemaType,
 		'@id': `${url}#webpage`,
