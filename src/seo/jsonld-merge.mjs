@@ -47,6 +47,9 @@ export function mergePageJsonLd(html) {
 	if (!head || !Array.isArray(head.doc['@graph'])) return html;
 	const page = head.doc['@graph'].find((n) => isPageId(n['@id']) && n['@type']);
 	const extra = blocks.filter((b) => b !== head && nodesOf(b.doc).some((n) => n['@id'] === page['@id']));
+	// A component writing under another page's id (wrong slug) would leave an untyped page node behind.
+	const stray = blocks.flatMap((b) => nodesOf(b.doc)).find((n) => isPageId(n['@id']) && n['@id'] !== page['@id']);
+	if (stray) throw new Error(`${stray['@id']}: page node that is not this page's ${page['@id']}`);
 	if (!extra.length) return html;
 	for (const block of extra) {
 		for (const node of nodesOf(block.doc)) {

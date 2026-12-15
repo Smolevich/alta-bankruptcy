@@ -30,3 +30,8 @@ test('a page with one definition is left byte for byte', () => {
 	const html = `<head>${block(head)}</head>`;
 	assert.equal(mergePageJsonLd(html), html);
 });
+
+test('a page node under another page id stops the build', () => {
+	const stray = { '@context': 'https://schema.org', '@id': 'https://alta.smolevich.com/other/#webpage', hasPart: [] };
+	assert.throws(() => mergePageJsonLd(block(head) + block(stray)), /not this page/);
+});
