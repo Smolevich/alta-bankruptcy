@@ -71,8 +71,7 @@ export function webPageNode({ lang, slug, title, description }) {
 		inLanguage: site.langs[lang].locale,
 		isPartOf: { '@id': SITE_ID },
 	};
-	// Topics are inline Things: an @id here would have to resolve in this page's graph, and inner pages
-	// carry no WebSite node (isPartOf already names the site).
+	// Topics are inline Things: an @id here would have to resolve in this page's graph.
 	if (page.about) node.about = page.about.map((name) => ({ '@type': 'Thing', name }));
 	return node;
 }
@@ -109,9 +108,17 @@ export function newsListLd({ lang, slug, items }) {
 	};
 }
 
+// Inner pages name the site by isPartOf, so they carry its compact node and the reference resolves on the
+// page itself (spec 6395); the full WebSite node stays on the home pages.
+export function compactWebsiteNode() {
+	const { '@type': type, '@id': id, name, url } = websiteNode();
+	return { '@type': type, '@id': id, name, url };
+}
+
 export function jsonLd({ lang, slug, title, description }) {
 	const nodes = [webPageNode({ lang, slug, title, description })];
 	if (slug === 'index') nodes.unshift(websiteNode(), personNode());
+	else nodes.push(compactWebsiteNode());
 	return { '@context': 'https://schema.org', '@graph': nodes };
 }
 
