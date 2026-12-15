@@ -5,6 +5,7 @@ import { viewerSrc } from '../data/pdfs';
 import FormCards from './FormCards.astro';
 import { bindPercent } from '../rehype-nbsp-percent.mjs';
 import { formatDate, UI, type Lang } from '../i18n';
+import { newsListLd, pageSlug } from '../seo/head.mjs';
 
 const { limit, lang = 'ru' } = Astro.props as { limit?: number; lang?: Lang };
 const PUBLISHER = UI[lang].publisher;
@@ -14,12 +15,23 @@ const all = (await getCollection('news', (n) => n.id.startsWith(`${lang}/`))).so
 );
 const items = limit ? all.slice(0, limit) : all;
 const fmt = (d: Date) => formatDate(d, lang);
+// The anchor is the file name without the language folder: stable across reorders and the same in every language.
+const anchor = (id: string) => id.slice(id.indexOf('/') + 1);
+const route = Astro.locals.starlightRoute;
+// Only the full list (the news page) is the ItemList; the short list on the home page links there.
+const ld =
+	!limit &&
+	newsListLd({
+		lang: route.lang,
+		slug: pageSlug(route.entry.id, route.lang),
+		items: items.map((n) => ({ anchor: anchor(n.id), name: n.data.title })),
+	});
 ---
 
 <ol class="news not-content">
 	{
 		items.map((n) => (
-			<li>
+			<li id={limit ? undefined : anchor(n.id)}>
 				<div class="news-meta">
 					<time datetime={n.data.date.toISOString().slice(0, 10)}>{fmt(n.data.date)}</time>
 					<span class={`pub pub-${n.data.publisher}`}>{PUBLISHER[n.data.publisher]}</span>
@@ -61,3 +73,4 @@ const fmt = (d: Date) => formatDate(d, lang);
 		))
 	}
 </ol>
+{ld && <script type="application/ld+json" set:html={JSON.stringify(ld)} />}
