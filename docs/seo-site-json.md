@@ -8,7 +8,7 @@ All site-level SEO values live in `src/seo/site.json`; nothing else in the repo 
 | `ogImage`, `twitterCard` | `og:image:type`, `og:image:width`, `og:image:height` shared by all languages, `twitter:card` |
 | `langs.<ru, en, sr-Latn>` | per language: path, locale, `og:locale` (`ogLocale`, ll_CC), site name, site description, `og:image` (`ogImage`) and `og:image:alt` |
 | `website` | JSON-LD `WebSite`: one `description` in the main language (permanent: no sums or dates), image, creator (written as `author` and `publisher`), `sameAs` (no source-code repos), `spatialCoverage`, `about` topics |
-| `pages` | JSON-LD page node per slug: `schemaType` (`default` is `WebPage`, news and cases are `CollectionPage`, `pomoch` is `AboutPage`) and `about`: the page's topics, only names from `website.about` |
+| `pages` | JSON-LD page node per slug: `schemaType` (`default` is `WebPage`, news and cases are `CollectionPage`, `pomoch` is `AboutPage`, `voprosy` is `FAQPage`) and `about`: the page's topics, only names from `website.about` |
 
 Generation: `src/route-data.ts` (Starlight route middleware) calls `src/seo/head.mjs`, which builds the head tags
 and the JSON-LD `@graph`. `astro.config.mjs` is not touched. Home pages (`/`, `/en/`, `/sr/`) get `WebSite`
@@ -19,7 +19,10 @@ and `description` in Russian, the en/sr names and the domain in `alternateName`,
 The page node (PP-2295) has only `@type`, `@id` (`<canonical>#webpage`), `url` (= canonical), `name` (frontmatter
 title), `description` (frontmatter description), `inLanguage` (the page locale, a string), `isPartOf` and `about` (inline topics).
 The `AboutPage` (`/pomoch/`) has no `about`: `isPartOf` already names the site, and an `@id` reference has to
-resolve in the page's own graph, which has no `WebSite` node on inner pages. No `mainEntity` (FAQ blocks are separate nodes without an `@id`), no
+resolve in the page's own graph, which has no `WebSite` node on inner pages. FAQ markup never creates a second entity for the page:
+`Faq.astro` writes its questions under the page's own `#webpage` id, which JSON-LD merges with the head node. `/voprosy/`
+(`schemaType` `FAQPage`) gets all questions of its seven sections as one `mainEntity` (`FaqPage.astro`, from the same
+arrays the sections render); a FAQ section of another page (home, `trebovanie`) adds them as `hasPart`. No
 `primaryImageOfPage` (og images are social cards), no `breadcrumb` (no BreadcrumbList), no `dateModified`.
 `/account/stats` is rendered by the backend (`backend/src/`), not by this generator.
 

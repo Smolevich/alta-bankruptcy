@@ -5,6 +5,7 @@
 import { opensInNewTab } from '../links';
 import { bindPercent } from '../rehype-nbsp-percent.mjs';
 import { viewerSrc } from '../data/pdfs';
+import { faqLd, pageSlug } from '../seo/head.mjs';
 
 interface Item {
 	q: string;
@@ -15,17 +16,12 @@ interface Item {
 interface Props {
 	items: Item[];
 	open?: boolean;
+	// false: the page is an FAQPage and FaqPage.astro writes all its questions in one node.
+	schema?: boolean;
 }
-const { items, open = false } = Astro.props;
-const ld = {
-	'@context': 'https://schema.org',
-	'@type': 'FAQPage',
-	mainEntity: items.map((i) => ({
-		'@type': 'Question',
-		name: i.q,
-		acceptedAnswer: { '@type': 'Answer', text: i.a },
-	})),
-};
+const { items, open = false, schema = true } = Astro.props;
+const route = Astro.locals.starlightRoute;
+const ld = schema && faqLd({ lang: route.lang, slug: pageSlug(route.entry.id, route.lang), items, wholePage: false });
 ---
 
 <div class:list={['faq not-content', open && 'faq-open']}>
@@ -54,4 +50,4 @@ const ld = {
 		))
 	}
 </div>
-<script type="application/ld+json" set:html={JSON.stringify(ld)} />
+{ld && <script type="application/ld+json" set:html={JSON.stringify(ld)} />}
