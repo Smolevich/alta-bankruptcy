@@ -111,6 +111,15 @@ function assertWebsite(web, where) {
 	assert.ok(web.about.length > 0 && web.about.every((t) => t['@type'] === 'Thing' && t.name && !t['@id']), where);
 }
 
+test('every home page carries the compact person node the WebSite points to', () => {
+	for (const lang of Object.keys(site.langs)) {
+		const people = jsonLd({ lang, slug: 'index', title: 't', description: 'd' })['@graph'].filter((n) => n['@type'] === 'Person');
+		assert.deepEqual(people, [
+			{ '@type': 'Person', ...PERSON, name: 'Stanislav Shupilkin', url: ['https:/', 'smolevich.com', ''].join('/') },
+		], lang);
+	}
+});
+
 test('every language emits the same single WebSite node', () => {
 	for (const lang of Object.keys(site.langs)) {
 		assertWebsite(jsonLd({ lang, slug: 'index', title: 't', description: 'd' })['@graph'][0], lang);
@@ -121,9 +130,9 @@ test('the schema description is permanent: no payout sums or dates', () => {
 	assert.doesNotMatch(site.website.description, /€|\d{2}\.\d{2}\.\d{4}/);
 });
 
-test('inner pages get only a WebPage node; home pages also get the WebSite', () => {
+test('inner pages get only a WebPage node; home pages also get the WebSite and the person', () => {
 	assert.equal(jsonLd({ lang: 'sr-Latn', slug: 'vyplata', title: 't', description: 'd' })['@graph'].length, 1);
-	assert.equal(jsonLd({ lang: 'ru', slug: 'index', title: 't', description: 'd' })['@graph'].length, 2);
+	assert.equal(jsonLd({ lang: 'ru', slug: 'index', title: 't', description: 'd' })['@graph'].length, 3);
 	assert.equal(jsonLd({ lang: 'ru', slug: 'novosti', title: 't', description: 'd' })['@graph'][0]['@type'], 'CollectionPage');
 });
 
@@ -302,7 +311,7 @@ test('built pages: exactly one page node that matches the page head (needs npm r
 		const html = readFileSync(file, 'utf8');
 		const nodes = pageGraph(html);
 		// A node with its own url (an FAQPage, say) would also act as a page node, so it counts too.
-		const pages = nodes.filter((n) => PAGE_TYPES.includes(n['@type']) || (n.url && n['@type'] !== 'WebSite'));
+		const pages = nodes.filter((n) => PAGE_TYPES.includes(n['@type']) || (n.url && !['WebSite', 'Person'].includes(n['@type'])));
 		assert.equal(pages.length, 1, file);
 		const [page] = pages;
 		const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)[1];
