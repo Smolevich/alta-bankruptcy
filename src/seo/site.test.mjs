@@ -130,8 +130,11 @@ test('the schema description is permanent: no payout sums or dates', () => {
 	assert.doesNotMatch(site.website.description, /€|\d{2}\.\d{2}\.\d{4}/);
 });
 
-test('inner pages get only a WebPage node; home pages also get the WebSite and the person', () => {
-	assert.equal(jsonLd({ lang: 'sr-Latn', slug: 'vyplata', title: 't', description: 'd' })['@graph'].length, 1);
+test('inner pages get a WebPage and the compact WebSite node; home pages get the full WebSite and the person', () => {
+	assert.deepEqual(jsonLd({ lang: 'sr-Latn', slug: 'vyplata', title: 't', description: 'd' })['@graph'][1], {
+		'@type': 'WebSite', '@id': `${site.url}/#website`, name: site.langs.ru.siteName, url: `${site.url}${site.langs.ru.path}`,
+	});
+	assert.equal(jsonLd({ lang: 'sr-Latn', slug: 'vyplata', title: 't', description: 'd' })['@graph'].length, 2);
 	assert.equal(jsonLd({ lang: 'ru', slug: 'index', title: 't', description: 'd' })['@graph'].length, 3);
 	assert.equal(jsonLd({ lang: 'ru', slug: 'novosti', title: 't', description: 'd' })['@graph'][0]['@type'], 'CollectionPage');
 });
@@ -265,7 +268,7 @@ test('built pages: one WebSite per home page, every WebPage is part of it, no st
 		assert.equal(pages.length, 1, file);
 		assert.deepEqual(pages[0].isPartOf, { '@id': `${site.url}/#website` }, file);
 	}
-	assert.equal(graph('dist/sr/vyplata/index.html').filter((n) => n['@type'] === 'WebSite').length, 0);
+	assert.equal(graph('dist/sr/vyplata/index.html').filter((n) => n['@type'] === 'WebSite').length, 1);
 });
 
 const PAGE_KEYS = ['@type', '@id', 'url', 'name', 'description', 'inLanguage', 'isPartOf', 'mainEntity', 'about', 'primaryImageOfPage', 'breadcrumb', 'dateModified'];
@@ -320,9 +323,11 @@ test('built pages: exactly one page node that matches the page head (needs npm r
 		assert.equal(page.inLanguage, html.match(/<html lang="([^"]+)"/)[1], file);
 		assert.deepEqual(page.isPartOf, { '@id': `${site.url}/#website` }, file);
 		assert.equal(page.name, unescapeHtml(html.match(/<title>(.*?) \|/)[1]), file);
-		// isPartOf is the only reference allowed to point outside the page graph: inner pages have no WebSite node.
-		const defined = new Set(nodes.map((n) => n['@id']).filter(Boolean));
-		const { isPartOf, '@id': own, ...rest } = page;
+		// Every reference resolves in the page graph, isPartOf included (spec 6395); no own node twice.
+		const ids = nodes.map((n) => n['@id']).filter(Boolean);
+		const defined = new Set(ids);
+		assert.equal(ids.length, defined.size, `${file}: a node is defined twice`);
+		const { '@id': own, ...rest } = page;
 		const refs = [...JSON.stringify(rest).matchAll(/"@id":"([^"]+)"/g)].map((m) => m[1]);
 		for (const id of refs) assert.ok(defined.has(id), `${file}: ${id} is not defined in the page graph`);
 		assert.ok(!('dateModified' in page), file);
