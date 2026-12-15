@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import site from './site.json' with { type: 'json' };
-import { pageSlug, jsonLd, buildHead, modernizeFavicon, entryId, fixOpenGraph } from './head.mjs';
+import { pageSlug, jsonLd, buildHead, modernizeFavicon, entryId, fixOpenGraph, twitterFromOpenGraph } from './head.mjs';
 
 const config = readFileSync('astro.config.mjs', 'utf8');
 
@@ -146,12 +146,18 @@ test('a page with its own og:image keeps it', () => {
 	assert.ok(dflt.some((h) => h.attrs?.property === 'og:image' && h.attrs.content === site.langs.ru.ogImage));
 });
 
-test('twitter:image is the same file as og:image in every language', () => {
+test('twitter title, description and image repeat og:* in every language', () => {
 	for (const lang of Object.keys(site.langs)) {
-		const head = buildHead({ lang, slug: 'x', title: 't', description: 'd', hasOwnImage: false });
-		const content = (key, value) => head.find((h) => h.attrs?.[key] === value)?.attrs.content;
-		assert.equal(content('name', 'twitter:image'), content('property', 'og:image'), lang);
-		assert.equal(content('name', 'twitter:image'), site.langs[lang].ogImage, lang);
+		const starlight = [
+			{ tag: 'meta', attrs: { property: 'og:title', content: 't' } },
+			{ tag: 'meta', attrs: { property: 'og:description', content: 'd' } },
+		];
+		const head = twitterFromOpenGraph([...starlight, ...buildHead({ lang, slug: 'x', title: 't', description: 'd', hasOwnImage: false })]);
+		const content = (key, value) => head.filter((h) => h.attrs?.[key] === value).map((h) => h.attrs.content);
+		for (const name of ['title', 'description', 'image']) {
+			assert.deepEqual(content('name', `twitter:${name}`), content('property', `og:${name}`), `${lang} ${name}`);
+		}
+		assert.deepEqual(content('name', 'twitter:image'), [site.langs[lang].ogImage], lang);
 	}
 });
 
@@ -164,6 +170,10 @@ test('built pages carry the same tags (needs npm run build first)', { skip: !exi
 		assert.equal([...html.matchAll(/property="og:locale:alternate"/g)].length, 2, file);
 		assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image"/>'), file);
 		assert.ok(html.includes(`<meta name="twitter:image" content="${site.langs[l].ogImage}"/>`), file);
+		for (const name of ['title', 'description', 'image']) {
+			const og = html.match(new RegExp(`<meta property="og:${name}" content="([^"]*)"`))?.[1];
+			assert.ok(og && html.includes(`<meta name="twitter:${name}" content="${og}"/>`), `${file} twitter:${name}`);
+		}
 		const url = `${site.url}${site.langs[l].path}#webpage`;
 		assert.ok(html.includes(`"@id":"${url}"`), file);
 	}
@@ -335,5 +345,17 @@ test('built pages: exactly one page node that matches the page head (needs npm r
 		const ownRefs = [...JSON.stringify(nodes).matchAll(/\{"@id":"([^"]+)"\}/g)].map((m) => m[1]).filter((id) => OWN_ID.test(id));
 		for (const id of ownRefs) assert.ok(defined.has(id), `${file}: own ${id} is not defined in the page graph`);
 		assert.ok(!('dateModified' in page), file);
+	}
+});
+
+test('every built page with Open Graph has twitter:* equal to og:* (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
+	const tag = (html, attr, name) => html.match(new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`))?.[1];
+	for (const rel of readdirSync('dist', { recursive: true }).filter((f) => f.endsWith('.html'))) {
+		const html = readFileSync(join('dist', rel), 'utf8');
+		if (!html.includes('property="og:title"')) continue;
+		assert.equal(tag(html, 'name', 'twitter:card'), 'summary_large_image', rel);
+		for (const name of ['title', 'description', 'image']) {
+			assert.equal(tag(html, 'name', `twitter:${name}`), tag(html, 'property', `og:${name}`), `${rel} ${name}`);
+		}
 	}
 });

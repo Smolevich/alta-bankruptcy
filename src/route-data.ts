@@ -1,6 +1,6 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
 import { getCollection } from 'astro:content';
-import { buildHead, fixOpenGraph, modernizeFavicon, pageSlug, pageUrl, twitterCard } from './seo/head.mjs';
+import { buildHead, fixOpenGraph, modernizeFavicon, pageSlug, pageUrl, twitterCard, twitterFromOpenGraph } from './seo/head.mjs';
 import { markdownLink } from './markdown-mirrors.mjs';
 
 // Ids of existing pages, so og:locale:alternate names only translations that really exist.
@@ -34,4 +34,5 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 	const card = route.head.find((h) => h.tag === 'meta' && h.attrs?.name === 'twitter:card');
 	if (card?.attrs) card.attrs.content = twitterCard;
 	else route.head.push({ tag: 'meta', attrs: { name: 'twitter:card', content: twitterCard } });
+	route.head = twitterFromOpenGraph(route.head);
 });
