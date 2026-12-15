@@ -219,6 +219,27 @@ test('built FAQ pages: one FAQPage with every visible question, FAQ sections of 
 	}
 });
 
+test('built news pages: CollectionPage lists every news item, each ListItem points at a real anchor (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
+	for (const [dir, lang] of [['', 'ru'], ['en/', 'en'], ['sr/', 'sr']]) {
+		const html = readFileSync(`dist/${dir}novosti/index.html`, 'utf8');
+		const url = `${site.url}/${dir}novosti/`;
+		const nodes = pageGraph(html);
+		const page = nodes.find((n) => n['@id'] === `${url}#webpage`);
+		assert.equal(page['@type'], 'CollectionPage', dir);
+		assert.deepEqual(page.mainEntity, { '@id': `${url}#itemlist` }, dir);
+		const list = nodes.find((n) => n['@id'] === `${url}#itemlist`);
+		assert.equal(list['@type'], 'ItemList', dir);
+		const count = readdirSync(`src/content/news/${lang}`).filter((f) => f.endsWith('.md')).length;
+		assert.equal(list.itemListElement.length, count, dir);
+		const ids = new Set([...html.matchAll(/<li id="([^"]+)"/g)].map((m) => m[1]));
+		list.itemListElement.forEach((el, i) => {
+			assert.equal(el.position, i + 1, dir);
+			assert.ok(el.item['@id'].startsWith(`${url}#`), el.item['@id']);
+			assert.ok(ids.has(el.item['@id'].slice(url.length + 1)), el.item['@id']);
+		});
+	}
+});
+
 test('built pages: one WebSite per home page, every WebPage is part of it, no studio (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
 	const graph = (file) => pageGraph(readFileSync(file, 'utf8'));
 	for (const [file, lang] of [['dist/index.html', 'ru'], ['dist/en/index.html', 'en'], ['dist/sr/index.html', 'sr-Latn']]) {

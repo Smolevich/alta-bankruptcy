@@ -78,6 +78,29 @@ export function faqLd({ lang, slug, items, wholePage }) {
 	return wholePage ? { ...node, mainEntity: questions } : { ...node, hasPart: questions };
 }
 
+// The news list is one page, not a page per item: each ListItem points at that item's anchor on the list page.
+// item is {@id, name} rather than a bare URL so the entry keeps its title; the @id is the real fragment in the HTML.
+export function newsListLd({ lang, slug, items }) {
+	const url = pageUrl(lang, slug);
+	const listId = `${url}#itemlist`;
+	return {
+		'@context': 'https://schema.org',
+		'@graph': [
+			{ '@id': `${url}#webpage`, mainEntity: { '@id': listId } },
+			{
+				'@type': 'ItemList',
+				'@id': listId,
+				numberOfItems: items.length,
+				itemListElement: items.map(({ anchor, name }, i) => ({
+					'@type': 'ListItem',
+					position: i + 1,
+					item: { '@id': `${url}#${anchor}`, name },
+				})),
+			},
+		],
+	};
+}
+
 export function jsonLd({ lang, slug, title, description }) {
 	const nodes = [webPageNode({ lang, slug, title, description })];
 	if (slug === 'index') nodes.unshift(websiteNode());
