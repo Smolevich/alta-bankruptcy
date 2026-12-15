@@ -69,8 +69,8 @@ export function webPageNode({ lang, slug, title, description }) {
 	return node;
 }
 
-// FAQ markup never creates a second entity for the page: it is written under the page's own #webpage id, which
-// JSON-LD merges with the head node. A page made of questions (schemaType FAQPage) gets them as mainEntity;
+// FAQ markup never creates a second entity for the page: it is written under the page's own #webpage id and
+// folded into the head node after the build (jsonld-merge.mjs). A page made of questions (schemaType FAQPage) gets them as mainEntity;
 // a FAQ section of another page hangs its questions off that page through hasPart.
 export function faqLd({ lang, slug, items, wholePage }) {
 	const questions = items.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } }));
