@@ -1,0 +1,13 @@
+---
+// JSON-LD of a page that is all questions (/voprosy/): one FAQPage with every question of its visual sections.
+// The items are the same arrays the page passes to its Faq sections, so markup and visible text share one source.
+import { faqLd, pageSlug } from '../seo/head.mjs';
+
+interface Props {
+	items: { q: string; a: string }[];
+}
+const route = Astro.locals.starlightRoute;
+const ld = faqLd({ lang: route.lang, slug: pageSlug(route.entry.id, route.lang), items: Astro.props.items, wholePage: true });
+---
+
+<script type="application/ld+json" set:html={JSON.stringify(ld)} />

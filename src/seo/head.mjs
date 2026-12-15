@@ -49,8 +49,8 @@ export function pageUrl(lang, slug) {
 }
 
 // The page node carries only the shared page parameter set (PP-2295); author and publisher live on the WebSite.
-// No mainEntity: FAQ blocks are separate nodes without an @id. No image or breadcrumb: og images are social
-// cards and the site has no BreadcrumbList. No dateModified: there is no maintained per-page change date.
+// FAQ questions are added to this same node by faqLd from the page body. No image or breadcrumb: og images are
+// social cards and the site has no BreadcrumbList. No dateModified: there is no maintained per-page change date.
 export function webPageNode({ lang, slug, title, description }) {
 	const page = site.pages[slug] ?? site.pages.default;
 	const url = pageUrl(lang, slug);
@@ -67,6 +67,15 @@ export function webPageNode({ lang, slug, title, description }) {
 	// carry no WebSite node (isPartOf already names the site).
 	if (page.about) node.about = page.about.map((name) => ({ '@type': 'Thing', name }));
 	return node;
+}
+
+// FAQ markup never creates a second entity for the page: it is written under the page's own #webpage id, which
+// JSON-LD merges with the head node. A page made of questions (schemaType FAQPage) gets them as mainEntity;
+// a FAQ section of another page hangs its questions off that page through hasPart.
+export function faqLd({ lang, slug, items, wholePage }) {
+	const questions = items.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } }));
+	const node = { '@context': 'https://schema.org', '@id': `${pageUrl(lang, slug)}#webpage` };
+	return wholePage ? { ...node, mainEntity: questions } : { ...node, hasPart: questions };
 }
 
 export function jsonLd({ lang, slug, title, description }) {

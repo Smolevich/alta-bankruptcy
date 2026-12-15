@@ -186,10 +186,41 @@ test('built pages: one robots tag, noindex pages stay closed, no shortcut icon (
 	assert.ok(!readFileSync('dist/404.html', 'utf8').includes('name="robots"'));
 });
 
+// All JSON-LD nodes of a built page, nodes with the same @id merged into one the way JSON-LD reads them:
+// FAQ markup in the body adds its questions to the head's page node instead of creating a second entity.
+function pageGraph(html) {
+	const byId = new Map();
+	const nodes = [];
+	for (const m of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) {
+		const doc = JSON.parse(m[1]);
+		for (const { '@context': _, ...node } of doc['@graph'] ?? [doc]) {
+			const seen = node['@id'] && byId.get(node['@id']);
+			if (seen) Object.assign(seen, node);
+			else {
+				nodes.push(node);
+				if (node['@id']) byId.set(node['@id'], node);
+			}
+		}
+	}
+	return nodes;
+}
+
+test('built FAQ pages: one FAQPage with every visible question, FAQ sections of other pages hang off the page (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
+	for (const dir of ['', 'en/', 'sr/']) {
+		const html = readFileSync(`dist/${dir}voprosy/index.html`, 'utf8');
+		const faqs = pageGraph(html).filter((n) => n['@type'] === 'FAQPage');
+		assert.equal(faqs.length, 1, dir);
+		assert.equal(faqs[0]['@id'], `${site.url}/${dir}voprosy/#webpage`);
+		const visible = [...html.matchAll(/<div class="faq[^"]*"[^>]*>(.*?)<\/div>/gs)].flatMap((m) => m[1].match(/<details/g) ?? []);
+		assert.equal(faqs[0].mainEntity.length, visible.length, dir);
+		const home = pageGraph(readFileSync(`dist/${dir}index.html`, 'utf8')).find((n) => n['@id'] === `${site.url}/${dir}#webpage`);
+		assert.equal(home['@type'], 'WebPage', dir);
+		assert.ok(home.hasPart.every((q) => q['@type'] === 'Question'), dir);
+	}
+});
+
 test('built pages: one WebSite per home page, every WebPage is part of it, no studio (needs npm run build first)', { skip: !existsSync('dist/index.html') }, () => {
-	const graph = (file) =>
-		[...readFileSync(file, 'utf8').matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)]
-			.flatMap((m) => JSON.parse(m[1])['@graph'] ?? [JSON.parse(m[1])]);
+	const graph = (file) => pageGraph(readFileSync(file, 'utf8'));
 	for (const [file, lang] of [['dist/index.html', 'ru'], ['dist/en/index.html', 'en'], ['dist/sr/index.html', 'sr-Latn']]) {
 		const nodes = graph(file);
 		const sites = nodes.filter((n) => n['@type'] === 'WebSite');
@@ -237,7 +268,7 @@ const ENTITIES = { amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' };
 // One pass, so an escaped "&amp;quot;" stays "&quot;" instead of turning into a quote.
 const unescapeHtml = (s) => s.replace(/&(amp|quot|#39|lt|gt);/g, (_, e) => ENTITIES[e]);
 
-const PAGE_TYPES = ['WebPage', 'AboutPage', 'ProfilePage', 'CollectionPage'];
+const PAGE_TYPES = ['WebPage', 'AboutPage', 'ProfilePage', 'CollectionPage', 'FAQPage'];
 const builtPages = (dir) =>
 	readdirSync(dir, { recursive: true })
 		.filter((f) => f.endsWith('index.html'))
@@ -248,9 +279,7 @@ test('built pages: exactly one page node that matches the page head (needs npm r
 	assert.ok(files.length > 50, `only ${files.length} pages`);
 	for (const file of files) {
 		const html = readFileSync(file, 'utf8');
-		const nodes = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].flatMap(
-			(m) => JSON.parse(m[1])['@graph'] ?? [JSON.parse(m[1])],
-		);
+		const nodes = pageGraph(html);
 		// A node with its own url (an FAQPage, say) would also act as a page node, so it counts too.
 		const pages = nodes.filter((n) => PAGE_TYPES.includes(n['@type']) || (n.url && n['@type'] !== 'WebSite'));
 		assert.equal(pages.length, 1, file);
