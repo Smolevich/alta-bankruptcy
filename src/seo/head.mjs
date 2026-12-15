@@ -138,8 +138,6 @@ export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnR
 			meta('property', 'og:image:width', img.width),
 			meta('property', 'og:image:height', img.height),
 			meta('property', 'og:image:alt', l.ogAlt),
-			// Same file as og:image: X reads twitter:image first, so a Serbian or English page must not show the Russian card.
-			meta('name', 'twitter:image', l.ogImage),
 		);
 	}
 	head.push({ tag: 'link', attrs: { rel: 'describedby', href: `${site.url}/llms.txt` } });
@@ -152,6 +150,14 @@ export function buildHead({ lang, slug, title, description, hasOwnImage, hasOwnR
 }
 
 export const twitterCard = site.twitterCard;
+
+// X reads twitter:* before og:*, so the card repeats the page's final og:title, og:description and og:image.
+export function twitterFromOpenGraph(head) {
+	const og = (name) => head.find((h) => h.tag === 'meta' && h.attrs?.property === `og:${name}`)?.attrs.content;
+	const mirrored = ['title', 'description', 'image'].filter((name) => og(name) !== undefined);
+	const kept = head.filter((h) => !(h.tag === 'meta' && mirrored.some((name) => h.attrs?.name === `twitter:${name}`)));
+	return [...kept, ...mirrored.map((name) => meta('name', `twitter:${name}`, og(name)))];
+}
 
 /** Content collection id of a page: ('en', 'index') → 'en', ('sr-Latn', 'vyplata') → 'sr/vyplata'. */
 export function entryId(lang, slug) {
