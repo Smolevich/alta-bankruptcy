@@ -17,6 +17,14 @@ export function pageSlug(entryId, lang) {
 
 // Stored as host + fragment: the person site is not in the trusted-domain registry, which scans literal URLs.
 const personId = ({ host, fragment }) => ['https:/', host, `#${fragment}`].join('/');
+const personUrl = ({ host }) => ['https:/', host, ''].join('/');
+
+// Compact node of the person (6369): the full description lives on the person's own site under the same @id,
+// here only enough for the author/publisher reference to resolve on the page.
+export function personNode() {
+	const c = site.website.creator;
+	return { '@type': 'Person', '@id': personId(c), name: site.author, url: personUrl(c) };
+}
 
 // An information project, not an organization: WebSite with the person as author and publisher (PP-2271).
 // One node for the whole site (PP-2294): every language emits the same values under the same @id,
@@ -103,7 +111,7 @@ export function newsListLd({ lang, slug, items }) {
 
 export function jsonLd({ lang, slug, title, description }) {
 	const nodes = [webPageNode({ lang, slug, title, description })];
-	if (slug === 'index') nodes.unshift(websiteNode());
+	if (slug === 'index') nodes.unshift(websiteNode(), personNode());
 	return { '@context': 'https://schema.org', '@graph': nodes };
 }
 
