@@ -301,6 +301,7 @@ const ENTITIES = { amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' };
 // One pass, so an escaped "&amp;quot;" stays "&quot;" instead of turning into a quote.
 const unescapeHtml = (s) => s.replace(/&(amp|quot|#39|lt|gt);/g, (_, e) => ENTITIES[e]);
 
+const OWN_ID = /^https:\/\/([a-z0-9-]+\.)?(laviolab|smolevich)\.com\/([^#]*\/)?#(organization|website|person|liubov|service|blog)$/;
 const PAGE_TYPES = ['WebPage', 'AboutPage', 'ProfilePage', 'CollectionPage', 'FAQPage'];
 const builtPages = (dir) =>
 	readdirSync(dir, { recursive: true })
@@ -330,6 +331,9 @@ test('built pages: exactly one page node that matches the page head (needs npm r
 		const { '@id': own, ...rest } = page;
 		const refs = [...JSON.stringify(rest).matchAll(/"@id":"([^"]+)"/g)].map((m) => m[1]);
 		for (const id of refs) assert.ok(defined.has(id), `${file}: ${id} is not defined in the page graph`);
+		// Specs 6395 and 6399: an own Person, Organization, WebSite, Service or Blog cited by any node is in the graph too.
+		const ownRefs = [...JSON.stringify(nodes).matchAll(/\{"@id":"([^"]+)"\}/g)].map((m) => m[1]).filter((id) => OWN_ID.test(id));
+		for (const id of ownRefs) assert.ok(defined.has(id), `${file}: own ${id} is not defined in the page graph`);
 		assert.ok(!('dateModified' in page), file);
 	}
 });
