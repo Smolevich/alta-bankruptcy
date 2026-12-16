@@ -17,8 +17,10 @@ ${extraHead}---
 
 const NOINDEX_HEAD = 'head:\n  - { tag: meta, attrs: { name: robots, content: "noindex, follow" } }\n';
 
-test('every English page links its Russian and Serbian versions, home included', () => {
+test('every page links its versions in the other languages, home included', () => {
 	assert.deepEqual(languagePaths('/en/'), { ru: '/', en: '/en/', sr: '/sr/' });
+	assert.deepEqual(languagePaths('/'), { ru: '/', en: '/en/', sr: '/sr/' });
+	assert.deepEqual(languagePaths('/sr/vyplata/'), { ru: '/vyplata/', en: '/en/vyplata/', sr: '/sr/vyplata/' });
 	assert.deepEqual(languagePaths('/en/vyplata/'), { ru: '/vyplata/', en: '/en/vyplata/', sr: '/sr/vyplata/' });
 });
 
@@ -31,6 +33,13 @@ test('a page section keeps the source URL, the check date and the official sourc
 	assert.match(section, /Last checked: 2026-12-01/);
 	assert.match(section, /\[Russian\]\(https:\/\/alta\.smolevich\.com\/vyplata\/\) · \[Serbian\]\(https:\/\/alta\.smolevich\.com\/sr\/vyplata\/\)/);
 	assert.match(section, /- \[AOD notice\]\(https:\/\/www\.aod\.rs\/notice\.pdf\) \(official, 2026-11-06; copy: https:\/\/alta\.smolevich\.com\/docs\/notice\.pdf\)/);
+});
+
+test('a Russian page links English and Serbian, a Serbian page links Russian and English', () => {
+	const ru = pageSection(pageEntry({ file: 'vyplata.mdx', src: src(), html: page('<p>Текст.</p>'), indexable: new Set([`${BASE}/vyplata/`]) }));
+	assert.match(ru, /Other languages: \[English\]\(https:\/\/alta\.smolevich\.com\/en\/vyplata\/\) · \[Serbian\]\(https:\/\/alta\.smolevich\.com\/sr\/vyplata\/\)/);
+	const sr = pageSection(pageEntry({ file: 'sr/vyplata.mdx', src: src(), html: page('<p>Tekst.</p>'), indexable: new Set([`${BASE}/sr/vyplata/`]) }));
+	assert.match(sr, /Other languages: \[Russian\]\(https:\/\/alta\.smolevich\.com\/vyplata\/\) · \[English\]\(https:\/\/alta\.smolevich\.com\/en\/vyplata\/\)/);
 });
 
 test('pages with robots noindex are left out of llms-full.txt', () => {

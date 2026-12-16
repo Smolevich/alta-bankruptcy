@@ -1,50 +1,57 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
-import { AUTHORS, LANG_NAMES, TITLE, languagePaths } from '../llms.mjs';
+import { AUTHORS, LANGS, TITLE } from '../llms.mjs';
 import { noindexPaths, pagePath } from '../sitemap-lastmod.mjs';
 
-// One version of the file (English, the language for international readers); every page links its
-// Russian and Serbian versions instead of repeating the whole list three times.
-const LANG = 'en';
-
 // The account-opening statistics page is served by the backend, it is not in the docs collection.
-const ACCOUNT_STATS =
-	'- [Depositors’ experience: where accounts get opened](%s/account/stats): in which Serbian banks ALTA depositors got or were refused an account and what the bank asked for. Answers from depositors themselves, checked by a moderator; not a ranking and not bank rules. Updated with every answer. In Russian.';
+// It is in Russian only, so the Serbian section does not list it.
+const ACCOUNT_STATS: Record<string, string> = {
+	ru: '- [Опыт вкладчиков: где открывают счета](%s/account/stats): в каких банках Сербии вкладчикам ALTA открыли или не открыли счёт и что просили. Ответы самих вкладчиков, проверенные модератором; это не рейтинг и не правила банков. Обновляется с каждым ответом.',
+	en: '- [Depositors’ experience: where accounts get opened](%s/account/stats): in which Serbian banks ALTA depositors got or were refused an account and what the bank asked for. Answers from depositors themselves, checked by a moderator; not a ranking and not bank rules. Updated with every answer. In Russian.',
+};
+
+const HEADINGS: Record<string, [string, string]> = {
+	ru: ['Русский', 'Официальные новости (новые сверху)'],
+	en: ['English', 'Official news (newest first)'],
+	sr: ['Srpski', 'Zvanične vesti (najnovije prve)'],
+};
 
 const NOINDEX = noindexPaths('./src/content/docs');
 
 // Built from content on every build, so it does not lag behind the pages.
 export const GET: APIRoute = async ({ site }) => {
 	const base = site!.origin;
-	const pages = (await getCollection('docs'))
-		// The main en page has the id 'en', without a slash.
-		.filter((d) => d.id === LANG || d.id.startsWith(`${LANG}/`))
-		.map((d) => ({ doc: d, path: pagePath(`${d.id === LANG ? `${LANG}/index` : d.id}.mdx`) }))
-		.filter(({ path }) => !NOINDEX.has(path))
-		.sort((a, b) => a.doc.id.localeCompare(b.doc.id));
-	const news = (await getCollection('news'))
-		.filter((n) => n.id.startsWith(`${LANG}/`))
-		.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+	const docs = await getCollection('docs');
+	const news = await getCollection('news');
 	const lines = [
 		`# ${TITLE}`,
 		'',
-		'> Open reference for depositors of ALTA bank (Serbia), especially those with more than EUR 50,000: up to EUR 50,000 is repaid by AOD, the rest goes through the bank bankruptcy. Every figure has a source. Languages: ru (default), en, sr (Latin); the pages below are in English, each with links to its Russian and Serbian versions.',
+		'> Open reference for depositors of ALTA bank (Serbia), especially those with more than EUR 50,000: up to EUR 50,000 is repaid by AOD, the rest goes through the bank bankruptcy. Every figure has a source. Languages: ru (default), en, sr (Latin); the pages below are listed in each of the three languages.',
 		'',
 		'### Authors and affiliation',
 		'',
 		AUTHORS,
-		'',
-		'## Pages',
 	];
-	for (const { doc, path } of pages) {
-		const langs = languagePaths(path);
-		const other = (['ru', 'sr'] as const).map((l) => `[${LANG_NAMES[l]}](${base}${langs[l]})`).join(', ');
-		lines.push(`- [${doc.data.title}](${base}${path}): ${doc.data.description ?? ''} Also in ${other}.`);
-	}
-	lines.push(ACCOUNT_STATS.replace('%s', base));
-	lines.push('', '## Official news (newest first)');
-	for (const n of news) {
-		lines.push(`- ${n.data.date.toISOString().slice(0, 10)} [${n.data.title}](${n.data.sources[0].url})`);
+	for (const lang of LANGS) {
+		const prefix = lang === 'ru' ? '' : `${lang}/`;
+		const pages = docs
+			// The main en and sr pages have ids 'en' and 'sr', without a slash; the Russian ones have no prefix.
+			.filter((d) => (lang === 'ru' ? !/^(en|sr)(\/|$)/.test(d.id) : d.id === lang || d.id.startsWith(prefix)))
+			.map((d) => ({ doc: d, path: pagePath(`${d.id === lang ? `${lang}/index` : d.id}.mdx`) }))
+			.filter(({ path }) => !NOINDEX.has(path))
+			.sort((a, b) => a.doc.id.localeCompare(b.doc.id));
+		const items = news
+			.filter((n) => n.id.startsWith(`${lang}/`))
+			.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+		lines.push('', `## ${HEADINGS[lang][0]}`);
+		for (const { doc, path } of pages) {
+			lines.push(`- [${doc.data.title}](${base}${path}): ${doc.data.description ?? ''}`);
+		}
+		if (ACCOUNT_STATS[lang]) lines.push(ACCOUNT_STATS[lang].replace('%s', base));
+		lines.push('', `### ${HEADINGS[lang][1]}`);
+		for (const n of items) {
+			lines.push(`- ${n.data.date.toISOString().slice(0, 10)} [${n.data.title}](${n.data.sources[0].url})`);
+		}
 	}
 	lines.push(
 		'',

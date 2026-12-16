@@ -71,20 +71,23 @@ jobs:
           # The /account form is served with noindex: it must not be in the sitemap.
           test -z "$(grep -o '<loc>https://alta.smolevich.com/account</loc>' dist/sitemap-0.xml)"
           grep -q '<loc>https://alta.smolevich.com/account/stats</loc>' dist/sitemap-0.xml
-          # llms.txt is one English version: every page line points to an /en/ page (or the backend stats page),
-          # its Russian and Serbian versions are links on that line.
+          # llms.txt lists the pages in three languages, each section only with pages of its own language
+          # (the Russian ones have no /en/ or /sr/ prefix); the backend stats page is the only exception.
           test "$(head -1 dist/llms.txt)" = '# Вкладчики ALTA: что дальше'
           grep -qx '### Authors and affiliation' dist/llms.txt
-          test -z "$(awk '/^## Pages/{p=1;next} /^## /{p=0} p && !/^- \[[^]]*\]\(https:\/\/alta\.smolevich\.com\/(en\/|account\/stats)/' dist/llms.txt)"
+          for sec in 'Русский' 'English' 'Srpski'; do grep -qx "## $sec" dist/llms.txt; done
+          test -z "$(awk '/^## /{s=$2} /^- \[/ && !/\]\(https:\/\/github.com|\]\(\/llms-full|account\/stats/ { u=substr($0,index($0,"](")+2); if ((s=="English" && u !~ /^https:\/\/alta\.smolevich\.com\/en\//) || (s=="Srpski" && u !~ /^https:\/\/alta\.smolevich\.com\/sr\//) || (s=="Русский" && u ~ /^https:\/\/alta\.smolevich\.com\/(en|sr)\//)) print }' dist/llms.txt)"
           grep -q 'smolevich.com/account/stats)' dist/llms.txt
           # The last section links llms-full.txt in the format shared by all our sites.
           test "$(tail -3 dist/llms.txt)" = "$(printf '## Full content\n\n- [Full website content](/llms-full.txt): Extended public website content in Markdown format.')"
           # llms-full.txt is generated from the built pages; noindex pages (depositor cases) stay out of both files.
           test -s dist/llms-full.txt
+          # llms-full.txt has the pages of all three languages.
+          for l in '' en/ sr/; do grep -q "^Source: https://alta.smolevich.com/${l}vyplata/" dist/llms-full.txt; done
           # Visits are counted by our own traffic beacon; the Cloudflare Web Analytics counter stays off.
           test -z "$(grep -rl 'static.cloudflareinsights.com/beacon.min.js' dist)"
           test "$(grep -cx '### Authors and affiliation' dist/llms-full.txt)" -eq 1
-          test -z "$(grep -h 'smolevich.com/en/kejsy/' dist/llms.txt dist/llms-full.txt)"
+          test -z "$(grep -hE 'smolevich.com/((en|sr)/)?kejsy/' dist/llms.txt dist/llms-full.txt)"
           # Clean Markdown only: no tags, comments, JSON-LD or site chrome; every page appears once.
           # An escaped \< is page text (a placeholder like <first and last name> quoted from a form).
           test -z "$(grep -E '(^|[^\\])<[a-z/!]|application/ld\+json|email_off' dist/llms-full.txt)"

@@ -18,6 +18,9 @@ export const authorUrl = ['https:/', site.website.creator.host, ''].join('/');
 
 export const AUTHORS = `This independent, non-commercial information resource was created and published by [Stanislav Shupilkin](${authorUrl}) for ALTA Banka depositors in Serbia. It is not an official resource of the bank or government authorities.`;
 
+// Same order as LANGS in src/i18n.ts, which a plain .mjs run by node --test cannot import.
+export const LANGS = ['ru', 'en', 'sr'];
+
 export const LANG_NAMES = { ru: 'Russian', en: 'English', sr: 'Serbian' };
 
 // Interactive widgets and decoration have no text worth reading; the answer text stays.
@@ -131,10 +134,15 @@ export function sitemapUrls(distDir) {
 	return urls;
 }
 
-/** '/en/vyplata/' → { ru: '/vyplata/', en: '/en/vyplata/', sr: '/sr/vyplata/' }. */
-export function languagePaths(enPath) {
-	const rest = enPath.replace(/^\/en\//, '/');
-	return { ru: rest, en: enPath, sr: `/sr${rest}` };
+/** A page path in any language → { ru: '/vyplata/', en: '/en/vyplata/', sr: '/sr/vyplata/' }. */
+export function languagePaths(path) {
+	const rest = path.replace(/^\/(en|sr)\//, '/');
+	return { ru: rest, en: `/en${rest}`, sr: `/sr${rest}` };
+}
+
+/** 'en/vyplata.mdx' → 'en', 'vyplata.mdx' → 'ru'. */
+export function langOfFile(file) {
+	return /^(en|sr)\//.test(file) ? file.slice(0, 2) : 'ru';
 }
 
 function sourceLine(s) {
@@ -161,7 +169,7 @@ export function dedupeBlocks(md, shared = new Set()) {
 }
 
 /**
- * A page for llms-full.txt: English text, link to the page, its Russian and Serbian versions,
+ * A page for llms-full.txt: the text in its own language, link to the page, its other language versions,
  * the date it was last checked and its sources. Pages outside the sitemap (noindex, private,
  * served by the backend) give null.
  */
@@ -170,12 +178,13 @@ export function pageEntry({ file, src, html, indexable }) {
 	const url = `${site.url}${path}`;
 	if (isNoindex(src) || !indexable.has(url)) return null;
 	const fm = frontmatter(src);
+	const lang = langOfFile(file);
 	const langs = languagePaths(path);
 	return {
 		title: fm.title,
 		url,
 		checked: fm.checked,
-		other: ['ru', 'sr'].map((l) => `[${LANG_NAMES[l]}](${site.url}${langs[l]})`).join(' · '),
+		other: ['ru', 'en', 'sr'].filter((l) => l !== lang).map((l) => `[${LANG_NAMES[l]}](${site.url}${langs[l]})`).join(' · '),
 		body: pageMarkdown(html, site.url, url),
 		sources: fm.sources ?? [],
 	};
@@ -194,28 +203,36 @@ export function pageSection(entry, shared = new Set()) {
 
 // Home first, the rest in path order, so the file reads like the site.
 function pageOrder(a, b) {
-	const home = (f) => (f === 'en/index.mdx' ? 0 : 1);
+	const home = (f) => (/^((en|sr)\/)?index\.mdx$/.test(f) ? 0 : 1);
 	return home(a) - home(b) || a.localeCompare(b);
+}
+
+// Russian pages are in the docs root, the others in a folder named after the language.
+function docFiles(docsDir, lang) {
+	const dir = lang === 'ru' ? docsDir : join(docsDir, lang);
+	return readdirSync(dir, { withFileTypes: true })
+		.filter((f) => f.isFile() && /\.mdx?$/.test(f.name))
+		.map((f) => (lang === 'ru' ? f.name : `${lang}/${f.name}`))
+		.sort(pageOrder);
 }
 
 export function buildLlmsFull({ distDir, docsDir }) {
 	const indexable = sitemapUrls(distDir);
-	const files = readdirSync(join(docsDir, 'en'))
-		.filter((f) => /\.mdx?$/.test(f))
-		.map((f) => `en/${f}`)
-		.sort(pageOrder);
-	const entries = files
-		.map((file) => {
-			const src = readFileSync(join(docsDir, file), 'utf8');
-			const html = readFileSync(join(distDir, pagePath(file), 'index.html'), 'utf8');
-			return pageEntry({ file, src, html, indexable });
-		})
-		.filter(Boolean);
-	const shared = commonBlocks(entries.map((e) => e.body));
-	const sections = entries.map((e) => pageSection(e, shared));
+	const sections = LANGS.flatMap((lang) => {
+		const entries = docFiles(docsDir, lang)
+			.map((file) => {
+				const src = readFileSync(join(docsDir, file), 'utf8');
+				const html = readFileSync(join(distDir, pagePath(file), 'index.html'), 'utf8');
+				return pageEntry({ file, src, html, indexable });
+			})
+			.filter(Boolean);
+		// Shared blocks are found within one language: the same tail in another language is a different text.
+		const shared = commonBlocks(entries.map((e) => e.body));
+		return entries.map((e) => pageSection(e, shared));
+	});
 	const intro = [
 		`# ${TITLE}`,
-		`> Full public text of ${site.url}/ in English, one section per page, built from the site on every deploy. The site is also in Russian (default) and Serbian (Latin): each section links its other language versions. Every page has a "Last checked" date and its sources; "official" marks government bodies, courts, banks and the regulator. Index: ${site.url}/llms.txt`,
+		`> Full public text of ${site.url}/ in three languages: Russian (default), English and Serbian (Latin), one section per page, built from the site on every deploy. The Russian pages come first, then the English, then the Serbian; each section links its other language versions. Every page has a "Last checked" date and its sources; "official" marks government bodies, courts, banks and the regulator. Index: ${site.url}/llms.txt`,
 		`### Authors and affiliation\n\n${AUTHORS}`,
 	];
 	return { text: `${[...intro, ...sections.map((s) => `---\n\n${s}`)].join('\n\n')}\n`, pages: sections.length };
