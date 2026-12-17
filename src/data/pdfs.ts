@@ -23,6 +23,8 @@ const EXTRA_COPIES: Record<string, string> = {
 	'https://www.aod.rs/uploads/dokumenti/oglas/245_1_oglas.pdf': 'aod-2026-11-20-resenje-likvidacija-alta-leasing.pdf',
 	'https://www.aod.rs/uploads/dokumenti/oglas/246_1_oglas.pdf': 'aod-2026-11-26-poziv-revizija-pocetni-bilans.pdf',
 	'https://www.aod.rs/uploads/dokumenti/altabanka/Obavestenje%20o%20sefovima%20CIR.pdf': 'aod-2026-11-27-obavestenje-sefovi.pdf',
+	'https://www.aod.rs/uploads/dokumenti/altabanka/%D0%9E%D0%B1%D0%B0%D0%B2%D0%B5%D1%88%D1%82%D0%B5%D1%9A%D0%B5%20%D0%B7%D0%B0%20%D0%BF%D1%80%D0%B5%D0%B4%D1%83%D0%B7%D0%B5%D1%82%D0%BD%D0%B8%D0%BA%D0%B5%20CIR.pdf':
+		'aod-2026-12-16-obavestenje-preduzetnici.pdf',
 	'https://www.nbs.rs/export/sites/NBS_site/documents/propisi/zakoni/kpb_banke_preuzimanje.pdf':
 		'nbs-2012-zakon-preuzimanje-banaka.pdf',
 	'https://www.nbs.rs/export/sites/NBS_site/documents/propisi/propisi-dev/ds_licni_i_fizicki_prenos_sredstava_placanja.pdf':

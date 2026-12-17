@@ -392,6 +392,16 @@
 			"signed": false
 		},
 		{
+			"file": "aod-2026-12-16-obavestenje-preduzetnici.pdf",
+			"class": "official",
+			"sha256": "96468be80b5fb740705e41f8452055fd6c43afdf8f53fdf5959a8da33d1a87a0",
+			"bytes": 218194,
+			"source_url": "https://www.aod.rs/uploads/dokumenti/altabanka/%D0%9E%D0%B1%D0%B0%D0%B2%D0%B5%D1%88%D1%82%D0%B5%D1%9A%D0%B5%20%D0%B7%D0%B0%20%D0%BF%D1%80%D0%B5%D0%B4%D1%83%D0%B7%D0%B5%D1%82%D0%BD%D0%B8%D0%BA%D0%B5%20CIR.pdf",
+			"source_sha256": "84b9e636a0ea616eb3f086bbe9b79487c91588155afbd7b3c782b069daeb8205",
+			"changes": "metadata-cleaned",
+			"signed": false
+		},
+		{
 			"file": "aod-2026-12-10-odgovori-deponentima.docx",
 			"class": "received",
 			"sha256": "41daa64a903658d1f2ed00f2ef16c28bf63cadef0381cf4194ff18464c65743b",
