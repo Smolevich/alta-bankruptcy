@@ -14,12 +14,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pillow_heif
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from alta_feedback.aod_archive import backup
-
-pillow_heif.register_heif_opener()
+from alta_feedback.safe_images import open_image
 
 MAX_FILES = 10
 FILE_MAX = 10 * 1024 * 1024
@@ -74,7 +72,7 @@ def sniff(head: bytes) -> str | None:
 def reencode(data: bytes, kind: str) -> CleanFile:
     """Opens an image, rotates it by EXIF and saves it again, now without metadata."""
     try:
-        with Image.open(io.BytesIO(data)) as img:
+        with open_image(data, kind) as img:
             if img.width * img.height > MAX_PIXELS:
                 raise UploadError("broken")
             img.load()
