@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from alta_feedback.safe_images import open_image
 from alta_feedback.uploads import sniff
 
 FILES_MAX = 5
@@ -63,7 +64,7 @@ def kind_of(data: bytes) -> str | None:
 def without_metadata(data: bytes, kind: str) -> bytes | None:
     """A photo is saved again at full size, so EXIF (geotag, phone model) does not reach the press."""
     try:
-        with Image.open(io.BytesIO(data)) as img:
+        with open_image(data, kind) as img:
             img.load()
             image = ImageOps.exif_transpose(img)
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
