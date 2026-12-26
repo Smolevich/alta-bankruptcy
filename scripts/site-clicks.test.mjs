@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { BUTTONS } from '../src/lib/click-names.mjs';
-import { analyticsDictionary, classifyClick, questionsOf } from '../src/lib/site-clicks.mjs';
+import { analyticsDictionary, classifyClick, joinLabels, questionsOf } from '../src/lib/site-clicks.mjs';
 
 const PAGE = 'https://alta.smolevich.com/bank/';
 
@@ -66,4 +66,12 @@ test('every button of the components has a name', () => {
       return !classes.some((c) => known.includes(`.${c}`)) && !attributes.some((a) => known.includes(`[${a.split('="$')[0]}`));
     });
   assert.deepEqual(unnamed, []);
+});
+
+test('an anchor two pages share keeps both labels', () => {
+  assert.deepEqual(joinLabels([['anchor.now', 'Сроки'], ['anchor.now', 'Выписки'], ['anchor.now', 'Сроки']]), [['anchor.now', 'Сроки / Выписки']]);
+});
+
+test('the PDF put together in the browser is a document', () => {
+  assert.deepEqual(classifyClick('blob:https://alta.smolevich.com/6f1c', PAGE), { event: 'doc_opened', detail: 'filled-form', goal: false });
 });

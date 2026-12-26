@@ -40,6 +40,8 @@ export function classifyClick(href, pageUrl) {
   } catch {
     return null;
   }
+  // The PDF the form editor has just put together in the browser.
+  if (target.protocol === 'blob:') return { event: 'doc_opened', detail: 'filled-form', goal: false };
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return null;
   const page = new URL(pageUrl);
 
@@ -73,6 +75,14 @@ export function questionsOf(mdx) {
  *  @param {string} mdx @returns {[id: string, label: string][]} */
 export function anchorsOf(mdx) {
   return [...mdx.matchAll(/<span id="([^"]+)"><\/span>\s*\*\*([^*]+)\*\*/g)].map(([, id, label]) => [id, label.replace(/[.:]$/, '')]);
+}
+
+/** Labels for a detail that several pages share (an anchor `#now`), all of them in one line.
+ *  @param {[string, string][]} pairs @returns {[string, string][]} */
+export function joinLabels(pairs) {
+  const labels = new Map();
+  for (const [name, label] of pairs) labels.set(name, (labels.get(name) ?? new Set()).add(label));
+  return [...labels].map(([name, set]) => [name, [...set].join(' / ')]);
 }
 
 /** The click dictionary the dashboard reads (src/pages/analytics-events.json.ts). `targets` names
@@ -109,7 +119,7 @@ export function analyticsDictionary({ targets = [], questions = [] } = {}) {
         group: 'engage',
         details: details([...BLOCKS.map(([, name, label]) => [name, label]), ...questions]),
       },
-      { event: 'doc_opened', label: 'Документ (PDF)', group: 'engage' },
+      { event: 'doc_opened', label: 'Документ (PDF)', group: 'engage', details: { pdf: 'с сайта', 'filled-form': 'заполненный бланк' } },
       { event: 'source_opened', label: 'Источник на другом сайте', group: 'external' },
       { event: 'email_link_clicked', label: 'Почта', group: 'external', details: PLACES },
     ],

@@ -75,8 +75,8 @@ the same-origin `/api/arrival`, a Cloudflare Worker in Stas's account with its o
   User-Agent (the raw header is not stored);
 - clicks on links and buttons and opened questions or expandable blocks (`src/lib/site-clicks.mjs`
   and `src/lib/all-clicks.ts`): the page or section a link leads to, the domain of another site, or
-  the fixed name of a button (`src/lib/click-names.mjs`). Nothing typed and no answer is sent: a
-  queue report is recorded as «sent», without the branch or the state chosen. Each click carries
+  the fixed name of a button (`src/lib/click-names.mjs`). Nothing typed and no answer is sent: for
+  a queue report only the press of a button is recorded, without the branch or the state chosen. Each click carries
   where the visit in that tab began.
 
 No IP, no cookie and no identifier: two rows cannot be tied to one person. The browser keeps, in

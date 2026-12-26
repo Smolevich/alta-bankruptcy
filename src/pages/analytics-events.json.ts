@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection, render } from 'astro:content';
-import { analyticsDictionary, anchorsOf, questionsOf } from '../lib/site-clicks.mjs';
+import { analyticsDictionary, anchorsOf, joinLabels, questionsOf } from '../lib/site-clicks.mjs';
 
 // The click dictionary for the dashboard (analytics.smolevich.com): labels of the clicks the
 // visit counter records and the site's goal. Public: names of buttons, nothing about visitors.
@@ -30,7 +30,7 @@ export const GET: APIRoute = async () => {
 	const questions = docs.flatMap((doc) => questionsOf(doc.body ?? ''));
 	// Links inside the text lead to questions too.
 	targets.push(...questions.map(([id, label]): [string, string] => [`anchor.${id}`, label]));
-	const dictionary = analyticsDictionary({ targets, questions });
+	const dictionary = analyticsDictionary({ targets: joinLabels(targets), questions });
 	return new Response(`${JSON.stringify(dictionary, null, 2)}\n`, {
 		headers: { 'Content-Type': 'application/json; charset=utf-8' },
 	});

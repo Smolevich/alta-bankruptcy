@@ -32,6 +32,10 @@ export const BUTTONS = [
 	['.q-legend-link', 'map-legend', 'Карта: как читать'],
 	['.q-other', 'queue-other-branch', 'Очередь: другое отделение'],
 	['.q-card button[data-id]', 'queue-choose-branch', 'Очередь: выбор отделения'],
+	['.q-pin', 'map-pin', 'Карта: отделение'],
+	['.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out', 'map-zoom', 'Карта: масштаб'],
+	['.maplibregl-ctrl-geolocate', 'map-my-place', 'Карта: где я'],
+	['.de-form button', 'form-edit', 'Бланк: кнопка в форме'],
 	['.pslots-go', 'slots-show', 'Показать слоты'],
 	['[data-close]', 'doc-close', 'Закрыть просмотр документа'],
 ];
@@ -52,6 +56,7 @@ export const BLOCKS = [
 /** Links that open a picture or lead to the top: their address says nothing on the dashboard. */
 export const LINKS = [
 	['[href$=".webp"], [href$=".png"], [href$=".jpg"]', 'image', 'Картинка крупно'],
+	['[href^="#own-src"]', 'footnote', 'Сноска с источником'],
 	['[href="#_top"]', 'top', 'Начало страницы'],
 ];
 
