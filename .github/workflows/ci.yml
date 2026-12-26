@@ -136,8 +136,9 @@ jobs:
           version: '0.8.11'
       - run: uv sync --frozen
       # pip-audit has no severity filter: any known advisory in the locked backend dependencies fails.
+      # GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath) has no fixed release; safe_images.py makes the module unusable.
       - name: Dependency audit (Python)
-        run: uv export --frozen --no-hashes --no-emit-project -o /tmp/requirements.txt && uvx --from 'pip-audit==2.9.0' pip-audit --disable-pip --no-deps -r /tmp/requirements.txt
+        run: uv export --frozen --no-hashes --no-emit-project -o /tmp/requirements.txt && uvx --from 'pip-audit==2.9.0' pip-audit --disable-pip --no-deps --ignore-vuln GHSA-rr9w-vmjp-9cg9 -r /tmp/requirements.txt
       - run: uv run --frozen ruff check src tests
       - run: uv run --frozen pytest -q
       - run: node --test tests/js/*.test.js
