@@ -10,6 +10,8 @@
 //
 // The counter keeps a detail of up to 32 characters of [a-z0-9_.-].
 
+import { BLOCKS, BUTTONS, LINKS } from './click-names.mjs';
+
 const LANG_PREFIX = /^\/(en|sr)(?=\/)/;
 
 const FORMS = {
@@ -17,6 +19,10 @@ const FORMS = {
   'voprosy-aod': 'aod_question',
   predlozheniya: 'proposal',
 };
+
+// The same cut as in all-clicks.ts, which node cannot import: a click-dictionary key has to equal
+// what the counter stored.
+const toDetail = (value) => value.toLowerCase().replace(/[^a-z0-9_.-]+/g, '-').slice(0, 32);
 
 /** The domain as a click detail: without www; a host too long for 32 characters keeps
  *  its last two labels (slgl.pravno-informacioni-sistem.rs → pravno-informacioni-sistem.rs). */
@@ -53,23 +59,59 @@ export function classifyClick(href, pageUrl) {
   return null;
 }
 
-/** The click dictionary the dashboard reads (src/pages/analytics-events.json.ts). */
-export const analyticsDictionary = {
-  version: 1,
-  goal: { label: 'Открыли форму' },
-  events: [
-    {
-      event: 'form_opened',
-      label: 'Форма',
-      group: 'goal',
-      details: {
-        account: 'опыт открытия счёта',
-        aod_question: 'вопрос в АОД',
-        proposal: 'предложить материал',
-        case: 'рассказать о своём деле',
+const PLACES = { header: 'в шапке', page: 'на странице', footer: 'в подвале' };
+
+/** The questions of a page: <details id> with its summary and the items of a <Faq>.
+ *  @param {string} mdx @returns {[id: string, label: string][]} */
+export function questionsOf(mdx) {
+  const blocks = [...mdx.matchAll(/<details[^>]*\sid="([^"]+)"[^>]*>\s*<summary[^>]*>([^<]+)<\/summary>/g)];
+  const items = [...mdx.matchAll(/\bid: ["']([^"']+)["'], q: (["'])((?:(?!\2)[^\\]|\\.)*)\2/g)];
+  return [...blocks.map(([, id, label]) => [id, label.trim()]), ...items.map(([, id, , label]) => [id, label])];
+}
+
+/** Anchors standing before a paragraph, labelled with the bold words that open it.
+ *  @param {string} mdx @returns {[id: string, label: string][]} */
+export function anchorsOf(mdx) {
+  return [...mdx.matchAll(/<span id="([^"]+)"><\/span>\s*\*\*([^*]+)\*\*/g)].map(([, id, label]) => [id, label.replace(/[.:]$/, '')]);
+}
+
+/** The click dictionary the dashboard reads (src/pages/analytics-events.json.ts). `targets` names
+ *  where links lead, `questions` the expandable blocks, both by the id in the address or markup.
+ *  @param {{ targets?: [string, string][], questions?: [string, string][] }} [content] */
+export function analyticsDictionary({ targets = [], questions = [] } = {}) {
+  const details = (pairs) => Object.fromEntries(pairs.map(([name, label]) => [toDetail(name), label]));
+  const links = details([['home', 'Главная'], ...LINKS.map(([, name, label]) => [name, label]), ...targets]);
+  return {
+    version: 1,
+    goal: { label: 'Открыли форму' },
+    events: [
+      {
+        event: 'form_opened',
+        label: 'Форма',
+        group: 'goal',
+        details: {
+          account: 'опыт открытия счёта',
+          aod_question: 'вопрос в АОД',
+          proposal: 'предложить материал',
+          case: 'рассказать о своём деле',
+        },
       },
-    },
-    { event: 'doc_opened', label: 'Документ (PDF)', group: 'engage' },
-    { event: 'source_opened', label: 'Источник на другом сайте', group: 'external' },
-  ],
-};
+      ...Object.entries(PLACES).map(([place, label]) => ({
+        event: `link_clicked_${place}`,
+        label: `Ссылка ${label}`,
+        group: 'nav',
+        details: links,
+      })),
+      { event: 'button_clicked', label: 'Кнопка', group: 'engage', details: details(BUTTONS.map(([, name, label]) => [name, label])) },
+      {
+        event: 'question_opened',
+        label: 'Раскрыли вопрос или блок',
+        group: 'engage',
+        details: details([...BLOCKS.map(([, name, label]) => [name, label]), ...questions]),
+      },
+      { event: 'doc_opened', label: 'Документ (PDF)', group: 'engage' },
+      { event: 'source_opened', label: 'Источник на другом сайте', group: 'external' },
+      { event: 'email_link_clicked', label: 'Почта', group: 'external', details: PLACES },
+    ],
+  };
+}

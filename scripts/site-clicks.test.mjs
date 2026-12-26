@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyticsDictionary, classifyClick } from '../src/lib/site-clicks.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { BUTTONS } from '../src/lib/click-names.mjs';
+import { analyticsDictionary, classifyClick, questionsOf } from '../src/lib/site-clicks.mjs';
 
 const PAGE = 'https://alta.smolevich.com/bank/';
 
@@ -25,6 +27,43 @@ test('documents and other sites', () => {
 });
 
 test('the dictionary names every event and the goal', () => {
-  assert.deepEqual(analyticsDictionary.events.map((e) => e.event), ['form_opened', 'doc_opened', 'source_opened']);
-  assert.deepEqual(analyticsDictionary.events.filter((e) => e.group === 'goal').map((e) => e.event), ['form_opened']);
+  const { events } = analyticsDictionary();
+  assert.deepEqual(events.map((e) => e.event), [
+    'form_opened', 'link_clicked_header', 'link_clicked_page', 'link_clicked_footer', 'button_clicked',
+    'question_opened', 'doc_opened', 'source_opened', 'email_link_clicked',
+  ]);
+  assert.deepEqual(events.filter((e) => e.group === 'goal').map((e) => e.event), ['form_opened']);
+});
+
+test('a label is keyed by the detail as the counter stores it, cut to 32 characters', () => {
+  const { events } = analyticsDictionary({ targets: [['anchor.gazette-notice-of-the-bankruptcy', 'Объявление']] });
+  const links = events.find((e) => e.event === 'link_clicked_page').details;
+  assert.equal(links['anchor.gazette-notice-of-the-ban'], 'Объявление');
+});
+
+test('questions are read from both <details> and <Faq> items', () => {
+  const mdx = '<details class="x" id="a-1">\n<summary>Первый</summary>\n\n  { id: "b-2", q: "Второй \\"с кавычками\\"?", a: "…" }';
+  assert.deepEqual(questionsOf(mdx).map(([id]) => id), ['a-1', 'b-2']);
+});
+
+test('every expandable block in the content has an id, so its click has a name', () => {
+  const dir = new URL('../src/content/docs/', import.meta.url);
+  const unnamed = readdirSync(dir, { recursive: true })
+    .filter((file) => file.endsWith('.mdx'))
+    .flatMap((file) => [...readFileSync(new URL(file, dir), 'utf8').matchAll(/<details(?![^>]*\sid=)[^>]*>/g)].map(() => file));
+  assert.deepEqual(unnamed, []);
+});
+
+test('every button of the components has a name', () => {
+  const dir = new URL('../src/components/', import.meta.url);
+  const known = BUTTONS.map(([selector]) => selector).join(' ');
+  const unnamed = readdirSync(dir)
+    .filter((file) => file.endsWith('.astro'))
+    .flatMap((file) => [...readFileSync(new URL(file, dir), 'utf8').matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag))
+    .filter((tag) => {
+      const classes = (tag.match(/class="([^"]+)"/)?.[1] ?? '').split(' ').filter(Boolean);
+      const attributes = [...tag.matchAll(/\sdata-[a-z]+(?:="[a-z]+")?/g)].map(([a]) => a.trim());
+      return !classes.some((c) => known.includes(`.${c}`)) && !attributes.some((a) => known.includes(`[${a.split('="$')[0]}`));
+    });
+  assert.deepEqual(unnamed, []);
 });

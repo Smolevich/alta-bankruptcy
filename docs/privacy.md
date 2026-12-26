@@ -73,9 +73,11 @@ the same-origin `/api/arrival`, a Cloudflare Worker in Stas's account with its o
 - the referrer, the landing page's `utm_source` and `utm_medium`, the landing path and the page
   language; Cloudflare adds the country, the Worker the browser family and device type from the
   User-Agent (the raw header is not stored);
-- clicks recognised by `src/lib/site-clicks.mjs`: a link to a form (`/account`, `/voprosy-aod/`,
-  `/predlozheniya/`), a PDF from `public/docs/`, a link to another site (its domain only); each
-  click carries where the visit in that tab began.
+- clicks on links and buttons and opened questions or expandable blocks (`src/lib/site-clicks.mjs`
+  and `src/lib/all-clicks.ts`): the page or section a link leads to, the domain of another site, or
+  the fixed name of a button (`src/lib/click-names.mjs`). Nothing typed and no answer is sent: a
+  queue report is recorded as «sent», without the branch or the state chosen. Each click carries
+  where the visit in that tab began.
 
 No IP, no cookie and no identifier: two rows cannot be tied to one person. The browser keeps, in
 `sessionStorage` until the tab is closed, a note that the visit was counted and where it began. A

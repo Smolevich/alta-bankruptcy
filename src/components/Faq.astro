@@ -10,7 +10,8 @@ import { faqLd, pageSlug } from '../seo/head.mjs';
 interface Item {
 	q: string;
 	a: string;
-	id?: string;
+	// Also the name the visit counter gives an opened question.
+	id: string;
 	more?: [label: string, href: string][];
 }
 interface Props {
