@@ -10,7 +10,7 @@
 //
 // The counter keeps a detail of up to 32 characters of [a-z0-9_.-].
 
-import { BLOCKS, BUTTONS, LINKS } from './click-names.mjs';
+import { BLOCKS, BUTTONS, LINKS, LANGUAGES } from './click-names.mjs';
 
 const LANG_PREFIX = /^\/(en|sr)(?=\/)/;
 
@@ -90,7 +90,7 @@ export function joinLabels(pairs) {
  *  @param {{ targets?: [string, string][], questions?: [string, string][] }} [content] */
 export function analyticsDictionary({ targets = [], questions = [] } = {}) {
   const details = (pairs) => Object.fromEntries(pairs.map(([name, label]) => [toDetail(name), label]));
-  const links = details([['home', 'Главная'], ...LINKS.map(([, name, label]) => [name, label]), ...targets]);
+  const links = details([['home', 'Главная'], ...LINKS.map(([, name, label]) => [name, label]), ...LANGUAGES, ...targets]);
   return {
     version: 1,
     goal: { label: 'Открыли форму' },
