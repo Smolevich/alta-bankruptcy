@@ -41,6 +41,7 @@ export const BUTTONS = [
 ];
 
 export const BLOCKS = [
+	['[data-lang-menu] > summary', 'language', 'Выбор языка'],
 	['.sidebar summary', 'menu-group', 'Группа в меню'],
 	['#starlight__on-this-page--mobile', 'page-contents', 'Содержание страницы'],
 	['.bl-obs > summary, .q-obs > summary', 'branch-notes', 'Отделение: наши наблюдения'],
@@ -58,6 +59,13 @@ export const LINKS = [
 	['[href$=".webp"], [href$=".png"], [href$=".jpg"]', 'image', 'Картинка крупно'],
 	['[href^="#own-src"]', 'footnote', 'Сноска с источником'],
 	['[href="#_top"]', 'top', 'Начало страницы'],
+];
+
+/** The switcher's links carry these names in the markup. */
+export const LANGUAGES = [
+	['language-ru', 'Язык: русский'],
+	['language-en', 'Язык: английский'],
+	['language-sr-latn', 'Язык: сербский'],
 ];
 
 /** @returns {string | undefined} */

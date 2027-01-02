@@ -76,6 +76,7 @@ export default defineConfig({
 			routeMiddleware: './src/route-data.ts',
 			components: {
 				Footer: './src/components/Footer.astro',
+				LanguageSelect: './src/components/LanguageSelect.astro',
 				SocialIcons: './src/components/SocialIcons.astro',
 				// Light theme only: that is how all screenshots and the brief are made.
 				ThemeProvider: './src/components/ThemeProvider.astro',
